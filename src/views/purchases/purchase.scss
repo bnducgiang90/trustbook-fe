@@ -1,0 +1,312 @@
+.purchase {
+  --ink: var(--tb-ink);
+  --muted: var(--tb-muted);
+  --line: var(--tb-line);
+  background: var(--tb-canvas);
+  color: var(--ink);
+  min-height: calc(100vh - 86px);
+  padding: clamp(16px, 3vw, 44px);
+  font-family: Inter, 'Segoe UI', sans-serif;
+  font-size: 14px;
+
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: clamp(27px, 3vw, 38px);
+    letter-spacing: -0.04em;
+    margin-top: 10px;
+  }
+  h2 {
+    font-size: 23px;
+    letter-spacing: -0.03em;
+  }
+  h3 {
+    font-size: 17px;
+    margin: 24px 0 12px;
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid var(--tb-focus);
+    outline-offset: 2px;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  input,
+  select {
+    border-radius: 6px;
+    padding: 9px 10px;
+    background: var(--tb-surface);
+    border: 1px solid var(--tb-line);
+    min-height: 38px;
+    color: var(--ink);
+    max-width: 100%;
+  }
+  input:disabled,
+  select:disabled {
+    opacity: 1;
+    color: var(--ink);
+    background: var(--tb-canvas);
+  }
+  label {
+    display: grid;
+    min-width: 0;
+    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  label input,
+  label select {
+    font-size: 14px;
+    font-weight: normal;
+  }
+  .purchase-head,
+  .pane-head,
+  .register-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .product {
+    color: var(--tb-link);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .product i {
+    font-size: 22px;
+  }
+  .context,
+  .filters,
+  .actions,
+  .return-box {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 26px 0 18px;
+  }
+  .metrics button {
+    text-align: left;
+    display: grid;
+    gap: 14px;
+    padding: 16px 20px;
+    background: var(--tb-surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--muted);
+  }
+  .metrics button:hover {
+    border-color: var(--tb-link);
+  }
+  .metrics strong {
+    color: var(--ink);
+    font-size: 28px;
+  }
+  .register,
+  .receipt-pane {
+    background: var(--tb-surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: clamp(14px, 2vw, 26px);
+  }
+  .receipt-pane {
+    margin-top: 24px;
+  }
+  nav {
+    display: flex;
+    gap: 16px;
+    overflow: auto;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 22px;
+  }
+  nav button,
+  .back,
+  .source {
+    color: var(--tb-link);
+    background: transparent;
+    border: 0;
+  }
+  nav button {
+    white-space: nowrap;
+    padding: 4px 4px 12px;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+  }
+  nav .chosen {
+    border-color: var(--tb-link);
+    color: var(--tb-link);
+    font-weight: 700;
+  }
+  .filters {
+    margin-top: 18px;
+  }
+  .filters input {
+    width: 300px;
+  }
+  .primary,
+  .secondary {
+    padding: 10px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--tb-link);
+    font-weight: 600;
+  }
+  .primary {
+    background: var(--tb-action);
+    color: white;
+  }
+  .secondary {
+    background: var(--tb-surface);
+    color: var(--tb-link);
+  }
+  .back,
+  .source {
+    padding: 6px 0;
+    font-weight: 650;
+  }
+  .source:hover,
+  .back:hover {
+    text-decoration: underline;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 16px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  th,
+  td {
+    border-bottom: 1px solid var(--line);
+    padding: 12px 10px;
+  }
+  th {
+    color: var(--muted);
+    font-size: 12px;
+    background: var(--tb-head);
+  }
+  .right {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .status {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--tb-ink);
+    background: var(--tb-head);
+  }
+  .PENDING {
+    color: #79500d;
+    background: #fcf0cd;
+  }
+  .APPROVED {
+    color: #275380;
+    background: #e8f0fa;
+  }
+  .POSTED {
+    color: #086247;
+    background: #dcf4e9;
+  }
+  .empty {
+    padding: 38px 0;
+    text-align: center;
+    color: var(--muted);
+  }
+  .error {
+    margin: 14px 0;
+    padding: 12px;
+    border-left: 3px solid #aa4a30;
+    color: #793719;
+    background: #fff3ed;
+    .back { color: inherit; text-decoration: underline; }
+  }
+  .receipt-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+  }
+  .lines select {
+    min-width: 190px;
+    width: 100%;
+  }
+  .lines input {
+    width: 100px;
+  }
+  .totals {
+    margin: 16px 0 20px auto;
+    width: min(330px, 100%);
+    display: grid;
+    gap: 10px;
+  }
+  .totals span,
+  .totals strong {
+    display: flex;
+    justify-content: space-between;
+  }
+  .totals strong {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  .actions {
+    justify-content: flex-end;
+  }
+  .return-box {
+    justify-content: flex-end;
+    margin-top: 12px;
+  }
+  .audit {
+    border-top: 1px solid var(--line);
+    margin-top: 20px;
+  }
+  .audit p {
+    margin: 8px 0;
+    color: var(--muted);
+  }
+  @media (max-width: 850px) {
+    .receipt-fields,
+    .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 520px) {
+    .receipt-fields {
+      grid-template-columns: 1fr;
+    }
+    .context,
+    .context label {
+      width: 100%;
+    }
+  }
+}

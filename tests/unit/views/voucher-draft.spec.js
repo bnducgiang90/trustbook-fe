@@ -1,0 +1,69 @@
+import { isoDate, parseAmount, voucherSections, fold } from '@/views/portal/voucher-fields'
+import { editDraft, sameWrite, storedDraft } from '@/views/portal/voucher-draft'
+import { vouchers } from '@/views/portal/catalog'
+import { unpack } from '@/views/portal/work'
+
+jest.mock('@/utils/request', () => ({}))
+
+describe('Nhập chứng từ', () => {
+  beforeAll(() => {
+    Object.defineProperty(window, 'crypto', { configurable: true, value: { randomUUID: () => 'line-test' } })
+  })
+  test.each([
+    ['1.234', 0, '1234'],
+    ['1.234,50', 2, '1234.5'],
+    ['1234,5', 2, '1234.5'],
+    ['1234,50', 0, null],
+    ['1,23.50', 2, null],
+    ['1,,2', 2, null],
+    ['0', 0, '0'],
+    ['90.071.992.547.409.931', 0, '90071992547409931']
+  ])('số %s với %i chữ số lẻ', (text, scale, result) => expect(parseAmount(text, scale)).toBe(result))
+  test('ngày Việt Nam và năm nhuận', () => {
+    expect(isoDate('29022024')).toBe('2024-02-29')
+    expect(isoDate('29/02/2026')).toBe(null)
+  })
+  test('mỗi phiếu có hạch toán và các tab nghiệp vụ', () => {
+    expect(vouchers).toHaveLength(7)
+    expect(voucherSections(vouchers[1][0])).toEqual(['entries', 'stockIn', 'invoiceIn'])
+    expect(voucherSections(vouchers[6][0])).toEqual(['entries', 'stockIn', 'stockOut'])
+    expect(fold('Đầu tư')).toBe('dau tu')
+  })
+  test('mở phiếu vật tư đã lưu trước khi đổi dấu gạch trong tên loại phiếu', () => {
+    const oldKind = 'Nhập vật tư \u2013 công cụ'
+    const title = 'Kho A \u2014 Kho B'
+    const draft = unpack({ title, payload: JSON.stringify({ kind: oldKind, inputTitle: title }) }, 'vouchers')
+    expect(draft.title).toBe(title)
+    expect(draft.details.kind).toBe('Nhập vật tư - công cụ')
+    expect(voucherSections(draft.details.kind)).toEqual(['entries', 'stockIn', 'invoiceIn'])
+  })
+  test('số tiền lẻ của nháp VND cũ vẫn giữ nguyên khi bổ sung diễn giải', () => {
+    const editor = editDraft({id:'old',version:1,title:'Cũ',date:'2026-06-01',
+      details:{kind:vouchers[0][0],entries:[{amount:'123.45'}]}})
+    editor.title = 'Đã bổ sung'
+    expect(storedDraft(editor,'2026').details.entries[0].amount).toBe('123.45')
+  })
+  test('mở nháp cũ, giữ nguồn hóa đơn và bản nhập dở khi lưu lại', () => {
+    const item = {
+      id: 'id',
+      version: 1,
+      date: '2026-02-01',
+      title: 'Hóa đơn',
+      details: {
+        invoice: { series: 'A', currency: 'USD' },
+        kind: vouchers[1][0],
+        entries: [{ amount: '1234.50' }]
+      }
+    }
+    const draft = editDraft(item)
+    expect(draft.details.entries[0].amount).toBe('1.234,5')
+    draft.date = '31/02/2026'
+    draft.details.entries[0].amount = '12,,3'
+    const stored = storedDraft(draft, '2026')
+    expect(stored.details.entries[0].amount).toBe('')
+    expect(editDraft(stored).details.entries[0].amount).toBe('12,,3')
+    expect(editDraft(stored).date).toBe('31/02/2026')
+    expect(stored.details.invoice.series).toBe('A')
+    expect(sameWrite(stored, { ...stored, version: 2 })).toBe(true)
+  })
+})

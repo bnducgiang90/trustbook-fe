@@ -1,0 +1,44 @@
+<template>
+  <main class="tb-page"><header class="tb-heading"><h1>Xuất báo cáo & chia sẻ</h1></header>
+    <p v-if="error" role="alert" class="tb-notice">{{ error }}</p>
+    <template v-if="!$route.query.id">
+      <form class="tb-panel tb-form" @submit.prevent="publish"><label>Bản làm việc đã lưu<select v-model="report" required><option disabled value="">Chọn báo cáo</option><option v-for="r in reports" :key="r.id" :value="r.id">{{ r.title }} · {{ r.details.from }} - {{ r.details.to }}</option></select></label>
+        <label>Cho phép xem đến<input v-model="expiry" type="date" required></label><button class="tb-primary" :disabled="busy || !report">Tạo liên kết nội bộ</button></form>
+      <p class="tb-help">Người đăng nhập cùng MST có thể xem bản chụp qua liên kết cho tới ngày hết hạn.</p>
+      <section class="tb-panel"><div class="tb-section"><h2>Liên kết của tôi</h2></div>
+        <div v-for="link in links" :key="link.id" class="tb-listrow"><router-link class="tb-link" :to="{query:{id:link.id}}">{{ link.title }}</router-link><span>{{ link.valid_until }}</span><button @click="copy(link.id)">Sao chép</button><button @click="revoke(link.id)">Thu hồi</button></div>
+        <p v-if="!links.length" class="tb-notice">Chưa có liên kết.</p></section>
+    </template>
+    <section v-else-if="shared" class="tb-panel"><div class="tb-section"><h2>{{ shared.title }}</h2><button @click="printSheet">In / PDF</button></div><p class="tb-help">{{ shared.details.from }} - {{ shared.details.to }}</p>
+      <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th :class="{ numeric: shared.details.lines.some(line => reportLineUnit(shared.details.form, line)) }">Giá trị</th><th>Nguồn</th></tr></thead><tbody><tr v-for="(r,i) in shared.details.lines" :key="i"><td>{{r.code}}</td><td>{{ reportLineLabel(shared.details.form, r) }}</td><td :class="{ numeric: reportLineUnit(shared.details.form, r) }">{{r.value}}</td><td>{{r.source}}</td></tr></tbody></table>
+    </section>
+  </main>
+</template>
+<script>
+import { reportLineLabel, reportLineUnit } from './report-values'
+import request from '@/utils/request'
+import { dateToday, readWork } from './work'
+export default {
+  data() { return { error:'', reports:[], links:[], shared:null, report:'', expiry:dateToday(), busy:false } },
+  watch: { '$route.fullPath': { immediate:true, handler:'load' } },
+  methods: {
+    reportLineLabel, reportLineUnit,
+    async load() {
+      this.error=''; this.shared=null
+      try {
+        if (this.$route.query.id) { const item=await request.get('/portal/shares/'+encodeURIComponent(this.$route.query.id),{localErrors:true}); this.shared={...item,details:JSON.parse(item.payload)} }
+        else { [this.reports,this.links]=await Promise.all([readWork('reports'),request.get('/portal/shares/mine',{localErrors:true})]) }
+      } catch { this.error='Không mở được dữ liệu chia sẻ. Kiểm tra đơn vị và thời hạn liên kết.' }
+    },
+    async publish() {
+      this.busy=true
+      try { await request.post('/portal/shares',{reportId:this.report,validUntil:this.expiry},{localErrors:true}); await this.load() }
+      catch { this.error='Không tạo được liên kết. Chọn thời hạn từ hôm nay đến tối đa 90 ngày.' } finally { this.busy=false }
+    },
+    async copy(id) { try { await navigator.clipboard.writeText(new URL(this.$router.resolve({path:this.$route.path,query:{id}}).href,location.href).href); this.$message.success('Đã sao chép liên kết') } catch { this.error='Mở liên kết rồi sao chép địa chỉ trên trình duyệt.' } },
+    async revoke(id) { try { await this.$confirm('Thu hồi liên kết này?', 'Xác nhận') } catch { return }
+      try { await request.delete('/portal/shares/'+id,{localErrors:true}); await this.load() } catch { this.error='Chưa thu hồi được liên kết.' } },
+    printSheet() { window.print() }
+  }
+}
+</script>

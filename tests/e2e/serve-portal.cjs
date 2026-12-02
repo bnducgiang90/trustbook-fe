@@ -1,0 +1,5 @@
+const app = require('connect')()
+const [apiPort, webPort] = process.argv.slice(2).map(Number)
+app.use(require('http-proxy-middleware')('/api',{target:'http://127.0.0.1:'+apiPort,logLevel:'silent'}))
+app.use(require('serve-static')('dist'))
+app.listen(webPort,'127.0.0.1')

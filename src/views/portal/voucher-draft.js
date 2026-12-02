@@ -1,0 +1,80 @@
+import { dateToday } from './work'
+import { blankLine, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
+
+export function defaultDate(year) {
+  const today = dateToday()
+  return !year || today.startsWith(String(year) + '-') ? today : year + '-01-01'
+}
+export function newDraft(kind, year, date = localDate(defaultDate(year))) {
+  const tables = {}
+  for (const name of Object.keys(sections)) tables[name] = [blankLine()]
+  return {
+    id: crypto.randomUUID(),
+    version: 0,
+    title: '',
+    date,
+    details: {
+      schemaVersion: 2,
+      kind,
+      year: String(year),
+      currency: 'VND',
+      partner: '',
+      header: { hienSoChungTu: true },
+      ...tables
+    }
+  }
+}
+export function editDraft(row) {
+  const item = JSON.parse(JSON.stringify(row))
+  const data = item.details
+  item.title = data.inputTitle === undefined ? item.title : data.inputTitle
+  item.date = data.inputDate === undefined ? localDate(item.date) : data.inputDate
+  data.currency = data.currency || (data.invoice && data.invoice.currency) || 'VND'
+  data.header = data.header || {}
+  for (const section of Object.keys(sections)) {
+    data[section] = (data[section] || []).map((line) => ({ ...line, key: line.key || crypto.randomUUID() }))
+    if (!data[section].length) data[section].push(blankLine())
+  }
+  for (const line of data.entries) {
+    if (!data.schemaVersion && data.currency === 'VND' && /[.]\d*[1-9]/.test(String(line.amount)))
+      line.originalAmount = String(line.amount)
+    line.amount = line.inputAmount === undefined ? moneyText(line.amount) : line.inputAmount
+  }
+  return item
+}
+export function storedDraft(editor, year) {
+  const item = JSON.parse(JSON.stringify(editor))
+  const data = item.details
+  data.schemaVersion = 2
+  data.year = String(year)
+  data.inputTitle = item.title
+  data.inputDate = item.date
+  item.title = item.title.trim() || data.kind
+  item.date = isoDate(item.date) || defaultDate(year)
+  for (const line of data.entries) {
+    const amount = lineAmount(line, data.currency === 'VND' ? 0 : 2)
+    line.inputAmount = line.amount || ''
+    line.amount = amount === null ? '' : amount
+  }
+  return item
+}
+// PostgreSQL JSONB can return properties in a different order.
+export function signature(value) {
+  return JSON.stringify(value, (_, v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+    return Object.fromEntries(
+      Object.keys(v)
+        .sort()
+        .map((k) => [k, v[k]])
+    )
+  })
+}
+export function sameWrite(a, b) {
+  return (
+    a &&
+    a.id === b.id &&
+    a.date === b.date &&
+    a.title === b.title &&
+    signature(a.details) === signature(b.details)
+  )
+}

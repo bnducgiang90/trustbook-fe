@@ -1,0 +1,140 @@
+import Big from 'big.js'
+import { displayValue, vouchers } from './catalog'
+
+const ledger = [
+  ['debit', 'TK Nợ', 'accounts'],
+  ['credit', 'TK Có', 'accounts'],
+  ['amount', 'Số tiền', 'money'],
+  ['memo', 'Diễn giải']
+]
+export const ledgerDetails = [
+  ['chiTietNo', 'Chi tiết Nợ'],
+  ['chiTietCo', 'Chi tiết Có'],
+  ['thoiHanThanhToan', 'Hạn thanh toán', 'date'],
+  ['thoiHanChietKhau', 'Hạn chiết khấu', 'date'],
+  ['kyHieuSoHoaDon', 'Ký hiệu hóa đơn']
+]
+const stock = [
+  ['maVatTu', 'Mã vật tư', 'items'],
+  ['tenVatTu', 'Tên vật tư'],
+  ['dvt', 'ĐVT'],
+  ['soLuong', 'Số lượng', 'quantity'],
+  ['soLuongTheoChungTu', 'Số lượng theo chứng từ', 'quantity'],
+  ['donGiaBan', 'Đơn giá', 'quantity'],
+  ['thanhTien', 'Thành tiền', 'money'],
+  ['khuyenMai', 'Khuyến mại', 'flag'],
+  ['chietKhau', 'Chiết khấu', 'quantity'],
+  ['thanhToan', 'Thanh toán', 'money'],
+  ['ghiChu', 'Ghi chú'],
+  ['dongHachToan', 'Dòng hạch toán']
+]
+const invoice = [
+  ['hoaDonDt', 'Hóa đơn điện tử', 'flag'],
+  ['soHoaDon', 'Số hóa đơn'],
+  ['ngayHoaDon', 'Ngày hóa đơn', 'date'],
+  ['nguoiMuaBan', 'Người mua/bán', 'partners'],
+  ['hangHoaChiuThue', 'Hàng hóa chịu thuế'],
+  ['maSoThue', 'MST đối tác'],
+  ['tienHang', 'Tiền hàng', 'money'],
+  ['thueSuat', 'Thuế suất'],
+  ['tienThue', 'Tiền thuế', 'money'],
+  ['tongTien', 'Tổng tiền', 'money'],
+  ['ghiChu', 'Ghi chú']
+]
+export const sections = {
+  entries: ['Hạch toán', ledger],
+  stockIn: [
+    'Nhập vật tư',
+    [['tkNhap', 'TK nhập', 'accounts'], ['maKhoNhap', 'Kho nhập', 'warehouses'], ...stock]
+  ],
+  stockOut: [
+    'Xuất vật tư',
+    [['tkXuat', 'TK xuất', 'accounts'], ['maKhoXuat', 'Kho xuất', 'warehouses'], ...stock]
+  ],
+  invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice]],
+  invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice]]
+}
+export const headerFields = [
+  ['khachHang', 'Khách hàng', 'partners'],
+  ['nhaCungCap', 'Nhà cung cấp', 'partners'],
+  ['maSoThue', 'MST đối tác'],
+  ['tenDonVi', 'Tên đối tác'],
+  ['diaChi', 'Địa chỉ'],
+  ['dienThoai', 'Điện thoại'],
+  ['soTaiKhoan', 'Số tài khoản'],
+  ['nganHang', 'Ngân hàng'],
+  ['hinhThucTT', 'Hình thức thanh toán'],
+  ['maNguoiGiaoDich', 'Mã người giao dịch'],
+  ['tenNguoiGiaoDich', 'Người giao dịch'],
+  ['hienSoChungTu', 'Hiện số chứng từ', 'flag']
+]
+const layouts = {
+  phieuthutienmat: ['stockOut', 'invoiceOut'],
+  phieuchitienmat: ['stockIn', 'invoiceIn'],
+  phieunhapvattucongcu: ['stockIn', 'invoiceIn'],
+  banhangthutiensau: ['stockOut', 'invoiceOut'],
+  chungtunganhang: ['invoiceIn'],
+  chungtughiso: ['invoiceIn'],
+  chungtuluuchuyennoibo: ['stockIn', 'stockOut']
+}
+export function voucherSections(kind) {
+  const pair = vouchers.find((v) => v[0] === kind)
+  return ['entries', ...(pair ? layouts[pair[1].split('/').pop()] : [])]
+}
+export function blankLine() {
+  return { key: crypto.randomUUID() }
+}
+export function populated(row) {
+  return Object.keys(row).some(
+    (k) =>
+      k !== 'key' &&
+      k !== 'inputAmount' &&
+      k !== 'originalAmount' &&
+      row[k] !== '' &&
+      row[k] != null &&
+      row[k] !== false
+  )
+}
+export function parseAmount(input, scale) {
+  const s = String(input == null ? '' : input).trim()
+  if (!s || !/^-?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/.test(s)) return null
+  if ((s.split(',')[1] || '').length > scale) return null
+  return Big(s.replace(/\./g, '').replace(',', '.')).toFixed()
+}
+export function moneyText(value) {
+  return value === '' || value == null ? '' : displayValue('amount', value)
+}
+export function isoDate(input) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(input) || /^(\d{2})(\d{2})(\d{4})$/.exec(input)
+  if (!m) return null
+  const iso = [m[3], m[2], m[1]].join('-')
+  const date = new Date(iso + 'T12:00:00Z')
+  return !isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null
+}
+export function localDate(iso) {
+  return iso ? iso.split('-').reverse().join('/') : ''
+}
+export function lineAmount(row, scale) {
+  if (scale === 0 && row.originalAmount && moneyText(row.originalAmount) === row.amount)
+    return row.originalAmount
+  return parseAmount(row.amount, scale)
+}
+export function summarize(entries, scale) {
+  let total = Big(0)
+  let invalid = 0
+  for (const row of entries) {
+    if (!populated(row)) continue
+    const value = lineAmount(row, scale)
+    if (value === null) invalid++
+    else total = total.plus(value)
+  }
+  return { total: moneyText(total.toFixed()), invalid }
+}
+export function fold(s) {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .trim()
+}
