@@ -5,9 +5,8 @@
     <div v-else v-loading="loading" class="tb-stats"><router-link v-for="card in cards" :key="card[0]" :to="card[2]" class="tb-stat"><span>{{ card[1] }}</span><strong>{{ money(metrics[card[0]]) }}</strong></router-link></div>
     <div class="tb-dashboard-grid">
       <section class="tb-panel"><div class="tb-section"><h2>Doanh thu và giá vốn (VND)</h2><router-link class="tb-link" to="/portal/income">Xem phát sinh</router-link></div>
-        <div v-if="monthly.length" class="tb-chart"><div class="tb-legend"><span>Doanh thu · TK 511</span><span>Giá vốn · TK 632</span></div>
-          <div v-for="m in monthly" :key="m.month" class="tb-month"><strong>{{m.month}}</strong><div><div class="tb-bar revenue" :style="bar(m.revenue)" /><small>{{money(m.revenue)}}</small><div class="tb-bar cost" :style="bar(m.cost)" /><small>{{money(m.cost)}}</small></div></div>
-        </div><p v-else class="tb-notice">{{ loading ? 'Đang tải…' : error ? 'Không tải được dữ liệu.' : 'Chưa có phát sinh doanh thu hoặc giá vốn trong kỳ.' }}</p></section>
+        <revenue-cost-chart v-if="monthly.length" :rows="monthly" />
+        <p v-else class="tb-notice">{{ loading ? 'Đang tải…' : error ? 'Không tải được dữ liệu.' : 'Chưa có phát sinh doanh thu hoặc giá vốn trong kỳ.' }}</p></section>
       <section class="tb-panel"><div class="tb-section"><h2>Lịch cần xử lý</h2><router-link class="tb-link" to="/portal/schedules">Mở lịch</router-link></div>
         <div v-for="item in upcoming" :key="item.id" class="tb-listrow"><span>{{item.date}}</span><strong>{{item.title}}</strong></div>
         <p v-if="!upcoming.length" class="tb-notice">{{ loading ? 'Đang tải…' : error ? 'Không tải được lịch.' : 'Chưa có lịch báo cáo đang thực hiện.' }}</p></section>
@@ -26,11 +25,13 @@
   </main>
 </template>
 <script>
+import RevenueCostChart from './RevenueCostChart'
 import request from '@/utils/request'
 import { displayValue } from './catalog'
 import { readWork } from './work'
 export default {
   name: 'WorkspaceOverview',
+  components: { RevenueCostChart },
   data() {
     return { scope: {}, metrics: {}, recent: [], monthly:[], upcoming:[], recentReports:[], mode:'', error: false, loading: true,
       cards: [['documents','Chứng từ trong kỳ','/portal/documents'],['linked_documents','Chứng từ có phát sinh sổ','/portal/ledger'],
@@ -49,10 +50,6 @@ export default {
   },
   methods: {
     money(value) { return displayValue('amount',value) },
-    bar(value) {
-      const maximum = this.monthly.reduce((max,m)=>Math.max(max,Math.abs(Number(m.revenue)),Math.abs(Number(m.cost))),1)
-      return {width:100*Math.abs(Number(value))/maximum+'%'}
-    },
     async load() {
       this.error = false
       this.loading = true

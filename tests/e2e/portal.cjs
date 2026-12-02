@@ -94,6 +94,44 @@ async function checkOtherCatalogs(page, base, mst) {
   await main.getByText('Không có dữ liệu', { exact: true }).first().waitFor()
 }
 
+async function checkChartPalette(page) {
+  const chart = page.locator('.tb-chart')
+  await chart.waitFor()
+  await chart.locator('summary').click()
+  const firstMonth = chart.locator('tbody tr').first()
+  assert.deepEqual(await firstMonth.locator('th,td').allTextContents(), ['05/2026', '1.000', '0'])
+  await chart.locator('summary').click()
+  const theme = page.getByRole('button', { name: 'Đổi giao diện sáng tối' })
+  for (let i = 0; i < 2; i++) {
+    for (const view of ['Thanh ngang', 'Cột đứng']) {
+      await chart.getByRole('button', { name: view }).click()
+      await chart.locator(view === 'Thanh ngang' ? '.month-row' : '.period').first().waitFor()
+      const series = await chart.evaluate(element => {
+        function luminance(rgb) {
+          const [r, g, b] = rgb.match(/\d+/g).slice(0, 3).map(Number).map(channel => {
+            const value = channel / 255
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+          })
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const panel = luminance(getComputedStyle(element.closest('.tb-panel')).backgroundColor)
+        return ['revenue', 'cost'].map(name => {
+          const bar = getComputedStyle(element.querySelector('.bar.' + name + ', .column.' + name)).backgroundColor
+          const legend = getComputedStyle(element.querySelector('.chart-key .' + name), '::before').backgroundColor
+          const fill = luminance(bar)
+          return { bar, legend, contrast: (Math.max(panel, fill) + 0.05) / (Math.min(panel, fill) + 0.05) }
+        })
+      })
+      assert.notEqual(series[0].bar, series[1].bar)
+      for (const item of series) {
+        assert.equal(item.bar, item.legend)
+        assert.ok(item.contrast >= 3, 'Chart series must be visible against the panel')
+      }
+    }
+    await theme.click()
+  }
+}
+
 async function checkDraftActions(page) {
   const originalSize = page.viewportSize()
   const theme = page.getByRole('button', { name: 'Đổi giao diện sáng tối' })
@@ -102,6 +140,12 @@ async function checkDraftActions(page) {
   for (const width of [originalSize.width, 390]) {
     await page.setViewportSize({ width, height: originalSize.height })
     for (let i = 0; i < 2; i++) {
+      const cards = page.locator('.tb-stats .tb-stat')
+      await cards.first().waitFor()
+      const panelBorder = await page.locator('.tb-panel').first().evaluate(panel => getComputedStyle(panel).borderTopColor)
+      const cardBorders = await cards.evaluateAll(items => items.map(item => getComputedStyle(item).borderTopColor))
+      assert.ok(cardBorders.length > 1 && cardBorders.every(color => color === panelBorder),
+        'Dashboard metrics share the neutral panel border in each theme')
       const metrics = await actions.evaluateAll(links => links.map(link => {
         const rect = link.getBoundingClientRect()
         const style = getComputedStyle(link)
@@ -147,6 +191,7 @@ async function main() {
     await page.locator('.tb-stat').first().waitFor()
     await page.getByText('Phiếu kiểm thử portal', { exact:true }).waitFor()
     assert.equal(await page.locator('.tb-stat strong').first().textContent(),'1')
+    await checkChartPalette(page)
     if(process.env.E2E_SCREEN_DIR) await page.screenshot({path:require('node:path').join(process.env.E2E_SCREEN_DIR,'dashboard.png')})
     await page.getByRole('button',{name:'Ngôn ngữ menu'}).click()
     await page.locator('.sidebar-container').getByText('Document ledger',{exact:true}).waitFor()
