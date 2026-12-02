@@ -191,6 +191,7 @@ async function main() {
     await page.locator('.tb-stat').first().waitFor()
     await page.getByText('Phiếu kiểm thử portal', { exact:true }).waitFor()
     assert.equal(await page.locator('.tb-stat strong').first().textContent(),'1')
+    await require('./work-year.cjs')(page, base)
     await checkChartPalette(page)
     if(process.env.E2E_SCREEN_DIR) await page.screenshot({path:require('node:path').join(process.env.E2E_SCREEN_DIR,'dashboard.png')})
     await page.getByRole('button',{name:'Ngôn ngữ menu'}).click()

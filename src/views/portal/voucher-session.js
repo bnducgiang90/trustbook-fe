@@ -11,12 +11,12 @@ export function voucherContext() {
 }
 
 let guard
-export function registerVoucherGuard(next) {
+export function registerWorkGuard(next) {
   guard = next
 }
-export function releaseVoucherGuard(current) {
+export function releaseWorkGuard(current) {
   if (guard === current) guard = null
 }
-export async function leaveVoucher() {
-  return guard ? guard() : true
+export async function mayLeaveWork(nextQuery) {
+  return guard ? guard(nextQuery) : true
 }

@@ -4,7 +4,14 @@
     <breadcrumb class="breadcrumb-container" />
     <button class="identity" aria-label="Ngôn ngữ menu" @click="toggleLanguage">{{ prefs.english ? 'EN' : 'VI' }}</button>
     <button class="identity" aria-label="Đổi giao diện sáng tối" @click="toggleTheme"><i :class="prefs.dark ? 'el-icon-sunny' : 'el-icon-moon'" /></button>
-    <router-link v-if="mst" class="unit" to="/portal/units"><strong class="tb-mst">MST {{ mst }}</strong> <span v-if="year" class="unit-year">{{ year }}</span></router-link>
+    <router-link v-if="mst" class="unit" to="/portal/units"><strong class="tb-mst">MST {{ mst }}</strong></router-link>
+    <label v-if="mst" class="work-year">
+      <span class="year-label">Năm làm việc:</span><span class="short-year-label">Năm</span>
+      <select aria-label="Năm làm việc" :value="year" :disabled="switching" @focus="retryYears" @click="retryYears" @change="changeYear">
+        <option v-if="!years.includes(year)" :value="year">{{ year }}</option>
+        <option v-for="option in years" :key="option" :value="option" :selected="option === year">{{ option }}</option>
+      </select>
+    </label>
     <el-dropdown trigger="click" @command="onCommand">
       <button class="identity" aria-label="Tài khoản làm việc"><i class="el-icon-user" /> <span>{{ unit.email }}</span> <i class="el-icon-arrow-down" /></button>
       <el-dropdown-menu slot="dropdown">
@@ -15,28 +22,61 @@
   </header>
 </template>
 <script>
-import { leaveVoucher } from '@/views/portal/voucher-session'
+import { mayLeaveWork } from '@/views/portal/voucher-session'
+import request from '@/utils/request'
 import Hamburger from '@/components/Hamburger'
 import Breadcrumb from '@/components/Breadcrumb'
 import { selectedUnit, selectedYear, setUnit } from '@/utils/work-unit'
 import { preferences } from './Sidebar/navigation'
 export default {
   components: { Hamburger, Breadcrumb },
-  data() { return { prefs:preferences } },
+  data() { return { prefs:preferences, years:[], loadingYears:false, yearsFailed:false, switching:false } },
   computed: {
     sidebar() { return this.$store.getters.sidebar },
     session() { return (this.$store.state.user.user || {}).user || {} },
     unit() { return this.session.user || {} },
     mst() { return selectedUnit() },
-    year() { return selectedYear() || this.session.financialYear }
+    year() { return String(selectedYear() || this.session.financialYear || '') }
   },
+  created() { if (this.mst) this.loadYears() },
   methods: {
+    retryYears() { if (this.yearsFailed) this.loadYears() },
+    async loadYears() {
+      if (this.loadingYears) return
+      this.loadingYears = true
+      this.yearsFailed = false
+      this.years = []
+      try {
+        const units = await request.get('/portal/access/units', { localErrors:true })
+        const current = units.find(unit => unit.mst === this.mst)
+        this.years = current && current.years ? current.years.split(',') : []
+      } catch {
+        this.yearsFailed = true
+        this.$message.warning('Chưa tải được danh sách năm. Bấm vào Năm làm việc để thử lại.')
+      } finally { this.loadingYears = false }
+    },
+    async changeYear(event) {
+      const year = event.target.value
+      event.target.value = this.year
+      if (this.switching || year === this.year || !this.years.includes(year)) return
+      this.switching = true
+      try {
+        const query = { ...this.$route.query }
+        if (!await mayLeaveWork(query)) return
+        for (const key of ['from','to','page','id']) delete query[key]
+        if (['documents','entries'].includes(this.$route.meta.portal)) delete query.ref
+        const next = this.$router.resolve({ path:this.$route.path, query, hash:this.$route.hash })
+        window.history.replaceState(window.history.state, '', next.href)
+        setUnit(this.mst, year)
+        window.location.reload()
+      } finally { this.switching = false }
+    },
     toggleLanguage() { this.prefs.english=!this.prefs.english;localStorage.setItem('tb-navigation-language',this.prefs.english?'en':'vi') },
     toggleTheme() { this.prefs.dark=!this.prefs.dark;document.documentElement.classList.toggle('tb-dark',this.prefs.dark);localStorage.setItem('tb-theme',this.prefs.dark?'dark':'light') },
     toggleSideBar() { this.$store.dispatch('app/toggleSideBar') },
     async onCommand(command) {
       if (command === 'unit') { if (this.$route.path !== '/portal/units') this.$router.push('/portal/units'); return }
-      if (!await leaveVoucher()) return
+      if (!await mayLeaveWork()) return
       setUnit('')
       await this.$store.dispatch('user/logout')
       this.$router.replace('/login')
@@ -50,11 +90,23 @@ export default {
 .unit, .identity { color: #264d80; white-space: nowrap; }
 .unit { display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px 3px 3px; border: 1px solid var(--tb-line); background: var(--tb-surface); border-radius: 7px; font-size: 13px; }
 .unit .tb-mst { color: white; background: var(--tb-action); }
-.unit-year { color: var(--tb-muted); font-variant-numeric: tabular-nums; }
+.work-year { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid var(--tb-line); border-radius: 6px; background: var(--tb-surface); color: var(--tb-ink); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.work-year select { font: inherit; font-weight: 600; color: inherit; background: var(--tb-surface); border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
+.short-year-label { display: none; }
 .identity { border: 0; background: white; cursor: pointer; padding: 6px; }
 @media (max-width: 760px) {
+  .year-label { display: none; }
+  .short-year-label { display: inline; }
   .identity span { display: none; }
   .navbar { gap: 4px; }
   .breadcrumb-container { visibility: hidden; min-width: 0; white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  .navbar { gap: 3px; padding: 0 4px; }
+  .breadcrumb-container { display: none; }
+  .hamburger-container { padding: 0 6px; }
+  .identity { padding: 5px 3px; }
+  .unit { margin-left: auto; padding: 2px; }
+  .work-year { padding: 4px 2px; gap: 2px; }
 }
 </style>

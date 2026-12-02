@@ -271,7 +271,7 @@ import {
   fold
 } from './voucher-fields'
 import { newDraft, editDraft, storedDraft, signature, sameWrite } from './voucher-draft'
-import { voucherContext, registerVoucherGuard, releaseVoucherGuard } from './voucher-session'
+import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
 
 export default {
   name: 'VoucherDrafts',
@@ -378,7 +378,7 @@ export default {
     }
   },
   async created() {
-    registerVoucherGuard(this.mayLeave)
+    registerWorkGuard(this.mayLeave)
     await this.load()
     if (this._isDestroyed) return
     this.applyRoute()
@@ -389,7 +389,7 @@ export default {
     window.addEventListener('keydown', this.shortcut)
   },
   beforeDestroy() {
-    releaseVoucherGuard(this.mayLeave)
+    releaseWorkGuard(this.mayLeave)
     window.removeEventListener('beforeunload', this.beforeUnload)
     window.removeEventListener('keydown', this.shortcut)
   },

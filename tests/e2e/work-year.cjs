@@ -1,0 +1,31 @@
+const assert = require('node:assert/strict')
+
+module.exports = async function checkWorkYear(page, base) {
+  const picker = page.getByRole('combobox', { name: 'Năm làm việc' })
+  async function choose(current, next) {
+    assert.equal(await picker.inputValue(), String(current))
+    await picker.selectOption(String(next))
+  }
+  await page.goto(base + '/#/portal/reports')
+  const form = page.getByLabel('Biểu mẫu')
+  await form.selectOption({ index: 1 })
+  const selected = await form.inputValue()
+  await choose(2026, 2025)
+  await page.waitForFunction(() => document.querySelector('main input[type=date]')?.value === '2025-01-01')
+  assert.equal(await page.getByLabel('Đến ngày').inputValue(), '2025-12-31')
+  assert.equal(await form.inputValue(), selected)
+  assert.ok(page.url().includes('/portal/reports'))
+  await page.goto(base + '/#/nhap/phieuchitienmat')
+  const content = page.getByLabel('Nội dung', { exact: true }).first()
+  await content.fill('Kiểm tra đổi năm')
+  await choose(2025, 2026)
+  await page.getByRole('button', { name: 'Ở lại', exact: true }).click()
+  assert.equal(await content.inputValue(), 'Kiểm tra đổi năm')
+  assert.equal(await picker.inputValue(), '2025')
+  await choose(2025, 2026)
+  await page.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click()
+  await page.waitForFunction(() => document.querySelector('select[aria-label="Năm làm việc"]')?.value === '2026')
+  assert.ok(page.url().endsWith('/nhap/phieuchitienmat'))
+  await page.goto(base + '/#/dashboard')
+  await page.locator('.tb-stat').first().waitFor()
+}

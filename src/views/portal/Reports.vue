@@ -36,7 +36,7 @@ import source from './report-forms.json'
 import request from '@/utils/request'
 import { dateToday, readWork, saveWork, saveFailure } from './work'
 import { reportLineLabel, reportLineUnit, incomeStatement, financialPosition, directCashFlow } from './report-values'
-import { voucherContext } from './voucher-session'
+import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
 
 let sourceReturn = null
 export default {
@@ -52,7 +52,9 @@ export default {
     sourceLink() { return { path: '/portal/' + this.sourceView, query: { from: this.start, to: this.end } } }
   },
   async created() {
-    this.selected = this.tax ? 'tax-vat' : 'dnn-b02'
+    registerWorkGuard(this.confirmLeave)
+    const form = this.options.find(option => option.key === this.$route.query.form)
+    this.selected = form ? form.key : (this.tax ? 'tax-vat' : 'dnn-b02')
     try {
       const data = await request.get('/portal/units', { localErrors: true })
       this.scope = data.mst
@@ -69,12 +71,25 @@ export default {
       if(saved) this.open(saved)
     } catch { this.error = 'Không tải được thông tin kỳ hoặc các bản đã lưu.' }
   },
+  beforeDestroy() { releaseWorkGuard(this.confirmLeave) },
   beforeRouteLeave(to, from, next) {
     sourceReturn = this.sheet && [this.sourceLink.path,'/portal/trial'].includes(to.path)
       ? {route:from.fullPath, context:JSON.stringify(voucherContext()), sheet:this.sheet} : null
     next()
   },
   methods: {
+    async confirmLeave(nextQuery) {
+      if (this.busy) return false
+      if (nextQuery) nextQuery.form = this.selected
+      if (!this.sheet) return true
+      const saved = this.records.find(item => item.id === this.sheet.id)
+      if (saved && JSON.stringify(saved.details) === JSON.stringify(this.sheet.details)) return true
+      try {
+        await this.$confirm('Bản báo cáo có thay đổi chưa lưu. Bạn muốn rời màn hình này?', 'Báo cáo chưa lưu',
+          { confirmButtonText:'Bỏ thay đổi', cancelButtonText:'Ở lại', type:'warning' })
+        return true
+      } catch { return false }
+    },
     reportLineLabel, reportLineUnit,
     mappedAccount(line) {
       const match = /^TK (.+?) · (Đầu kỳ|Nợ|Có|Cuối kỳ)( · đảo dấu)?$/.exec(line.source)
