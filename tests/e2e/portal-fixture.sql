@@ -11,6 +11,9 @@ INSERT INTO tbldmtaikhoan_chitiet(mst,sohieutk,ma_chitiet,ten_chitiet,du_no_dau_
  ('9900000001','123','01','Đối tượng A',1234500,0),('9900000001','123','02','Đối tượng B',67,890),('9900000002','123','03','Đối tượng khác',0,50);
 INSERT INTO tbldmnhacungcap(id,mst,mst_kh_ncc,ten_congty,dia_chi) VALUES
  ('NCC-UI','9900000001','9900000099','Công ty kiểm thử dịch vụ kế toán Quảng Ninh',repeat('X',120));
+INSERT INTO tbldmnhacungcap(id,mst,mst_kh_ncc,ten_congty,trang_thai,du_no,du_co)
+SELECT 'NCC-'||n,'9900000001','99000000'||lpad(n::text,2,'0'),'Nhà cung cấp thử '||n,1,0,1234567
+FROM generate_series(1,10) n;
 INSERT INTO tblchungtu_hdr(id,mst,ngay_ct,kyhieu_ct,noi_dung) VALUES
  ('DOC1','9900000001','2026-05-02','PT','Phiếu kiểm thử portal'),('DOC2','9900000002','2026-05-02','PT','Other unit'),('DOC3','9900000001','2025-01-02','PT','Other year');
 INSERT INTO tblchungtu_dtl_hachtoan(id,mst,hdr_id,ngay_ct,dong_ct,tk_no,tk_co,so_tien) VALUES

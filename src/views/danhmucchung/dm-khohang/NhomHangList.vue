@@ -14,14 +14,13 @@
         <el-button type="primary" icon="el-icon-search" @click="handleSearch" :disabled="!selectedKho" size="mini">Tìm kiếm</el-button>
       </div>
       <div v-if="!selectedKho" class="empty">Chọn kho hàng để xem nhóm hàng</div>
-      <div v-else class="table-scroll-x">
+      <div v-else class="catalog-grid">
         <el-table
           :data="tableDataWithAddRow"
           border
           style="width: 100%"
           v-loading="loading"
           empty-text="Không có dữ liệu"
-          max-height="500"
           highlight-current-row
           size="mini"
           @current-change="row => $emit('select', row)"
@@ -87,7 +86,7 @@
             <template slot-scope="scope">
               <template v-if="!scope.row._isAddRow">
                 <el-tooltip content="Xem vật tư của nhóm" placement="top">
-                  <el-button 
+                  <el-button aria-label="Xem vật tư của nhóm"
                     type="info" 
                     size="mini" 
                     @click="openVatTuDrawer(scope.row)"
@@ -103,7 +102,7 @@
             <template slot-scope="scope">
               <template v-if="!scope.row._isAddRow">
                 <el-tooltip content="Xem tài sản của nhóm" placement="top">
-                  <el-button 
+                  <el-button aria-label="Xem tài sản của nhóm"
                     type="warning" 
                     size="mini" 
                     @click="openTaiSanDrawer(scope.row)"
@@ -115,23 +114,23 @@
               </template>
             </template>
           </el-table-column>
-          <el-table-column label="Action" width="200" align="center" fixed="right">
+          <el-table-column label="Thao tác" width="190" align="center" :fixed="$store.getters.device === 'mobile' ? false : 'right'">
             <template slot-scope="scope">
               <template v-if="isEditing(scope.row)">
-                <el-button type="success" icon="el-icon-check" circle size="mini" @click="saveEdit(scope.row)" />
-                <el-button type="danger" icon="el-icon-close" circle size="mini" @click="cancelEdit" />
+                <el-button type="success" icon="el-icon-check" aria-label="Lưu" title="Lưu" circle size="mini" @click="saveEdit(scope.row)" />
+                <el-button type="danger" icon="el-icon-close" aria-label="Hủy" title="Hủy" circle size="mini" @click="cancelEdit" />
               </template>
               <template v-else-if="scope.row._isAddRow">
                 <el-tooltip content="Thêm nhóm" placement="top">
-                  <el-button type="success" icon="el-icon-plus" circle size="mini" @click="startAdd" />
+                  <el-button aria-label="Thêm nhóm" type="success" icon="el-icon-plus" circle size="mini" @click="startAdd" />
                 </el-tooltip>
               </template>
               <template v-else>
                 <el-tooltip content="Sửa nhóm" placement="top">
-                  <el-button type="primary" icon="el-icon-edit" circle size="mini" @click="startEdit(scope.row)" />
+                  <el-button aria-label="Sửa nhóm" type="primary" icon="el-icon-edit" circle size="mini" @click="startEdit(scope.row)" />
                 </el-tooltip>
                 <el-tooltip :content="scope.row.trang_thai === 1 ? 'Hủy kích hoạt nhóm' : 'Kích hoạt nhóm'" placement="top">
-                  <el-button 
+                  <el-button :aria-label="scope.row.trang_thai === 1 ? 'Hủy kích hoạt nhóm' : 'Kích hoạt nhóm'"
                     :type="scope.row.trang_thai === 1 ? 'danger' : 'warning'" 
                     :icon="scope.row.trang_thai === 1 ? 'el-icon-remove' : 'el-icon-check'" 
                     circle size="mini" 
@@ -139,26 +138,17 @@
                   />
                 </el-tooltip>
                 <el-tooltip content="Thêm vật tư" placement="top">
-                  <el-button type="success" icon="el-icon-box" circle size="mini" @click="goToAddVatTu(scope.row)" />
+                  <el-button aria-label="Thêm vật tư" type="success" icon="el-icon-box" circle size="mini" @click="goToAddVatTu(scope.row)" />
                 </el-tooltip>
                 <el-tooltip content="Thêm tài sản" placement="top">
-                  <el-button type="warning" icon="el-icon-office-building" circle size="mini" @click="goToAddTaiSan(scope.row)" />
+                  <el-button aria-label="Thêm tài sản" type="warning" icon="el-icon-office-building" circle size="mini" @click="goToAddTaiSan(scope.row)" />
                 </el-tooltip>
               </template>
             </template>
           </el-table-column>
         </el-table>
       </div>
-      <div v-if="selectedKho" class="pagination-bar">
-        <el-pagination
-          background
-          layout="prev, pager, next, jumper"
-          :current-page="pagination.page"
-          :page-size="pagination.pageSize"
-          :total="pagination.total"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <table-pager v-if="selectedKho" :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
     </el-card>
 
     <!-- Vật tư Drawer -->
@@ -180,9 +170,9 @@
               placeholder="Nhập mã vật tư hoặc tên vật tư để tìm kiếm"
               clearable
               style="width: 300px;"
-              @keyup.enter.native="fetchVatTu"
+              @keyup.enter.native="handleVatTuPageChange(1)"
             />
-            <el-button type="primary" icon="el-icon-search" @click="fetchVatTu">Tìm kiếm</el-button>
+            <el-button type="primary" icon="el-icon-search" @click="handleVatTuPageChange(1)">Tìm kiếm</el-button>
           </div>
           <el-button type="success" icon="el-icon-plus" @click="openVatTuForm(false)">Thêm mới</el-button>
         </div>
@@ -215,33 +205,19 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column align="center" label="Action" width="200">
+          <el-table-column align="center" label="Thao tác" width="90">
             <template slot-scope="scope">
-              <div class="action-btn-group">
-                <el-button type="primary" size="small" icon="el-icon-edit" @click="openVatTuForm(true, scope.row)">Sửa</el-button>
-                <el-button 
-                  :type="scope.row.trang_thai === 1 ? 'danger' : 'warning'" 
-                  size="small" 
-                  :icon="scope.row.trang_thai === 1 ? 'el-icon-delete' : 'el-icon-check'" 
-                  @click="scope.row.trang_thai === 1 ? handleDisableVatTu(scope.row) : handleEnableVatTu(scope.row)"
-                >
-                  {{ scope.row.trang_thai === 1 ? 'Disable' : 'Enable' }}
-                </el-button>
-              </div>
+              <catalog-row-actions
+                :details="false"
+                :active="scope.row.trang_thai === 1"
+                @edit="openVatTuForm(true, scope.row)"
+                @change-status="scope.row.trang_thai === 1 ? handleDisableVatTu(scope.row) : handleEnableVatTu(scope.row)"
+              />
             </template>
           </el-table-column>
         </el-table>
         
-        <div style="margin-top: 20px; text-align: right;">
-          <el-pagination
-            background
-            layout="prev, pager, next, jumper"
-            :current-page="vatTuDrawer.pagination.page"
-            :page-size="vatTuDrawer.pagination.pageSize"
-            :total="vatTuDrawer.pagination.total"
-            @current-change="handleVatTuPageChange"
-          />
-        </div>
+        <table-pager :page="vatTuDrawer.pagination.page" :page-size="vatTuDrawer.pagination.pageSize" :total="vatTuDrawer.pagination.total" @change="handleVatTuPageChange" />
 
         <!-- Vật tư Form Inline -->
         <div v-if="vatTuDrawer.showForm" style="margin-top: 24px; background: #fafbfc; padding: 24px; border-radius: 8px;">
@@ -367,9 +343,9 @@
               placeholder="Nhập mã tài sản hoặc tên tài sản để tìm kiếm"
               clearable
               style="width: 300px;"
-              @keyup.enter.native="fetchTaiSan"
+              @keyup.enter.native="handleTaiSanPageChange(1)"
             />
-            <el-button type="primary" icon="el-icon-search" @click="fetchTaiSan">Tìm kiếm</el-button>
+            <el-button type="primary" icon="el-icon-search" @click="handleTaiSanPageChange(1)">Tìm kiếm</el-button>
           </div>
           <el-button type="success" icon="el-icon-plus" @click="openTaiSanForm(false)">Thêm mới</el-button>
         </div>
@@ -419,33 +395,19 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column align="center" label="Action" width="200">
+          <el-table-column align="center" label="Thao tác" width="90">
             <template slot-scope="scope">
-              <div class="action-btn-group">
-                <el-button type="primary" size="small" icon="el-icon-edit" @click="openTaiSanForm(true, scope.row)">Sửa</el-button>
-                <el-button 
-                  :type="scope.row.trang_thai === 1 ? 'danger' : 'warning'" 
-                  size="small" 
-                  :icon="scope.row.trang_thai === 1 ? 'el-icon-delete' : 'el-icon-check'" 
-                  @click="scope.row.trang_thai === 1 ? handleDisableTaiSan(scope.row) : handleEnableTaiSan(scope.row)"
-                >
-                  {{ scope.row.trang_thai === 1 ? 'Disable' : 'Enable' }}
-                </el-button>
-              </div>
+              <catalog-row-actions
+                :details="false"
+                :active="scope.row.trang_thai === 1"
+                @edit="openTaiSanForm(true, scope.row)"
+                @change-status="scope.row.trang_thai === 1 ? handleDisableTaiSan(scope.row) : handleEnableTaiSan(scope.row)"
+              />
             </template>
           </el-table-column>
         </el-table>
         
-        <div style="margin-top: 20px; text-align: right;">
-          <el-pagination
-            background
-            layout="prev, pager, next, jumper"
-            :current-page="taiSanDrawer.pagination.page"
-            :page-size="taiSanDrawer.pagination.pageSize"
-            :total="taiSanDrawer.pagination.total"
-            @current-change="handleTaiSanPageChange"
-          />
-        </div>
+        <table-pager :page="taiSanDrawer.pagination.page" :page-size="taiSanDrawer.pagination.pageSize" :total="taiSanDrawer.pagination.total" @change="handleTaiSanPageChange" />
 
         <!-- Tài sản Form Inline -->
         <div v-if="taiSanDrawer.showForm" style="margin-top: 24px; background: #fafbfc; padding: 24px; border-radius: 8px;">
@@ -625,10 +587,14 @@
   </div>
 </template>
 <script>
+import { formatVndAmount } from '@/utils/amount'
+import TablePager from '@/components/TablePager'
+import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
+  components: { TablePager, CatalogRowActions },
   name: 'NhomHangList',
   props: {
     selectedKho: Object,
@@ -803,7 +769,7 @@ export default {
           ma_nhom: this.searchQuery || '',
           ten_nhom: this.searchQuery || '',
           page: this.pagination.page,
-          size: this.pagination.pageSize
+          pageSize: this.pagination.pageSize
         }
         const res = await service.post(`${baseUrl}/dm/search`, payload)
         this.nhomList = (res.data && res.data.items) ? res.data.items : []
@@ -1423,10 +1389,7 @@ export default {
 
     formatCurrency(value) {
       if (value === null || value === undefined) return '';
-      return new Intl.NumberFormat('vi-VN', {
-        style: 'currency',
-        currency: 'VND'
-      }).format(value);
+      return formatVndAmount(value);
     },
 
     formatDate(value) {
@@ -1452,49 +1415,11 @@ export default {
 .search-input {
   width: 350px;
 }
-.pagination-bar {
-  margin-top: 12px;
-  text-align: right;
-}
-.table-scroll-x {
-  overflow-x: auto;
-}
 .el-card {
   border-radius: 12px;
   box-shadow: 0 3px 16px rgba(0,0,0,0.06);
-  background: #fff;
+  background: var(--tb-surface);
   padding: 8px 0 12px 0;
-}
-.el-table {
-  border-radius: 16px;
-  font-size: 12px;
-  background: #fff;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.04);
-}
-.el-table .cell {
-  padding: 6px 0;
-  font-size: 12px;
-}
-.el-table th {
-  background: linear-gradient(90deg, var(--th-bg-start, #e3f0ff) 0%, var(--th-bg-end, #f8fbff) 100%);
-  font-weight: 600;
-  color: var(--brand-primary, #1a237e);
-  font-size: 14px;
-  padding: 10px 0;
-  border-bottom: 1px solid #e3eaf2;
-}
-.el-table td {
-  padding: 8px 0;
-  font-size: 13px;
-  color: #222;
-}
-.el-table__body tr:hover > td {
-  background: #e3f2fd !important;
-  border-left: 4px solid #1976d2;
-}
-.selected-row > td {
-  background: #fffde7 !important;
-  border-left: 4px solid #ff9800;
 }
 .action-btn {
   border-radius: 50%;
@@ -1527,19 +1452,6 @@ export default {
   text-overflow: ellipsis;
   display: block;
 }
-.el-pagination {
-  margin-top: 20px;
-  padding: 10px 0;
-  background-color: #fff;
-  border-top: 1px solid #ebeef5;
-}
-.el-pagination .el-pager li {
-  margin: 0 2px;
-}
-.el-pagination .btn-prev,
-.el-pagination .btn-next {
-  margin: 0 5px;
-}
 .wrap-text {
   white-space: pre-line;
   word-break: break-word;
@@ -1548,12 +1460,6 @@ export default {
 @media screen and (max-width: 1200px) {
   .nhomhang-list-container {
     padding: 16px;
-  }
-  .el-table {
-    font-size: 11px;
-  }
-  .el-table .cell {
-    padding: 6px 0;
   }
 }
 
@@ -1593,13 +1499,6 @@ export default {
   color: #f57c00;
   font-weight: bold;
   font-size: 12px;
-}
-
-.action-btn-group {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
 }
 
 /* Drawer header styles */

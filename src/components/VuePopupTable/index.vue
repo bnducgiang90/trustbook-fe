@@ -58,6 +58,7 @@
 </template>
 
 <script>
+import { formatVndAmount } from '@/utils/amount'
 export default {
   props: {
     title: { type: String, default: 'Bảng Dữ Liệu' },
@@ -112,7 +113,7 @@ export default {
     },
     formatCurrency(value) {
       if (typeof value === 'number') {
-        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value)
+        return formatVndAmount(value)
       }
       return value
     }

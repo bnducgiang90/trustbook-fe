@@ -20,7 +20,6 @@
         style="width: 100%"
         v-loading="loading"
         empty-text="Không có dữ liệu"
-        max-height="600"
       >
         <el-table-column
           label="STT"
@@ -29,6 +28,16 @@
           :index="indexMethod"
           align="center"
         />
+        <el-table-column align="center" label="Thao tác" width="120">
+          <template slot-scope="scope">
+            <catalog-row-actions
+              :active="scope.row.trang_thai === 1"
+              @detail="openDetailDialog(scope.row)"
+              @edit="openEditDialog(scope.row)"
+              @change-status="scope.row.trang_thai === 1 ? handleDisable(scope.row) : handleEnable(scope.row)"
+            />
+          </template>
+        </el-table-column>
         <el-table-column prop="mst" label="MST" width="120" v-if="false"/>
         <el-table-column prop="sohieutk" label="Số hiệu TK" width="120" />
         <el-table-column prop="ten_tk" label="Tên tài khoản" min-width="100" />
@@ -184,40 +193,8 @@
             </el-tag>
           </template>
         </el-table-column>
-        <!-- Cột hành động -->
-        <el-table-column align="center" label="Action" width="350">
-          <template slot-scope="scope">
-            <el-button
-              type="success"
-              size="small"
-              icon="el-icon-info"
-              @click="openDetailDialog(scope.row)"
-            >Detail</el-button>
-            <el-button
-              type="primary"
-              size="small"
-              icon="el-icon-edit"
-              @click="openEditDialog(scope.row)"
-            >Edit</el-button>
-            <el-button
-              :type="scope.row.trang_thai === 1 ? 'danger' : 'warning'"
-              size="small"
-              :icon="scope.row.trang_thai === 1 ? 'el-icon-delete' : 'el-icon-check'"
-              @click="scope.row.trang_thai === 1 ? handleDisable(scope.row) : handleEnable(scope.row)"
-            >{{ scope.row.trang_thai === 1 ? 'Disable' : 'Enable' }}</el-button>
-          </template>
-        </el-table-column>
       </el-table>
-      <div style="margin-top: 20px; text-align: right;">
-        <el-pagination
-          background
-          layout="prev, pager, next, jumper"
-          :current-page="pagination.page"
-          :page-size="pagination.pageSize"
-          :total="pagination.total"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
     </el-card>
 
     <!-- Account Form Dialog -->
@@ -261,9 +238,9 @@
               placeholder="Nhập số hiệu hoặc tên chi tiết để tìm kiếm"
               clearable
               style="width: 300px;"
-              @keyup.enter.native="fetchSubAccounts"
+              @keyup.enter.native="handleSubAccountPageChange(1)"
             />
-            <el-button type="primary" icon="el-icon-search" @click="fetchSubAccounts">Tìm kiếm</el-button>
+            <el-button type="primary" icon="el-icon-search" @click="handleSubAccountPageChange(1)">Tìm kiếm</el-button>
           </div>
           <el-button type="success" icon="el-icon-plus" @click="openSubAccountForm(false)">Thêm mới</el-button>
         </div>
@@ -296,12 +273,14 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column align="center" label="Action" width="200">
+          <el-table-column align="center" label="Thao tác" width="90">
             <template slot-scope="scope">
-              <div class="action-btn-group">
-                <el-button type="primary" size="small" icon="el-icon-edit" @click="openSubAccountForm(true, scope.row)">Sửa</el-button>
-                <el-button :type="scope.row.trang_thai === 1 ? 'danger' : 'warning'" size="small" :icon="scope.row.trang_thai === 1 ? 'el-icon-delete' : 'el-icon-check'" @click="scope.row.trang_thai === 1 ? handleDisableSubAccount(scope.row) : handleEnableSubAccount(scope.row)">{{ scope.row.trang_thai === 1 ? 'Disable' : 'Enable' }}</el-button>
-              </div>
+              <catalog-row-actions
+                :details="false"
+                :active="scope.row.trang_thai === 1"
+                @edit="openSubAccountForm(true, scope.row)"
+                @change-status="scope.row.trang_thai === 1 ? handleDisableSubAccount(scope.row) : handleEnableSubAccount(scope.row)"
+              />
             </template>
           </el-table-column>
         </el-table>
@@ -324,14 +303,7 @@
               />
             </div>
           </div>
-          <el-pagination
-            background
-            layout="prev, pager, next, jumper"
-            :current-page="subAccountDrawer.pagination.page"
-            :page-size="subAccountDrawer.pagination.pageSize"
-            :total="subAccountDrawer.pagination.total"
-            @current-change="handleSubAccountPageChange"
-          />
+          <table-pager :page="subAccountDrawer.pagination.page" :page-size="subAccountDrawer.pagination.pageSize" :total="subAccountDrawer.pagination.total" @change="handleSubAccountPageChange" />
         </div>
         <!-- Sub-Account Form Inline -->
         <div v-if="subAccountDrawer.showForm" style="margin-top: 24px; background: #fafbfc; padding: 24px; border-radius: 8px;">
@@ -402,6 +374,9 @@
 </template>
 
 <script>
+import { formatVndAmount } from '@/utils/amount'
+import TablePager from '@/components/TablePager'
+import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import AccountForm from './components/AccountForm.vue';
 import AccountDetail from './components/AccountDetail.vue';
@@ -410,6 +385,8 @@ const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 export default {
   name: 'DmTaiKhoanList',
   components: {
+    TablePager,
+    CatalogRowActions,
     AccountForm,
     AccountDetail,
   },
@@ -535,10 +512,7 @@ export default {
     
     formatCurrency(value) {
       if (value === null || value === undefined) return '';
-      return new Intl.NumberFormat('vi-VN', {
-        style: 'currency',
-        currency: 'VND'
-      }).format(value);
+      return formatVndAmount(value);
     },
     
     // Form Dialog Methods
@@ -871,7 +845,7 @@ export default {
     },
     formatVND(value) {
       if (!value) return '';
-      return Number(value).toLocaleString('vi-VN') + ' ₫';
+      return Number(value).toLocaleString('vi-VN');
     },
     parseVND(value) {
       return Number((value || '').replace(/[^\d]/g, '')) || 0;
@@ -904,46 +878,12 @@ export default {
   padding: 24px;
 }
 
-.el-table {
-  font-size: 13px;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.el-table th, .el-table td {
-  padding: 8px 12px !important;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-.el-table th {
-  background: #f5f7fa;
-  font-weight: 600;
-  color: #333;
-}
-
-.el-table .cell {
-  padding: 0 !important;
-  line-height: 1.6;
-}
-
-.el-table__body tr:hover > td {
-  background: #f0f9ff !important;
-}
-
 .el-table .el-tag {
   margin: 0 auto;
 }
 
 .el-table .el-button {
   min-width: 70px;
-}
-
-.el-table .action-btn-group {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
 }
 
 .total-balance-info {
@@ -1008,6 +948,7 @@ export default {
   color: #222;
 }
 .balance-pagination-row {
+  flex-wrap: wrap;
   display: flex;
   justify-content: space-between;
   align-items: center;

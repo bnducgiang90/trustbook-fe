@@ -40,7 +40,7 @@
             <template slot-scope="{ row }">{{ status(row.trang_thai) }}</template>
           </el-table-column>
         </el-table>
-        <el-pagination v-if="matches.length > pageSize" :current-page.sync="page" :page-size="pageSize" :total="matches.length" layout="prev, pager, next" />
+        <table-pager v-if="matches.length > pageSize" :page="page" :page-size="pageSize" :total="matches.length" @change="page = $event" />
       </template>
     </section>
     <el-dialog custom-class="tb-detail-dialog" :visible.sync="visible" :title="selected ? selected.sohieutk + ' · ' + selected.ten_tk : ''" width="min(760px, 94vw)" @close="close">
@@ -75,6 +75,7 @@
 </template>
 
 <script>
+import TablePager from '@/components/TablePager'
 import request from '@/utils/request'
 import Big from 'big.js'
 import { delegatedUnit } from '@/utils/work-unit'
@@ -86,7 +87,7 @@ function normalize(value) {
 
 export default {
   name: 'AccountLookup',
-  components: { AccountForm },
+  components: { TablePager, AccountForm },
   data() {
     return {
       mst: '', accounts: [], query: '', page: 1, pageSize: 20, tree:false, creating:false,
@@ -130,7 +131,7 @@ export default {
       const leaves=this.accounts.filter(a=>!this.hierarchy.branches.has(a.sohieutk))
       if (!leaves.length || leaves.some(a=>a.du_no_dau_ky==null && a.du_co_dau_ky==null)) return 'Chưa đủ số dư đầu kỳ của các tài khoản chi tiết để kiểm tra cân đối.'
       const diff=leaves.reduce((sum,a)=>sum.plus(a.du_no_dau_ky||0).minus(a.du_co_dau_ky||0),Big(0))
-      return diff.eq(0) ? 'Số dư đầu kỳ cân đối trên các tài khoản cuối cấp.' : 'Chênh lệch dư Nợ trừ Có đầu kỳ trên các tài khoản cuối cấp · '+this.money(diff.toFixed())
+      return diff.eq(0) ? 'Số dư đầu kỳ cân đối trên các tài khoản cuối cấp.' : 'Chênh lệch dư Nợ trừ Có đầu kỳ trên các tài khoản cuối cấp · '+this.money(diff.toFixed())+' VND'
     },
     matches() {
       const term = normalize(this.query)
@@ -185,7 +186,7 @@ export default {
       if (value == null) return '-'
       const [whole, fraction = ''] = String(value).split('.')
       const decimal = fraction.replace(/0+$/, '')
-      return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (decimal ? ',' + decimal : '') + ' ₫'
+      return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (decimal ? ',' + decimal : '')
     }
   }
 }
@@ -202,7 +203,6 @@ header p, .detail p { color: var(--tb-muted); margin: 8px 0; }
 .toolbar, .notice { padding: 18px; }
 .toolbar .el-input { width: min(100%, 380px); }
 .toolbar > span { font-size: 14px; color: var(--tb-muted); }
-.el-pagination { padding: 16px; text-align: right; }
 .link { border: 0; background: none; cursor: pointer; color: var(--tb-link); padding: 3px; text-align: left; }
 .link:hover { text-decoration: underline; }
 .number { font-variant-numeric: tabular-nums; font-weight: 700; }

@@ -12,14 +12,13 @@
         />
         <el-button type="primary" icon="el-icon-search" @click="handleSearch" size="mini">Tìm kiếm</el-button>
       </div>
-      <div class="table-scroll-x">
+      <div class="catalog-grid">
         <el-table
           :data="tableDataWithAddRow"
           border
           style="width: 100%"
           v-loading="loading"
           empty-text="Không có dữ liệu"
-          max-height="500"
           highlight-current-row
           size="mini"
           @current-change="handleCurrentChange"
@@ -71,23 +70,23 @@
               </template>
             </template>
           </el-table-column>
-          <el-table-column label="Action" width="200" align="center" fixed="right">
+          <el-table-column label="Thao tác" width="104" align="center" :fixed="$store.getters.device === 'mobile' ? false : 'right'">
             <template slot-scope="scope">
               <template v-if="isEditing(scope.row)">
-                <el-button type="success" icon="el-icon-check" circle size="mini" @click="saveEdit(scope.row)" />
-                <el-button type="danger" icon="el-icon-close" circle size="mini" @click="cancelEdit" />
+                <el-button type="success" icon="el-icon-check" aria-label="Lưu" title="Lưu" circle size="mini" @click="saveEdit(scope.row)" />
+                <el-button type="danger" icon="el-icon-close" aria-label="Hủy" title="Hủy" circle size="mini" @click="cancelEdit" />
               </template>
               <template v-else-if="scope.row._isAddRow">
                 <el-tooltip content="Thêm kho" placement="top">
-                  <el-button type="success" icon="el-icon-plus" circle size="mini" @click="startAdd" />
+                  <el-button aria-label="Thêm kho" type="success" icon="el-icon-plus" circle size="mini" @click="startAdd" />
                 </el-tooltip>
               </template>
               <template v-else>
                 <el-tooltip content="Sửa kho" placement="top">
-                  <el-button type="primary" icon="el-icon-edit" circle size="mini" @click="startEdit(scope.row)" />
+                  <el-button aria-label="Sửa kho" type="primary" icon="el-icon-edit" circle size="mini" @click="startEdit(scope.row)" />
                 </el-tooltip>
                 <el-tooltip :content="scope.row.trang_thai === 1 ? 'Hủy kích hoạt kho' : 'Kích hoạt kho'" placement="top">
-                  <el-button 
+                  <el-button :aria-label="scope.row.trang_thai === 1 ? 'Hủy kích hoạt kho' : 'Kích hoạt kho'"
                     :type="scope.row.trang_thai === 1 ? 'danger' : 'warning'" 
                     :icon="scope.row.trang_thai === 1 ? 'el-icon-remove' : 'el-icon-check'" 
                     circle size="mini" 
@@ -99,24 +98,17 @@
           </el-table-column>
         </el-table>
       </div>
-      <div class="pagination-bar">
-        <el-pagination
-          background
-          layout="prev, pager, next, jumper"
-          :current-page="pagination.page"
-          :page-size="pagination.pageSize"
-          :total="pagination.total"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
     </el-card>
   </div>
 </template>
 <script>
+import TablePager from '@/components/TablePager'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
+  components: { TablePager },
   name: 'KhoHangList',
   props: {
     selectedKho: Object
@@ -169,7 +161,7 @@ export default {
           ma_kho: this.searchQuery || '',
           ten_kho: this.searchQuery || '',
           page: this.pagination.page,
-          size: this.pagination.pageSize
+          pageSize: this.pagination.pageSize
         }
         const res = await service.post(`${baseUrl}/dm/search`, payload)
         this.khoList = (res.data && res.data.items) ? res.data.items : []
@@ -319,49 +311,11 @@ export default {
 .search-input {
   width: 350px;
 }
-.pagination-bar {
-  margin-top: 16px;
-  text-align: right;
-}
-.table-scroll-x {
-  overflow-x: auto;
-}
 .el-card {
   border-radius: 12px;
   box-shadow: 0 3px 16px rgba(0,0,0,0.06);
-  background: #fff;
+  background: var(--tb-surface);
   padding: 8px 0 12px 0;
-}
-.el-table {
-  border-radius: 16px;
-  font-size: 12px;
-  background: #fff;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.04);
-}
-.el-table .cell {
-  padding: 6px 0;
-  font-size: 12px;
-}
-.el-table th {
-  background: linear-gradient(90deg, var(--th-bg-start, #e3f0ff) 0%, var(--th-bg-end, #f8fbff) 100%);
-  font-weight: 600;
-  color: var(--brand-primary, #1a237e);
-  font-size: 14px;
-  padding: 10px 0;
-  border-bottom: 1px solid #e3eaf2;
-}
-.el-table td {
-  padding: 8px 0;
-  font-size: 13px;
-  color: #222;
-}
-.el-table__body tr:hover > td {
-  background: #e3f2fd !important;
-  border-left: 4px solid #1976d2;
-}
-.selected-row > td {
-  background: #fffde7 !important;
-  border-left: 4px solid #ff9800;
 }
 .action-btn {
   border-radius: 50%;
@@ -388,28 +342,9 @@ export default {
   text-overflow: ellipsis;
   display: block;
 }
-.el-pagination {
-  margin-top: 12px;
-  padding: 6px 0;
-  background-color: #fff;
-  border-top: 1px solid #ebeef5;
-}
-.el-pagination .el-pager li {
-  margin: 0 2px;
-}
-.el-pagination .btn-prev,
-.el-pagination .btn-next {
-  margin: 0 5px;
-}
 @media screen and (max-width: 1200px) {
   .khohang-list-container {
     padding: 16px;
-  }
-  .el-table {
-    font-size: 11px;
-  }
-  .el-table .cell {
-    padding: 6px 0;
   }
 }
 </style> 

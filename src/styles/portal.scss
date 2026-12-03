@@ -125,6 +125,16 @@
   .el-form-item { min-width: 0; margin: 0; }
 }
 @media screen {
+  .app-main :is(.el-table__body-wrapper, .grid-scroll), .el-dialog .el-table__body-wrapper {
+    scrollbar-color: var(--tb-muted) var(--tb-tint);
+  }
+  .catalog-grid .el-table__body tr.selected-row > td {
+    background: var(--tb-tint);
+    box-shadow: inset 0 -1px var(--tb-line);
+  }
+  .catalog-grid .el-table__body tr.selected-row > td:first-child {
+    box-shadow: inset 3px 0 var(--tb-action);
+  }
   .app-main .el-table--border th:not(.gutter) { border-inline-end-color: var(--tb-line); }
   .app-main .el-table--border td { border-inline-end-color: color-mix(in srgb, var(--tb-line) 65%, var(--tb-surface)); }
   .tb-grid :is(th, td):not(:last-child) { border-inline-end: 1px solid var(--tb-line); }

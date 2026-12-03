@@ -34,7 +34,7 @@ function amount(value) {
   const [integer, fraction = ''] = value.split('.')
   const decimals = fraction.replace(/0+$/, '')
   const sign = integer.startsWith('-') ? '-' : ''
-  return sign + BigInt(integer.replace(/^-/, '')).toLocaleString('vi-VN') + (decimals ? ',' + decimals : '') + ' ₫'
+  return sign + BigInt(integer.replace(/^-/, '')).toLocaleString('vi-VN') + (decimals ? ',' + decimals : '')
 }
 
 function accountDetailContrast(dialog) {

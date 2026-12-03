@@ -43,7 +43,63 @@ async function checkPartnerDetail(page) {
   await page.setViewportSize(originalSize)
 }
 
+async function checkSupplierGrid(page, base) {
+  await page.goto(base + '/#/dm-nha-cung-cap')
+  const grid = page.locator('.nhacungcap-container')
+  const pager = grid.getByRole('navigation', { name: 'Phân trang' })
+  await pager.getByText('11 kết quả').waitFor()
+  const supplier = grid.locator('.el-table__body-wrapper tr').filter({ hasText: 'Nhà cung cấp thử' }).first()
+  const headers = await grid.locator('.el-table__header-wrapper th .cell').allTextContents()
+  for (const [label, amount] of [['Dư nợ (VND)', '0'], ['Dư có (VND)', '1.234.567']]) {
+    const index = headers.indexOf(label)
+    assert.ok(index >= 0, label)
+    assert.equal(await supplier.locator('td').nth(index).innerText(), amount)
+  }
+  const row = grid.locator('.el-table__body-wrapper tr').first()
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/dm/search') && r.request().postDataJSON().page === 2),
+    pager.locator('.btn-next').click()
+  ])
+  await grid.locator('.el-table__body-wrapper tr').nth(1).waitFor({ state: 'detached' })
+  await row.locator('td').first().getByText('11', { exact: true }).waitFor()
+  assert.equal(await grid.locator('.el-table__body-wrapper tr').count(), 1)
+  const name = await row.locator('td').nth(4).innerText()
+  const originalSize = page.viewportSize()
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const body = grid.locator('.el-table__body-wrapper')
+    await body.evaluate(el => { el.scrollLeft = el.scrollWidth })
+    await page.waitForFunction(() => {
+      const header = document.querySelector('.nhacungcap-container .el-table__header-wrapper')
+      const body = document.querySelector('.nhacungcap-container .el-table__body-wrapper')
+      return body.scrollLeft > 0 && header.scrollLeft === body.scrollLeft
+    })
+    assert.ok(await body.evaluate(el => el.scrollHeight <= el.clientHeight + 1))
+    assert.ok(await pager.evaluate(el => el.getBoundingClientRect().right <= innerWidth))
+    await body.evaluate(el => { el.scrollLeft = 0 })
+    await row.getByRole('button', { name: 'Chi tiết', exact: true }).press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Chi tiết nhà cung cấp' })
+    await dialog.getByText(name.trim(), { exact: true }).waitFor()
+    await dialog.getByRole('button', { name: 'Đóng' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  await page.setViewportSize(originalSize)
+  await pager.locator('.btn-prev').click()
+  await row.locator('td').first().getByText('1', { exact: true }).waitFor()
+}
+
 async function checkOtherCatalogs(page, base, mst) {
+  for (const path of ['/dm-khach-hang', '/dm-vatu-hanghoa', '/dm-tai-san', '/dm-chiphi-tratruoc', '/dm-tai-khoan/quan-ly', '/dm-kho-hang']) {
+    const [result] = await Promise.all([
+      page.waitForResponse(r => r.url().endsWith('/dm/search') && r.request().method() === 'POST'),
+      page.goto(base + '/#' + path)
+    ])
+    assert.equal(result.request().postDataJSON().pageSize, 10, path)
+    const payload = await result.json()
+    assert.equal(payload.error_code, '000', path)
+    await page.getByRole('navigation', { name: 'Phân trang' }).first().getByText(payload.data.total + ' kết quả').waitFor()
+    await page.locator('.el-table__header-wrapper').first().getByText('Thao tác', { exact: true }).waitFor({ state: 'attached' })
+  }
   await page.goto(base + '/#/dm-others')
   const main = page.locator('.categories-container')
   const chooser = main.getByPlaceholder('Chọn một danh mục')
@@ -55,7 +111,7 @@ async function checkOtherCatalogs(page, base, mst) {
   await main.getByText('Thanh toán thử', { exact: true }).first().waitFor()
   await selectCatalog('Thuế suất bán ra')
   await main.getByText('Mức thuế thử', { exact: true }).first().waitFor()
-  const action = name => main.locator('.el-table__fixed-right button').filter({ hasText: name }).first()
+  const action = name => main.locator('.catalog-row-actions').first().getByRole('button', { name, exact: true })
   await action('Chi tiết').click()
   const dialog = page.getByRole('dialog')
   const rate = dialog.locator('dt').filter({ hasText: 'Thuế suất' }).locator('xpath=following-sibling::dd[1]')
@@ -197,6 +253,7 @@ async function main() {
     await page.getByRole('button',{name:'Ngôn ngữ menu'}).click()
     await page.locator('.sidebar-container').getByText('Document ledger',{exact:true}).waitFor()
     await page.getByRole('button',{name:'Ngôn ngữ menu'}).click()
+    await checkSupplierGrid(page, base)
     await checkOtherCatalogs(page, base, mst)
     await visit('/portal/documents')
     await page.getByText('Phiếu kiểm thử portal',{exact:true}).first().waitFor()

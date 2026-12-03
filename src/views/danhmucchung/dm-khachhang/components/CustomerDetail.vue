@@ -100,6 +100,7 @@
 </template>
 
 <script>
+import { formatVndAmount } from '@/utils/amount'
 export default {
   name: 'CustomerDetail',
   props: {
@@ -129,10 +130,7 @@ export default {
     },
     formatCurrency(value) {
       if (value === null || value === undefined) return '-';
-      return new Intl.NumberFormat('vi-VN', {
-        style: 'currency',
-        currency: 'VND'
-      }).format(value);
+      return formatVndAmount(value);
     },
     handleClose() {
       this.$emit('close');

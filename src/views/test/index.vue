@@ -130,14 +130,14 @@ export default {
         { prop: "ten_congty", label: "Tên đơn vị", width: "250px" },
         {
           prop: "du_no",
-          label: "Dư nợ",
+          label: "Dư nợ (VND)",
           width: "150px",
           align: "right",
           format: "currency",
         },
         {
           prop: "du_co",
-          label: "Dư có",
+          label: "Dư có (VND)",
           width: "150px",
           align: "right",
           format: "currency",
@@ -168,14 +168,14 @@ export default {
         },
         {
           prop: "du_no",
-          label: "Dư nợ",
+          label: "Dư nợ (VND)",
           minWidth: "150px",
           align: "right",
           format: "currency",
         },
         {
           prop: "du_co",
-          label: "Dư có",
+          label: "Dư có (VND)",
           minWidth: "150px",
           align: "right",
           format: "currency",

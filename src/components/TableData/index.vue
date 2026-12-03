@@ -160,6 +160,7 @@
 </template>
 
 <script>
+import { formatVndAmount } from '@/utils/amount'
 export default {
   props: {
     columns: { type: Array, required: true },
@@ -213,10 +214,7 @@ export default {
     //     .replace(/(\d)(?=(\d{3})+(?!\d))/g, "$1,");
     // },
     formatDisplayCurrency(value) {
-      return new Intl.NumberFormat("vi-VN", {
-        style: "currency",
-        currency: "VND",
-      }).format(value || 0);
+      return formatVndAmount(value || 0);
     },
     handleSpaceKey(row, col) {
       this.$emit("space-key-pressed", { row, col });

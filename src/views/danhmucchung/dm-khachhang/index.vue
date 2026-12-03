@@ -20,7 +20,6 @@
         style="width: 100%"
         v-loading="loading"
         empty-text="Không có dữ liệu"
-        max-height="600"
       >
         <el-table-column
           label="STT"
@@ -29,6 +28,16 @@
           :index="indexMethod"
           align="center"
         />
+        <el-table-column align="center" label="Thao tác" width="120">
+          <template slot-scope="scope">
+            <catalog-row-actions
+              :active="scope.row.trang_thai === 1"
+              @detail="openDetailDialog(scope.row)"
+              @edit="openEditDialog(scope.row)"
+              @change-status="scope.row.trang_thai === 1 ? handleDisable(scope.row) : handleEnable(scope.row)"
+            />
+          </template>
+        </el-table-column>
         <el-table-column prop="id" label="ID" width="120" />
         <el-table-column prop="mst" label="MST" width="120" v-if="false"/>
         <el-table-column prop="mst_kh_ncc" label="MST KH NCC" width="120" />
@@ -82,40 +91,8 @@
             </el-tag>
           </template>
         </el-table-column>
-        <!-- Cột hành động -->
-        <el-table-column align="center" label="Action" width="280" fixed="right">
-          <template slot-scope="scope">
-            <el-button
-              type="success"
-              size="small"
-              icon="el-icon-info"
-              @click="openDetailDialog(scope.row)"
-            >Detail</el-button>
-            <el-button
-              type="primary"
-              size="small"
-              icon="el-icon-edit"
-              @click="openEditDialog(scope.row)"
-            >Edit</el-button>
-            <el-button
-              :type="scope.row.trang_thai === 1 ? 'danger' : 'warning'"
-              size="small"
-              :icon="scope.row.trang_thai === 1 ? 'el-icon-delete' : 'el-icon-check'"
-              @click="scope.row.trang_thai === 1 ? handleDisable(scope.row) : handleEnable(scope.row)"
-            >{{ scope.row.trang_thai === 1 ? 'Disable' : 'Enable' }}</el-button>
-          </template>
-        </el-table-column>
       </el-table>
-      <div style="margin-top: 20px; text-align: right;">
-        <el-pagination
-          background
-          layout="prev, pager, next, jumper"
-          :current-page="pagination.page"
-          :page-size="pagination.pageSize"
-          :total="pagination.total"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
     </el-card>
 
     <!-- Customer Form Dialog -->
@@ -137,6 +114,9 @@
 </template>
 
 <script>
+import { formatVndAmount } from '@/utils/amount'
+import TablePager from '@/components/TablePager'
+import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import CustomerForm from './components/CustomerForm.vue';
 import CustomerDetail from './components/CustomerDetail.vue';
@@ -145,6 +125,8 @@ const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 export default {
   name: 'DmKhachHangList',
   components: {
+    TablePager,
+    CatalogRowActions,
     CustomerForm,
     CustomerDetail
   },
@@ -211,10 +193,7 @@ export default {
     },
     formatCurrency(value) {
       if (value === null || value === undefined) return '';
-      return new Intl.NumberFormat('vi-VN', {
-        style: 'currency',
-        currency: 'VND'
-      }).format(value);
+      return formatVndAmount(value);
     },
     
     // Form Dialog Methods
@@ -377,43 +356,10 @@ export default {
   padding: 24px;
 }
 
-.el-table {
-  font-size: 12px;
-}
-
-.el-table .cell {
-  padding: 8px 0;
-}
-
-/* Ensure pagination is visible at 100% zoom */
-.el-pagination {
-  margin-top: 20px;
-  padding: 10px 0;
-  background-color: #fff;
-  border-top: 1px solid #ebeef5;
-}
-
-.el-pagination .el-pager li {
-  margin: 0 2px;
-}
-
-.el-pagination .btn-prev,
-.el-pagination .btn-next {
-  margin: 0 5px;
-}
-
 /* Responsive adjustments for better visibility */
 @media screen and (max-width: 1200px) {
   .khachhang-container {
     padding: 16px;
-  }
-  
-  .el-table {
-    font-size: 11px;
-  }
-  
-  .el-table .cell {
-    padding: 6px 0;
   }
 }
 </style> 

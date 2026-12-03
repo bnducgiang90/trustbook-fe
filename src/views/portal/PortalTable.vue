@@ -39,7 +39,7 @@
           </el-table-column>
           <el-table-column label="" width="100" fixed="right"><template slot-scope="{ row, $index }"><button class="tb-link" :data-detail="$index" @click="open(row,$index)">Chi tiết</button></template></el-table-column>
         </el-table>
-        <div class="tb-pager"><span>{{ total }} kết quả</span><el-pagination :current-page="page" :page-size="25" :total="total" layout="prev, pager, next" @current-change="changePage" /></div>
+        <table-pager :page="page" :page-size="25" :total="total" @change="changePage" />
       </template>
     </section>
     <el-dialog custom-class="tb-detail-dialog" :title="spec.title" :visible.sync="showDetail" width="min(700px, 94vw)">
@@ -55,6 +55,7 @@
   </main>
 </template>
 <script>
+import TablePager from '@/components/TablePager'
 import request from '@/utils/request'
 import { views, columnLabel, isNumericColumn, displayValue, csvCell } from './catalog'
 import { dateToday, saveWork } from './work'
@@ -65,7 +66,7 @@ import DocumentFilter from './DocumentFilter'
 const lastRowByView = new Map()
 export default {
   name: 'PortalTable',
-  components: { DocumentFilter },
+  components: { TablePager, DocumentFilter },
   props: { view: { type: String, required: true } },
   data() {
     return { page: 1, total: 0, rows: [], loading: true, error: '', term: '', start: '', end: '',

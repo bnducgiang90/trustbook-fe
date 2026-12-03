@@ -99,6 +99,7 @@
 </template>
 
 <script>
+import { formatVndAmount } from '@/utils/amount'
 export default {
   name: 'SupplierDetail',
   props: {
@@ -123,11 +124,8 @@ export default {
   },
   methods: {
     formatCurrency(value) {
-      if (value === null || value === undefined) return '0 VND';
-      return new Intl.NumberFormat('vi-VN', {
-        style: 'currency',
-        currency: 'VND'
-      }).format(value);
+      if (value === null || value === undefined) return '0';
+      return formatVndAmount(value);
     },
     formatDate(dateString) {
       if (!dateString) return 'N/A';

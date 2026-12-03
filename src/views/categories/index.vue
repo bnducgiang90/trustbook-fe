@@ -70,9 +70,18 @@
           border
           v-loading="loading"
           empty-text="Không có dữ liệu"
-          max-height="600"
         >
-          <el-table-column width="60" type="index" label="STT" align="center" />
+          <el-table-column width="60" :index="(currentPage - 1) * pageSize + 1" type="index" label="STT" align="center" />
+          <el-table-column align="center" label="Thao tác" width="120">
+            <template slot-scope="scope">
+              <catalog-row-actions
+                removable :locked="!primaryKeys.length"
+                @detail="openDetailDialog(scope.row)"
+                @edit="openDialog('update', scope.row)"
+                @change-status="removeRecord(scope.row)"
+              />
+            </template>
+          </el-table-column>
           <!-- Vòng lặp qua metadata.columns để tạo cột động -->
           <el-table-column
             v-for="(label, field) in metadata.columns"
@@ -86,45 +95,10 @@
             </template>
           </el-table-column>
 
-          <!-- Cột hành động -->
-          <el-table-column align="center" label="Thao tác" width="280" fixed="right">
-            <template slot-scope="scope">
-              <el-button
-                type="success"
-                size="small"
-                class="el-icon-info"
-                @click="openDetailDialog(scope.row)"
-              >Chi tiết</el-button>
-              <el-button
-                type="primary"
-                size="small"
-                class="el-icon-edit"
-                :disabled="!primaryKeys.length"
-                @click="openDialog('update', scope.row)"
-              >Sửa</el-button>
-              <el-button
-                type="danger"
-                size="small"
-                class="el-icon-delete"
-                :disabled="!primaryKeys.length"
-                @click="removeRecord(scope.row)"
-              >Xóa</el-button>
-            </template>
-          </el-table-column>
         </el-table>
       </div>
 
-      <!-- Pagination - moved outside conditional div -->
-      <div v-if="totalItems > 0" style="margin-top: 20px; text-align: right;">
-        <el-pagination
-          background
-          layout="prev, pager, next, jumper"
-          :total="totalItems"
-          :page-size="pageSize"
-          :current-page.sync="currentPage"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <table-pager v-if="metadata.columns && !loadError" :page="currentPage" :page-size="pageSize" :total="totalItems" @change="handlePageChange" />
     </el-card>
 
     <!-- Dialog cho Edit/Create -->
@@ -225,6 +199,8 @@
 </template>
 
 <script>
+import TablePager from '@/components/TablePager'
+import CatalogRowActions from '@/components/CatalogRowActions'
 import request from '@/utils/request'
 import { selectedUnit } from '@/utils/work-unit'
 import moment from 'moment'
@@ -233,6 +209,8 @@ import VueElementLoading from 'vue-element-loading'
 
 export default {
   components: {
+    TablePager,
+    CatalogRowActions,
     VueElementLoading
   },
   data() {
@@ -496,36 +474,12 @@ export default {
   width: 100%;
 }
 
-.el-table {
-  font-size: 12px;
-}
-
-.el-table .cell {
-  padding: 8px 0;
-}
-
 .el-button {
   margin-right: 8px;
 }
 
 .el-button:last-child {
   margin-right: 0;
-}
-
-.el-pagination {
-  margin-top: 20px;
-  padding: 10px 0;
-  background-color: #fff;
-  border-top: 1px solid #ebeef5;
-}
-
-.el-pagination .el-pager li {
-  margin: 0 2px;
-}
-
-.el-pagination .btn-prev,
-.el-pagination .btn-next {
-  margin: 0 5px;
 }
 
 h3 {
@@ -538,12 +492,6 @@ h3 {
 @media screen and (max-width: 1200px) {
   .categories-container {
     padding: 16px;
-  }
-  .el-table {
-    font-size: 11px;
-  }
-  .el-table .cell {
-    padding: 6px 0;
   }
 }
 
