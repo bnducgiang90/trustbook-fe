@@ -4,6 +4,7 @@
       <div><h1>{{ spec.title }}</h1><p v-if="context"><strong class="tb-mst">MST {{ context }}</strong></p></div>
       <div class="tb-actions">
         <router-link v-if="view==='entries' && reference" class="tb-secondary" :to="sourceDocument(reference)">Xem chứng từ gốc</router-link>
+        <router-link v-if="view==='documents'" class="tb-secondary" to="/portal/voucher-reviews">Duyệt chứng từ</router-link>
         <router-link v-if="view==='documents'" class="tb-secondary" to="/portal/drafts">Chứng từ nháp</router-link>
         <button v-if="view === 'reconciliation'" class="tb-secondary" :disabled="loading || !!error || exporting" @click="archive">Lưu kết quả đối chiếu</button>
         <el-dropdown v-if="actions.length" trigger="click" @command="navigate">
@@ -43,6 +44,10 @@
       </template>
     </section>
     <el-dialog custom-class="tb-detail-dialog" :title="spec.title" :visible.sync="showDetail" width="min(700px, 94vw)">
+      <table v-if="detail && detail.invoice_lines && JSON.parse(detail.invoice_lines).length" class="tb-grid">
+        <thead><tr><th>Hàng hóa</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>Thuế suất</th></tr></thead>
+        <tbody><tr v-for="(line,i) in JSON.parse(detail.invoice_lines)" :key="i"><td>{{ line.code }} {{ line.name }}</td><td>{{ line.unit }}</td><td>{{ line.quantity }}</td><td>{{ line.price }}</td><td>{{ line.net }}</td><td>{{ line.taxRate }}</td></tr></tbody>
+      </table>
       <dl v-if="detail" class="tb-dl"><template v-for="field in fields"><dt :key="field">{{ columnLabel(view, field, detail) }}</dt><dd :key="field+'-v'">{{ display(field,detail[field]) }}</dd></template></dl>
       <div class="tb-actions">
         <router-link v-if="detail && detail.document_id && view==='entries'" class="tb-secondary" :to="sourceDocument(detail.document_id)">Xem chứng từ gốc</router-link>
@@ -104,6 +109,7 @@ export default {
     },
     amountLink(row,field) {
       if (!['debit','credit'].includes(field) || row[field] == null || Number(row[field]) === 0) return
+      if (this.view === 'income' && row.account) return {path:'/portal/ledger',query:{ref:row.account+'*',...this.period}}
       if (['trial','balance','reconciliation'].includes(this.view) && row.account)
         return {path:'/portal/ledger',query:{ref:row.account,...this.period}}
       if (this.view === 'ledger' && row.document_id)

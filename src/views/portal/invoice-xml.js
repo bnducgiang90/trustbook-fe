@@ -20,7 +20,11 @@ export function invoiceFromXml(xml, mst) {
     if (!/^-?\d+(?:\.\d+)?$/.test(data)) throw new Error('Số tiền trên XML không hợp lệ.')
     return data
   }
-  return { seller: sellerId, buyer: buyerId, form: value(header,'KHMSHDon'), series: value(header,'KHHDon'),
+  const lines = nodes(block(payload,'DSHHDVu'),'HHDVu').map(line => ({
+    code: value(line,'MHHDVu'), name: value(line,'THHDVu'), unit: value(line,'DVTinh'),
+    quantity: value(line,'SLuong'), price: value(line,'DGia'), net: value(line,'ThTien'), taxRate: value(line,'TSuat')
+  }))
+  return { lines, seller: sellerId, buyer: buyerId, form: value(header,'KHMSHDon'), series: value(header,'KHHDon'),
     number: value(header,'SHDon'), date: value(header,'NLap'), currency: value(header,'DVTTe'),
     partner: value(sellerId === mst ? buyer : seller,'Ten'), net: decimal('TgTCThue'), tax: decimal('TgTThue'), gross: decimal('TgTTTBSo') }
 }

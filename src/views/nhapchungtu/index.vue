@@ -53,7 +53,8 @@
         >
       </div>
       <div class="grp-control-button">
-        <el-button type="success" @click="sendData">Ghi</el-button>
+        <el-button type="success" @click="sendData">Ghi và gửi duyệt</el-button>
+        <router-link to="/portal/voucher-reviews">Danh sách duyệt</router-link>
         <el-button
           type="success"
           @click="initData"

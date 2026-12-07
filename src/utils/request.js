@@ -1,11 +1,12 @@
 import axios from 'axios'
 import { MessageBox, Message } from 'element-ui'
 import store from '@/store'
-import { getToken } from '@/utils/auth'
 import { delegatedUnit, selectedYear } from '@/utils/work-unit'
 
 const service = axios.create({
   baseURL: process.env.VUE_APP_BASE_API,
+  withCredentials: true,
+  headers: { 'X-TrustBook-Session': '1' },
   timeout: 5000
 })
 
@@ -22,7 +23,7 @@ service.interceptors.request.use(
       const scoped = !discoversUnits && /^\/(?:portal\/|dm\/accounts(?:$|\/))/.test(config.url)
       if (scoped && delegatedUnit()) config.headers['X-Portal-Unit'] = delegatedUnit()
       if (scoped && selectedYear()) config.headers['X-Portal-Year'] = selectedYear()
-      config.headers['Authorization'] = `Bearer ${getToken()}` // Thường dùng Bearer token
+      // The browser attaches the HttpOnly session cookie.
       // config.headers['X-Token'] = getToken()
     }
     return config

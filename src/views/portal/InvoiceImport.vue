@@ -27,7 +27,7 @@ export default {
             const result = await request.post('/portal/inbox/import',invoice,{localErrors:true})
             if (result.created) count++
             this.results.push(file.name + ' · ' + (result.created ? 'Đã nhận' : 'Đã có trong hộp thư'))
-          } catch (e) { this.results.push(file.name + ' · ' + (e.response ? 'Tệp chưa được tiếp nhận. Kiểm tra nội dung hóa đơn.' : e.message)) }
+          } catch (e) { this.results.push(file.name + ' · ' + (e.response ? (e.response.data.message || 'Tệp chưa được tiếp nhận. Kiểm tra nội dung hóa đơn.') : e.message)) }
         }
         await saveWork('imports',{ id: crypto.randomUUID(), date: dateToday(), title: 'Nhận hóa đơn XML', version: 0,
           details: { note: count + ' hóa đơn mới / ' + this.results.length + ' tệp', lines: this.results } })

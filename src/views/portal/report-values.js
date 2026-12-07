@@ -3,6 +3,7 @@ import templates from './report-forms.json'
 
 // The tax returns mix amounts with headcounts, flags, descriptions and rates.
 export function reportLineUnit(formKey, line) {
+  if (formKey === 'tax-household') return 'VND'
   const form = templates.forms[formKey]
   if (!form || form.kind === 'notes' || line.source === 'Tiêu đề') return ''
   const code = String(line.code)

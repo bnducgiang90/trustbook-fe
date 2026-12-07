@@ -11,12 +11,13 @@
     <section v-if="sheet" class="tb-panel">
       <div class="tb-section"><div><h2>{{ sheet.title }}</h2><p>{{ sheet.details.from }} - {{ sheet.details.to }} · {{ template.code }}</p></div>
         <div class="tb-actions"><router-link class="tb-secondary" :to="sourceLink">Đối chiếu nguồn</router-link><button class="tb-secondary" @click="printSheet">In / PDF</button><button class="tb-primary" :disabled="busy" @click="save">Lưu bản làm việc</button></div></div>
+      <label v-if="tax">Tiến độ hồ sơ<select v-model="sheet.details.filingState"><option value="draft">Đang lập</option><option value="checked">Đã rà soát</option><option value="ready">Sẵn sàng bàn giao</option></select></label>
       <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th :class="{ numeric: template.kind !== 'notes' }">Giá trị</th><th>Nguồn</th></tr></thead><tbody>
         <tr v-for="(line,i) in sheet.details.lines" :key="i"><td>{{ line.code }}</td><td>{{ reportLineLabel(sheet.details.form, line) }}</td><td :class="{ numeric: reportLineUnit(sheet.details.form, line) }">
           <textarea v-if="template.kind==='notes'" v-model="line.value" :aria-label="reportLineLabel(sheet.details.form, line)" @input="line.source='Nhập tay'" />
-          <input v-else v-model="line.value" :aria-label="reportLineLabel(sheet.details.form, line)" :placeholder="line.source === 'Tiêu đề' ? '' : 'Chưa có số liệu'" :disabled="line.source === 'Tiêu đề'" @input="line.source='Nhập tay'">
+          <input v-else v-model="line.value" :aria-label="reportLineLabel(sheet.details.form, line)" :placeholder="line.source === 'Tiêu đề' ? '' : 'Chưa có số liệu'" :readonly="!['Chưa nhập','Nhập tay'].includes(line.source)" :disabled="line.source === 'Tiêu đề'" @input="line.source='Nhập tay'">
           <span class="tb-print-value">{{line.value}}</span>
-        </td><td><router-link v-if="mappedAccount(line)" class="tb-link" :to="{path:'/portal/trial',query:{ref:mappedAccount(line),from:sheet.details.from,to:sheet.details.to}}">{{ line.source }}</router-link><template v-else>{{ line.source }}</template> <button v-if="template.kind!=='notes' && line.source!=='Tiêu đề'" type="button" class="tb-link" @click="selectSource(line)">Lấy từ sổ</button></td></tr>
+        </td><td><router-link v-if="mappedAccount(line)" class="tb-link" :to="{path:'/portal/trial',query:{ref:mappedAccount(line),from:sheet.details.from,to:sheet.details.to}}">{{ line.source }}</router-link><router-link v-else-if="!['Chưa nhập','Nhập tay','Tiêu đề'].includes(line.source)" class="tb-link" :to="sourceLink">{{ line.source }}</router-link><template v-else>{{ line.source }}</template> <button v-if="template.kind!=='notes' && line.source!=='Tiêu đề'" type="button" class="tb-link" @click="selectSource(line)">Lấy từ sổ</button></td></tr>
       </tbody></table>
     </section>
     <el-dialog title="Lấy chỉ tiêu từ sổ tài khoản" :visible.sync="mapping" width="min(520px,94vw)">
@@ -25,14 +26,18 @@
         <label><span><input v-model="reverse" type="checkbox"> Đảo dấu</span></label>
         <button class="tb-primary" :disabled="busy">Áp dụng cho chỉ tiêu</button></form>
     </el-dialog>
-    <section class="tb-panel"><div class="tb-section"><h2>Bản đã lưu của tôi</h2><button @click="reload">Tải lại</button></div>
-      <p v-if="!saved.length" class="tb-notice">Chưa có bản làm việc đã lưu.</p>
-      <div v-for="item in saved" :key="item.id" class="tb-listrow"><button class="tb-link" @click="open(item)">{{ item.title }}</button><span>{{ item.details.from }} - {{ item.details.to }}</span></div>
+    <section class="tb-panel"><div class="tb-section"><h2>{{ tax ? 'Tra cứu hồ sơ kê khai của tôi' : 'Bản đã lưu của tôi' }}</h2><button @click="reload">Tải lại</button></div>
+      <div v-if="tax" class="tb-filters"><label>Biểu mẫu<select v-model="filterForm"><option value="">Tất cả</option><option v-for="f in options" :key="f.key" :value="f.key">{{ f.code }}</option></select></label>
+        <label>Ngày trong kỳ<input v-model="filterDate" type="date"></label><label>Tiến độ<select v-model="filterState"><option value="">Tất cả</option><option value="draft">Đang lập</option><option value="checked">Đã rà soát</option><option value="ready">Sẵn sàng bàn giao</option></select></label></div>
+      <p v-if="!filingResults.length" class="tb-notice">Chưa có bản làm việc đã lưu.</p>
+      <div v-for="item in filingResults" :key="item.id" class="tb-listrow"><button class="tb-link" @click="open(item)">{{ item.title }}</button><span>{{ item.details.from }} - {{ item.details.to }}</span></div>
     </section>
   </main>
 </template>
 <script>
 import source from './report-forms.json'
+const householdForm = { key:'tax-household', code:'Hộ kinh doanh', title:'Bảng làm việc kê khai thuế hộ', family:'tax', kind:'household',
+  rows:[['THU','Thu ghi nhận trong sổ hộ'],['CHI','Chi ghi nhận trong sổ hộ'],['DT','Doanh thu tính thuế đã rà soát'],['GTGT','Thuế GTGT theo hồ sơ'],['TNCN','Thuế TNCN theo hồ sơ']] }
 import request from '@/utils/request'
 import { dateToday, readWork, saveWork, saveFailure } from './work'
 import { reportLineLabel, reportLineUnit, incomeStatement, financialPosition, directCashFlow } from './report-values'
@@ -43,13 +48,19 @@ export default {
   name: 'ReportForms',
   props: { tax: Boolean },
   data() { return { selected: '', start: '', end: '', scope: '', records: [], sheet: null, busy: false, error: '', revision: 0,
-    mapping:false, mappedLine:null, account:'', metric:'closing', reverse:false, cashMethod:'direct' } },
+    filterForm:'', filterDate:'', filterState:'', mapping:false, mappedLine:null, account:'', metric:'closing', reverse:false, cashMethod:'direct' } },
   computed: {
-    options() { return Object.values(source.forms).filter(form => (form.family === 'tax') === this.tax) },
-    template() { return source.forms[this.selected] || this.options[0] },
+    options() { return Object.values(source.forms).concat(householdForm).filter(form => (form.family === 'tax') === this.tax) },
+    template() { return this.options.find(f=>f.key===this.selected) || this.options[0] },
+    filingResults() {
+      return this.saved.filter(item =>
+        (!this.filterForm || item.details.form===this.filterForm) &&
+        (!this.filterDate || item.details.from<=this.filterDate && item.details.to>=this.filterDate) &&
+        (!this.filterState || (item.details.filingState || 'draft')===this.filterState))
+    },
     saved() { return this.records.filter(item => this.options.some(f => f.key === item.details.form)) },
     sourceView() { return ({ vat: 'vat', income: 'income', cash: 'cashflow', balance: 'trial', trial: 'trial' })[this.template.kind] || (this.tax ? 'invoices' : 'ledger') },
-    sourceLink() { return { path: '/portal/' + this.sourceView, query: { from: this.start, to: this.end } } }
+    sourceLink() { if(this.template.kind==='household') return {path:'/portal/thu-chi/'+this.scope,query:{day:this.start}}; return { path: '/portal/' + this.sourceView, query: { from: this.start, to: this.end } } }
   },
   async created() {
     registerWorkGuard(this.confirmLeave)
@@ -122,7 +133,19 @@ export default {
       try {
         let amounts = {}
         let name = ''
-        if (form.kind === 'income' && form.family !== 'hn') {
+        if (form.kind === 'household') {
+          const from=new Date(this.start+'T00:00:00Z'), to=new Date(this.end+'T00:00:00Z')
+          if (to.getUTCFullYear()!==from.getUTCFullYear()) throw new Error('Chọn kỳ trong cùng năm.')
+          const totals={THU:BigInt(0),CHI:BigInt(0)}
+          for(let month=from.getUTCMonth();month<=to.getUTCMonth();month++) {
+            const period=this.start.slice(0,4)+'-'+String(month+1).padStart(2,'0')
+            const rows=await request.get('/commerce/cash/'+this.scope,{params:{month:period},localErrors:true})
+            for(const row of rows) if(row.day>=this.start && row.day<=this.end)
+              totals[row.direction==='receipt'?'THU':'CHI']+=BigInt(row.amount)
+          }
+          amounts={THU:String(totals.THU),CHI:String(totals.CHI)}
+          name='Sổ thu chi của hộ'
+        } else if (form.kind === 'income' && form.family !== 'hn') {
           const result = await request.get('/portal/income', { params: { from: this.start, to: this.end, size: 25 }, localErrors: true })
           amounts = incomeStatement(result.rows,form.family)
           name = 'Phát sinh theo TK'
@@ -151,11 +174,11 @@ export default {
         }
         if (id !== this.revision) return
         this.sheet = { id: crypto.randomUUID(), title: form.code + ' · ' + form.title, date: dateToday(), version: 0,
-          details: { form: form.key, from: this.start, to: this.end, method:this.cashMethod,
+          details: { filingState:'draft', form: form.key, from: this.start, to: this.end, method:this.cashMethod,
             lines: (form.kind==='cash' && this.cashMethod==='indirect' ? source.indirect : form.rows).map(([code,label]) => ({
             code, label, value: amounts[code] == null ? '' : amounts[code], source: amounts[code] != null ? name : (['I','II','III','_'].includes(code) && form.kind === 'cash' ? 'Tiêu đề' : 'Chưa nhập')
           })) } }
-      } catch { this.error = 'Không lấy được số liệu nguồn.' } finally { if (id === this.revision) this.busy = false }
+      } catch { this.error = 'Không lấy được số liệu nguồn. Kiểm tra kỳ và loại hình đơn vị.' } finally { if (id === this.revision) this.busy = false }
     },
     open(item) {
       this.newSheet()
@@ -164,6 +187,7 @@ export default {
       this.end = item.details.to
       this.cashMethod = item.details.method || 'direct'
       this.sheet = JSON.parse(JSON.stringify(item))
+      if (this.tax && !this.sheet.details.filingState) this.$set(this.sheet.details,'filingState','draft')
     },
     async save() {
       this.busy = true

@@ -75,10 +75,20 @@ def clone_connection(config):
 def main():
     options = argparse.ArgumentParser()
     options.add_argument('--review', action='store_true', help='Keep the isolated test environment available for manual UAT.')
+    options.add_argument('--export-commerce-fixture', type=Path, metavar='EMPTY_DIRECTORY',
+                         help='Save the verified synthetic commerce database for a persistent local review.')
     options.add_argument('--stop-review', action='store_true', help='Close the manual UAT environment after testing.')
-    suites = {'catalog': 'account-lookup.cjs', 'entry': 'voucher-ux.cjs', 'portal': 'portal.cjs'}
+    suites = {'catalog': 'account-lookup.cjs', 'entry': 'voucher-ux.cjs', 'portal': 'portal.cjs', 'commerce': 'commerce.cjs'}
     options.add_argument('--suite', choices=suites, help='Run one regression suite in a fresh PostgreSQL fixture.')
     args = options.parse_args()
+    if args.export_commerce_fixture:
+        if args.review or args.stop_review or args.suite:
+            options.error('Fixture export runs its own commerce suite')
+        export = args.export_commerce_fixture.resolve()
+        export.mkdir(parents=True, exist_ok=True)
+        if any(export.iterdir()):
+            options.error('Fixture export requires an empty directory')
+        args.suite = 'commerce'
     if args.suite and args.review:
         options.error('--review requires the full test run')
     session = BE/'target/portal-review-session.txt'
@@ -125,19 +135,30 @@ def main():
         try:
             run(psql, database, 'create extension "uuid-ossp";\n' + ddl + '\n' + routines)
             run(psql, database, (BE/'src/main/resources/db/portal-v2.sql').read_text(encoding='utf-8'))
+            run(psql, database, (BE/'src/main/resources/db/commerce.sql').read_text(encoding='utf-8'))
+            settlement_key = secrets.token_urlsafe(32)
+            enrollment_key = secrets.token_urlsafe(32)
+            invoice_key = secrets.token_urlsafe(32)
             hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
             run(psql + ['-v', 'app_hash=' + hashed], database, (HERE/'portal-fixture.sql').read_text(encoding='utf-8'))
+            for migration in ['purchase-workflow.sql', 'purchase-ledger.sql','uat-workflow.sql']:
+                run(psql, database, (BE/'src/main/resources/db'/migration).read_text(encoding='utf-8'))
+            run(psql, database, (HERE/'commerce-fixture.sql').read_text(encoding='utf-8'))
             db.update(url=f'jdbc:postgresql://127.0.0.1:{pg}/postgres', username='qn_test', password=db_password)
             app['database']['connections'] = [db]
+            app.setdefault('trustbook',{}).update({'provisioning-delay-ms':400,'provisioning-initial-ms':1000})
             app['spring'].pop('config', None)
             app['server'].update(address='127.0.0.1', port=int(api))
             app['app']['jwt']['secret'] = base64.b64encode(secrets.token_bytes(48)).decode()
             config = root/'fixture.yaml'
             config.write_text(yaml.safe_dump(app), encoding='utf-8')
             url = f'http://127.0.0.1:{web}'
+            smtp_port = free_port()
             with (root/'spring.log').open('wb') as log:
                 server = subprocess.Popen([java, '-jar', str(jar), '--spring.config.location='+config.as_uri()],
-                                          env=dict(os.environ, KLKT_V2_WEB_ORIGIN=url), cwd=root, stdout=log, stderr=log)
+                                          env=dict(os.environ, KLKT_V2_WEB_ORIGIN=url, TRUSTBOOK_SETTLEMENT_KEY=settlement_key,
+                                                   TRUSTBOOK_ENROLLMENT_KEY=enrollment_key, TRUSTBOOK_INVOICE_KEY=invoice_key,
+                                                   SPRING_MAIL_HOST='127.0.0.1', SPRING_MAIL_PORT=smtp_port, TRUSTBOOK_MAIL_FROM='trustbook@example.test'), cwd=root, stdout=log, stderr=log)
             children.append(server)
             wait_ready(f'http://127.0.0.1:{api}/api/portal/dashboard', 401, server)
             site = subprocess.Popen(['node', str(HERE/'serve-portal.cjs'), api, web], cwd=FE,
@@ -145,9 +166,14 @@ def main():
             children.append(site)
             wait_ready(url, 200, site)
             env = dict(database, E2E_BASE_URL=url, E2E_MST='9900000001', E2E_OTHER_MST='9900000002',
-                       E2E_USERNAME='account_e2e', E2E_PASSWORD=password, PSQL=str(tool('psql')), E2E_PORTAL_FIXTURE='isolated')
+                       E2E_USERNAME='account_e2e', E2E_PASSWORD=password, PSQL=str(tool('psql')), E2E_PORTAL_FIXTURE='isolated',
+                       TRUSTBOOK_SETTLEMENT_KEY=settlement_key, TRUSTBOOK_ENROLLMENT_KEY=enrollment_key, TRUSTBOOK_INVOICE_KEY=invoice_key,
+                       E2E_SMTP_PORT=smtp_port)
             for scenario in ([suites[args.suite]] if args.suite else suites.values()):
                 subprocess.run(['node', str(HERE/scenario)], env=env, cwd=FE, check=True, timeout=240)
+            if args.export_commerce_fixture:
+                run([tool('pg_dump'), '--format=custom', '--no-owner', '--no-acl', '--file', export/'fixture.dump'], database)
+                (export/'login.txt').write_text(password, encoding='ascii')
             if args.review:
                 stop.unlink(missing_ok=True)
                 with session.open('x', encoding='utf-8') as info:

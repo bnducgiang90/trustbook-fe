@@ -20,3 +20,7 @@ selenium-debug.log
 *.local
 
 yarn.lock
+
+# Python bytecode from e2e scripts
+__pycache__/
+*.pyc

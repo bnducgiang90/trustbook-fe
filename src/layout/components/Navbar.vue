@@ -2,7 +2,6 @@
   <header class="navbar">
     <hamburger :is-active="sidebar.opened" class="hamburger-container" @toggleClick="toggleSideBar" />
     <breadcrumb class="breadcrumb-container" />
-    <button class="identity" aria-label="Ngôn ngữ menu" @click="toggleLanguage">{{ prefs.english ? 'EN' : 'VI' }}</button>
     <button class="identity" aria-label="Đổi giao diện sáng tối" @click="toggleTheme"><i :class="prefs.dark ? 'el-icon-sunny' : 'el-icon-moon'" /></button>
     <router-link v-if="mst" class="unit" to="/portal/units"><strong class="tb-mst">MST {{ mst }}</strong></router-link>
     <label v-if="mst" class="work-year">
@@ -71,7 +70,6 @@ export default {
         window.location.reload()
       } finally { this.switching = false }
     },
-    toggleLanguage() { this.prefs.english=!this.prefs.english;localStorage.setItem('tb-navigation-language',this.prefs.english?'en':'vi') },
     toggleTheme() { this.prefs.dark=!this.prefs.dark;document.documentElement.classList.toggle('tb-dark',this.prefs.dark);localStorage.setItem('tb-theme',this.prefs.dark?'dark':'light') },
     toggleSideBar() { this.$store.dispatch('app/toggleSideBar') },
     async onCommand(command) {

@@ -1,5 +1,5 @@
 import { login, logout, getInfo } from '@/api/user'
-import { getToken, setToken, removeToken, setUser, getUser, setRefreshToken } from '@/utils/auth'
+import { getToken, removeToken, setUser, getUser } from '@/utils/auth'
 import router, { resetRouter } from '@/router'
 
 const state = {
@@ -41,17 +41,15 @@ const actions = {
     const { username, password, mst, financialYear, expectedOwner } = userInfo
     return new Promise((resolve, reject) => {
       const credentials = { username: username.trim(), password, mst: mst && mst.trim(), financialYear }
+      if (expectedOwner) credentials.expectedOwner = expectedOwner
       const authentication = expectedOwner ? login(credentials, true) : login(credentials)
       authentication.then(response => {
         if (expectedOwner && String(response.user.uId) !== expectedOwner) throw new Error('Tài khoản khác người lập nháp')
         // console.log('login response: ', response)
         // const { data } = response
-        commit('SET_TOKEN', response.accessToken)
-        setToken(response.accessToken)
-        commit('SET_REFRESH_TOKEN', response.refreshToken)
-        setRefreshToken(response.refreshToken)
+        commit('SET_TOKEN', 'session')
         const userInfo = {
-          user: { ...response, financialYear },
+          user: { user: response.user, financialYear },
           roles: ['accountant'],
           introduction: '',
           avatar: '',
@@ -158,7 +156,7 @@ const actions = {
 
     commit('SET_TOKEN', token)
 
-    setToken(token)
+    // The server session continues to identify the signed-in user.
 
     const { roles } = await dispatch('getInfo')
 

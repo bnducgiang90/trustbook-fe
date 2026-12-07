@@ -24,7 +24,8 @@ describe('Nhập chứng từ', () => {
     expect(isoDate('29/02/2026')).toBe(null)
   })
   test('mỗi phiếu có hạch toán và các tab nghiệp vụ', () => {
-    expect(vouchers).toHaveLength(7)
+    expect(vouchers).toHaveLength(10)
+    for (const [name] of vouchers.slice(7)) expect(voucherSections(name)).toEqual(['entries','assets'])
     expect(voucherSections(vouchers[1][0])).toEqual(['entries', 'stockIn', 'invoiceIn'])
     expect(voucherSections(vouchers[6][0])).toEqual(['entries', 'stockIn', 'stockOut'])
     expect(fold('Đầu tư')).toBe('dau tu')

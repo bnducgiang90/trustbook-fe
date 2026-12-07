@@ -250,9 +250,7 @@ async function main() {
     await require('./work-year.cjs')(page, base)
     await checkChartPalette(page)
     if(process.env.E2E_SCREEN_DIR) await page.screenshot({path:require('node:path').join(process.env.E2E_SCREEN_DIR,'dashboard.png')})
-    await page.getByRole('button',{name:'Ngôn ngữ menu'}).click()
-    await page.locator('.sidebar-container').getByText('Document ledger',{exact:true}).waitFor()
-    await page.getByRole('button',{name:'Ngôn ngữ menu'}).click()
+    assert.equal(await page.getByRole('button',{name:'Ngôn ngữ menu'}).count(),0)
     await checkSupplierGrid(page, base)
     await checkOtherCatalogs(page, base, mst)
     await visit('/portal/documents')
@@ -433,7 +431,7 @@ async function main() {
     await page.getByLabel('Nội dung',{exact:true}).fill('Bản nháp chỉ ở đơn vị mới')
     await page.keyboard.press('Control+s')
     await page.locator('[role=status]').filter({hasText:'Đã lưu'}).waitFor()
-    const headers=await page.evaluate(()=>({Authorization:'Bearer '+localStorage.getItem('Access-Token')}))
+    const headers={'X-TrustBook-Session':'1'}
     const monthBoard = '/api/portal/access/workload?month=2026-05'
     const assigned = { ...headers, 'X-Portal-Unit':'9900000009' }
     const memberName = 'portal_member_e2e'

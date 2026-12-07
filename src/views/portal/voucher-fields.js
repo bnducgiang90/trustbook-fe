@@ -31,6 +31,8 @@ const stock = [
 const invoice = [
   ['hoaDonDt', 'Hóa đơn điện tử', 'flag'],
   ['soHoaDon', 'Số hóa đơn'],
+  ['mauHoaDon', 'Mẫu số'],
+  ['kyHieu', 'Ký hiệu'],
   ['ngayHoaDon', 'Ngày hóa đơn', 'date'],
   ['nguoiMuaBan', 'Người mua/bán', 'partners'],
   ['hangHoaChiuThue', 'Hàng hóa chịu thuế'],
@@ -42,6 +44,8 @@ const invoice = [
   ['ghiChu', 'Ghi chú']
 ]
 export const sections = {
+  assets: ['Thẻ tài sản', [['code','Mã tài sản'], ['account','TK tài sản','accounts'], ['warehouse','Kho','warehouses'],
+    ['group','Nhóm tài sản'],['quantity','Số lượng','quantity'],['value','Giá trị biến động','money'],['entry','Dòng hạch toán']]],
   entries: ['Hạch toán', ledger],
   stockIn: [
     'Nhập vật tư',
@@ -69,6 +73,7 @@ export const headerFields = [
   ['hienSoChungTu', 'Hiện số chứng từ', 'flag']
 ]
 const layouts = {
+  tangtaisan:['assets'], giamtaisan:['assets'], khauhaotaisan:['assets'],
   phieuthutienmat: ['stockOut', 'invoiceOut'],
   phieuchitienmat: ['stockIn', 'invoiceIn'],
   phieunhapvattucongcu: ['stockIn', 'invoiceIn'],

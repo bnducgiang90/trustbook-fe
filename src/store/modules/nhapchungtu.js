@@ -4,6 +4,7 @@ import { Message } from "element-ui";
 
 function emptyVoucher() {
   return {
+    requestId: crypto.randomUUID(),
     nhatKyChung: {
       chungTu: {
         hdr_id: null,
@@ -464,23 +465,20 @@ const actions = {
         };
       }
 
-      console.log("send data: ", payload);
-      console.log("send data:", JSON.stringify(payload, null, 2));
-
+      payload.requestId = state.requestId
       const response = await request.post("/core/upsert-tax-doc", payload);
-      console.log("recive response:", JSON.stringify(response, null, 2));
 
       // Nếu response là mảng và phần tử đầu tiên có status là "success"
       if (response.errorCode === "000") {
         commit("UPDATE_HACH_TOAN_DATA_EDITTYPE");
         commit("UPDATE_MULTIPLE_FIELDS_NHAT_KY_CHUNG", [
           { path: "chungTu.hdr_id", value: response.data.hdr_id },
-          { path: "chungTu.sttgs", value: response.data.stt_gs },
-          { path: "chungTu.kyHieuSoCT", value: response.data.kyhieu_ct },
+          ...(response.data.stt_gs == null ? [] : [{ path: "chungTu.sttgs", value: response.data.stt_gs }]),
+          ...(response.data.kyhieu_ct == null ? [] : [{ path: "chungTu.kyHieuSoCT", value: response.data.kyhieu_ct }]),
         ]);
         // alert("Thành Công");
         // this.$message.success("Thành công!");
-        Message.success("Thành công!");
+        Message.success((!response.data.state || response.data.state === 'posted') ? 'Chứng từ đã ghi sổ.' : 'Đã gửi chứng từ đến danh sách duyệt.');
         return { code: 1 };
       } else {
         // Hiển thị popup lỗi

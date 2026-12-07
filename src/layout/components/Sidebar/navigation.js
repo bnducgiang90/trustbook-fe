@@ -2,7 +2,7 @@ import Vue from 'vue'
 import { views } from '@/views/portal/catalog'
 
 export const preferences = Vue.observable({
-  english: localStorage.getItem('tb-navigation-language') === 'en',
+  english: false,
   dark: localStorage.getItem('tb-theme') === 'dark'
 })
 document.documentElement.classList.toggle('tb-dark', preferences.dark)

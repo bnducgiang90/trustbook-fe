@@ -14,6 +14,7 @@
       </div>
       <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form" label-position="top" @submit.native.prevent="handleLogin">
         <h1>Đăng nhập</h1>
+        <router-link to="/goi-dich-vu">Xem gói dịch vụ TrustBook</router-link>
         <div class="login-context">
           <el-form-item label="Mã số thuế" prop="mst" for="login-mst">
             <el-input id="login-mst" ref="mst" v-model="loginForm.mst" placeholder="Mã số thuế" name="mst" prefix-icon="el-icon-office-building" @input="resetYears" @blur="handleMstBlur" />

@@ -56,6 +56,14 @@ const workRoutes = [
 ]
 
 export const constantRoutes = [
+  { path:'/trang-chu', component:()=>import('@/views/commerce/Solutions'), hidden:true, meta:{title:'Giải pháp kế toán TrustBook',publicCommerce:true} },
+  { path:'/giai-phap/:audience', component:()=>import('@/views/commerce/Solutions'), hidden:true, meta:{title:'Giải pháp TrustBook',publicCommerce:true} },
+  { path: '/tai-khoan-dich-vu', component: () => import('@/views/commerce/Account'), hidden:true, meta:{title:'Tài khoản mua dịch vụ'} },
+  { path: '/goi-dich-vu', component: () => import('@/views/commerce/Landing'), hidden: true, meta: { title: 'Gói kế toán TrustBook' } },
+  { path: '/dich-vu', component: Layout, children: [
+    { path: '/portal/thu-chi/:mst', component: () => import('@/views/commerce/CashBook'), hidden: true, meta: { title: 'Sổ thu chi của hộ', noCache: true } },
+    { path: '/portal/service', component: () => import('@/views/commerce/Service'), name: 'ServiceBilling', meta: { title: 'Gói dịch vụ và thanh toán', icon: 'shopping', noCache: true } }
+  ] },
   {
     path: "/redirect",
     component: Layout,
@@ -137,13 +145,13 @@ export const asyncRoutes = [
   { path: '/portal', component: Layout, hidden: true, children: [
     { path:'unlisted', name:'unlisted-invoices', component:portalTable, props:{view:'unlisted'}, meta:{title:'Hóa đơn chưa có trong bảng kê',portal:'unlisted',activeMenu:'/portal/inbox',noCache:true} },
     { path:'connection-notes', name:'connection-notes', component:workRecords, props:{category:'connections'}, meta:{title:'Hồ sơ nhà cung cấp',noCache:true} },
+    { path:'voucher-reviews', name:'voucher-reviews', component:() => import('@/views/portal/VoucherReviews'), meta:{title:'Duyệt chứng từ',activeMenu:'/portal/documents',noCache:true} },
     { path:'drafts', name:'voucher-drafts', component:() => import('@/views/portal/Drafts'), meta:{title:'Chứng từ nháp',activeMenu:'/portal/documents',noCache:true} },
     { path: 'entries', name: 'portal-entries', component: portalTable, props: { view: 'entries' },
       meta: { title: portalViews.entries.title, portal: 'entries', activeMenu: '/portal/documents', noCache: true } }
   ] },
   {
     path: "/mua-hang",
-    hidden: true,
     component: Layout,
     children: [{
       path: "nhap-kho",
@@ -285,6 +293,9 @@ export const asyncRoutes = [
       icon: "el-icon-s-help",
     },
     children: [
+      ...[['tangtaisan','Tăng tài sản'],['giamtaisan','Giảm tài sản'],['khauhaotaisan','Khấu hao tài sản']].map(([path,title]) => ({
+        path, name:path, component:() => import('@/views/portal/Drafts'), meta:{title,noCache:true}
+      })),
       {
         path: "phieuthutienmat",
         component: () => import("@/views/portal/Drafts"),

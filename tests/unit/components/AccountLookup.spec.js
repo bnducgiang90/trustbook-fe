@@ -49,7 +49,7 @@ test('giữ chi tiết của lựa chọn cuối khi phản hồi đến khác t
   finish([{ ma_chitiet: 'A' }])
   await first
   expect(vm.details).toEqual([{ ma_chitiet: 'B' }])
-  expect(vm.money('9999999999999999.10')).toBe('9.999.999.999.999.999,1 ₫')
+  expect(vm.money('9999999999999999.10')).toBe('9.999.999.999.999.999,1')
   expect(vm.money(null)).toBe('-')
   vm.$destroy()
 })

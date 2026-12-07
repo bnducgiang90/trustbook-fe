@@ -170,6 +170,7 @@
             <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small
             ><span role="status">{{ status }}</span>
           </div>
+          <button type="button" class="tb-secondary" :disabled="busy" @click="submitReview">Gửi duyệt</button>
           <button type="submit" class="tb-primary" :disabled="busy">Lưu nháp</button>
           <button type="button" class="tb-secondary" :disabled="busy" @click="saveNext">Lưu nháp và nhập phiếu tiếp</button>
         </footer>
@@ -188,9 +189,6 @@
           </div>
         </div>
       </form>
-      <router-link v-if="legacyPath" class="tb-link legacy" :to="legacyPath"
-        >Mở màn nhập chứng từ cũ</router-link
-      >
     </section>
     <section class="tb-panel">
       <div class="tb-section"><h2>Bản nháp của tôi</h2></div>
@@ -253,7 +251,6 @@
 import { vouchers } from './catalog'
 import { readWork, saveWork } from './work'
 import request from '@/utils/request'
-import { delegatedUnit } from '@/utils/work-unit'
 import VoucherLookup from './VoucherLookup'
 import {
   blankLine,
@@ -368,10 +365,6 @@ export default {
         : this.draft.version
         ? 'Đã lưu'
         : 'Nháp mới'
-    },
-    legacyPath() {
-      const v = vouchers.find((v) => v[0] === this.data.kind)
-      return v && !delegatedUnit() ? v[1].replace('/nhap/', '/nhap/cu/') : ''
     },
     accountCodes() {
       return new Set((this.catalogs.accounts || []).map((row) => row.code))
@@ -514,6 +507,41 @@ export default {
       } finally {
         this.authBusy = false
       }
+    },
+    async submitReview() {
+      if (!this.validDate || !this.entryCount || this.totals.invalid) {
+        this.error = 'Kiểm tra ngày chứng từ và số tiền các dòng hạch toán.'
+        return
+      }
+      const kind = vouchers.find(v => v[0] === this.data.kind)
+      if (!kind || !(await this.save())) return
+      const snapshot = storedDraft(this.draft, this.context.year)
+      this.busy = true
+      try {
+        const payload = snapshot.details
+        for (const [tab, [, fields]] of Object.entries(sections)) {
+          payload[tab] = payload[tab].filter(populated).map(line => {
+            const { key, inputAmount, originalAmount, ...body } = line
+            if (tab !== 'entries') {
+              for (const [field, label, type] of fields) {
+                if (!['money','quantity'].includes(type) || !body[field]) continue
+                const number = parseAmount(body[field], type === 'quantity' ? 8 : this.scale)
+                if (number === null) throw new Error('Kiểm tra ' + label)
+                body[field] = number
+              }
+            }
+            return body
+          })
+        }
+        delete payload.savedAt
+        await request.post('/portal/voucher-reviews', {
+          id: snapshot.id, kind: kind[1].split('/').pop(), day: snapshot.date, title: snapshot.title, payload
+        }, { localErrors: true })
+        this.busy = false
+        await this.$router.push({ path: '/portal/voucher-reviews', query: { id: snapshot.id } })
+      } catch (e) {
+        this.error = (e.response && e.response.data && e.response.data.message) || e.message || 'Chưa gửi được chứng từ.'
+      } finally { this.busy = false }
     },
     async saveNext() {
       const kind = this.data.kind,

@@ -182,6 +182,7 @@
                   <th>Nhà cung cấp</th>
                   <th>Chứng từ nguồn</th>
                   <th class="right">Phát sinh Có 331 (VND)</th>
+                  <th>Còn phải trả (VND)</th><th>Thanh toán</th>
                 </tr>
               </thead>
               <tbody>
@@ -193,6 +194,9 @@
                     </button>
                   </td>
                   <td class="right">{{ money(p.amount) }}</td>
+                  <td class="right">{{ money(p.remaining) }}</td>
+                  <td><button v-if="scope && scope.reviewer && p.remaining>0" @click="beginPayment(p)">Lập thanh toán</button>
+                    <span v-for="item in p.payments" :key="item.id">{{ item.header_id }} · {{ money(item.amount) }} </span></td>
                 </tr>
               </tbody>
             </table>
@@ -207,6 +211,15 @@
         </section>
       </template>
     </template>
+    <el-dialog v-if="payment" :visible="true" title="Thanh toán công nợ qua ngân hàng" @close="payment=null">
+      <form @submit.prevent="submitPayment">
+        <p>{{ payment.code }} · Còn phải trả {{ money(payment.remaining) }} VND</p>
+        <label>Ngày thanh toán<input v-model="payment.date" type="date" required></label>
+        <label>Tài khoản ngân hàng<input v-model.trim="payment.bank" required maxlength="10"></label>
+        <label>Số tiền<input v-model.number="payment.amount" type="number" required min="1" step="1" :max="payment.remaining"></label>
+        <p v-if="error" role="alert">{{ error }}</p><button :disabled="busy">Ghi thanh toán</button>
+      </form>
+    </el-dialog>
   </main>
 </template>
 <script>
@@ -232,6 +245,7 @@ export default {
   data() {
     return {
       productName: settings.title,
+      payment:null,
       scopes: [],
       mst: '',
       period: '',
@@ -298,7 +312,10 @@ export default {
           if (!byDoc.has(e.id)) byDoc.set(e.id, { ...e, amount: 0 })
           byDoc.get(e.id).amount += Number(e.amount)
         })
-      return [...byDoc.values()]
+      return [...byDoc.values()].map(doc=>{
+        const payments=(this.data.payments || []).filter(p=>p.receipt===doc.id)
+        return {...doc,payments,remaining:doc.amount-payments.reduce((sum,p)=>sum+Number(p.amount),0)}
+      })
     },
     rowCount() {
       return {
@@ -339,8 +356,10 @@ export default {
       await this.run(async () => {
         this.scopes = await request.get('/purchases', { localErrors: true })
         this.loaded = true
-        if (this.scopes.length)
-          await this.load(this.scopes[0].mst, this.scopes[0].month.slice(0, 7))
+        const target=this.$route.query.mst
+        const scope=target?this.scopes.find(s=>s.mst===target):this.scopes[0]
+        if(scope)await this.load(scope.mst,scope.month.slice(0,7))
+        else if(target)this.error='Chưa được phân công kỳ mua hàng ở đơn vị này.'
       })
     },
     async load(mst, period) {
@@ -398,6 +417,18 @@ export default {
       const period = e.target.value
       e.target.value = this.period
       if (this.canLeave()) this.run(() => this.load(this.mst, period))
+    },
+    beginPayment(doc) {
+      this.error=''
+      this.payment={id:crypto.randomUUID(),receipt:doc.id,code:doc.code,remaining:doc.remaining,amount:doc.remaining,bank:'112',date:''}
+    },
+    submitPayment() {
+      return this.run(async()=>{
+        const p=this.payment
+        await request.post(this.base+'/'+p.receipt+'/payments',p,{localErrors:true})
+        this.payment=null
+        this.data=await request.get(this.base,{localErrors:true})
+      })
     },
     create() {
       this.openDoc(crypto.randomUUID())

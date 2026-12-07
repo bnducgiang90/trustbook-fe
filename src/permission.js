@@ -9,7 +9,7 @@ import getPageTitle from '@/utils/get-page-title'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
 
-const whiteList = ['/login', '/auth-redirect'] // no redirect whitelist
+const whiteList = ['/login', '/auth-redirect', '/goi-dich-vu', '/tai-khoan-dich-vu']
 
 router.beforeEach(async(to, from, next) => {
   // start progress bar
@@ -20,13 +20,21 @@ router.beforeEach(async(to, from, next) => {
 
   // determine whether the user has logged in
   const hasToken = getToken()
+  if (!hasToken && to.redirectedFrom === '/') {
+    next('/trang-chu')
+    return
+  }
+  if (!hasToken && to.path === '/portal/service' && to.query.invite) {
+    next({ path:'/tai-khoan-dich-vu', query:{invite:to.query.invite} })
+    return
+  }
 
   if (hasToken) {
     if (delegatedUnit() && to.path.startsWith('/nhap/') && to.matched.some(record=>record.name && record.name.startsWith('nhap'))) {
       next({path:'/portal/drafts',query:{kind:to.path.split('/').pop()}})
       return
     }
-    if (delegatedUnit() && !['/','/login','/dashboard','/dm-tai-khoan'].includes(to.path) && !to.path.startsWith('/portal/')) {
+    if (delegatedUnit() && !to.meta.publicCommerce && !['/','/login','/dashboard','/dm-tai-khoan','/goi-dich-vu','/mua-hang/nhap-kho'].includes(to.path) && !to.path.startsWith('/portal/')) {
       Message.info('Màn quản lý này dùng đơn vị gốc. Chọn lại đơn vị để tiếp tục.')
       next('/portal/units')
       return
@@ -60,7 +68,7 @@ router.beforeEach(async(to, from, next) => {
           // remove token and go to login page to re-login
           await store.dispatch('user/resetToken')
           Message.error(error || 'Has Error')
-          next(`/login?redirect=${to.path}`)
+          next({ path: '/login', query: { redirect: to.fullPath } })
           NProgress.done()
         }
       }
@@ -68,7 +76,7 @@ router.beforeEach(async(to, from, next) => {
   } else {
     /* has no token*/
 
-    if (whiteList.indexOf(to.path) !== -1) {
+    if (to.meta.publicCommerce || whiteList.indexOf(to.path) !== -1) {
       // in the free login whitelist, go directly
       next()
     } else {

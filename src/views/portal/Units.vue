@@ -15,6 +15,11 @@
     <section v-if="!peopleMode && current" class="tb-panel"><div class="tb-section"><h2>Không gian làm việc của đơn vị</h2></div>
       <form v-if="manager" class="tb-form" @submit.prevent="saveMode"><label>Loại hình<select v-model="mode" required><option disabled value="">Chọn loại hình</option><option v-for="(label,key) in modes" :key="key" :value="key">{{label}}</option></select></label><button class="tb-primary" :disabled="saving">Lưu cấu hình</button></form>
       <p v-else class="tb-notice">{{modes[current.mode] || 'Chưa cấu hình loại hình đơn vị.'}}</p></section>
+    <section v-if="peopleMode && manager && current.mode!=='household'" class="tb-panel"><h2>Phân công và kỳ ghi sổ</h2>
+      <form class="tb-filters" @submit.prevent="configure('assignment')"><label>Tên đăng nhập trong sổ<input v-model.trim="staff" required></label>
+        <label>Phân công<select v-model="reviewer"><option :value="false">Người lập</option><option :value="true">Duyệt và ghi sổ</option></select></label><label v-if="reviewer && current.mode==='enterprise'"><input v-model="signer" type="checkbox">Người ký cấp hai cho chứng từ mới</label><button :disabled="saving">Lưu phân công</button></form>
+      <form class="tb-filters" @submit.prevent="configure('period')"><label>Tháng kế toán<input v-model="period" type="month" required></label>
+        <label>Quyền ghi<select v-model="periodOpen"><option :value="true">Mở kỳ</option><option :value="false">Khóa kỳ</option></select></label><button :disabled="saving">Lưu trạng thái kỳ</button></form></section>
     <el-dialog :visible="!!dialog" :title="dialog==='grant' ? 'Cấp quyền truy cập' : dialog==='user' ? 'Tạo người dùng' : 'Tạo đơn vị kế toán'" @close="dialog=''; account.password=''">
       <form class="tb-editor" @submit.prevent="save"><template v-if="dialog==='grant'">
         <label>Tên đăng nhập đã có<input v-model.trim="grant.username" required maxlength="120"></label>
@@ -33,7 +38,7 @@ export default {
   components: { UnitWorkload },
   props: { peopleMode:Boolean },
   data() { return { active:selectedUnit(), units:[],people:[],term:'',busy:true,saving:false,dialog:'',error:'',
-    mode:'',modes:{household:'Hộ kinh doanh · Mini',sme:'Doanh nghiệp nhỏ · Basic',enterprise:'Doanh nghiệp lớn / tập đoàn · Pro',agency:'Đại lý kế toán / thuế · Partner'},
+    staff:'',signer:false,reviewer:false,period:'',periodOpen:true,mode:'',modes:{household:'Hộ kinh doanh · Mini',sme:'Doanh nghiệp nhỏ · Basic',enterprise:'Doanh nghiệp lớn / tập đoàn · Pro',agency:'Đại lý kế toán / thuế · Partner'},
     years:{},activeYear:'',account:{username:'',name:'',password:'',email:''},grant:{username:'',role:'accountant'},org:{name:'',email:'',mst:'',year:new Date().getFullYear()} } },
   computed: {
     current() { return this.units.find(u=>u.mst===this.active) }, manager() {return this.current && this.current.role==='manager'},
@@ -41,6 +46,14 @@ export default {
   },
   created() { this.load() },
   methods: {
+    async configure(kind) {
+      this.saving=true
+      try {
+        const data=kind==='period'?{month:this.period+'-01',open:this.periodOpen}:{username:this.staff,reviewer:this.reviewer,signer:this.current.mode==='enterprise' && this.reviewer && this.signer}
+        await request.put('/portal/voucher-reviews/'+kind,data,{localErrors:true})
+        this.$message.success('Đã cập nhật sổ kế toán.')
+      } catch(e){ this.error=(e.response && e.response.data.message) || 'Chưa cập nhật được.' } finally {this.saving=false}
+    },
     roleName(role) {return role==='manager'?'Quản trị đơn vị':'Kế toán'},
     async load() {
       this.busy=true;this.error=''
