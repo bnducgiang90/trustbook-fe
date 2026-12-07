@@ -37,7 +37,13 @@
         <el-button class="login-submit" native-type="submit" :loading="loading" :disabled="loadingFinancialYears" type="primary">Đăng nhập</el-button>
         <details class="login-help">
           <summary>Chưa có tài khoản?</summary>
-          <p>Liên hệ đại lý thuế hoặc quản trị viên phụ trách doanh nghiệp của bạn. Cung cấp mã số thuế và email để được cấp tài khoản.</p>
+          <p><strong>Doanh nghiệp, hộ kinh doanh mới dùng TrustBook:</strong> tạo tài khoản bằng email rồi chọn gói.</p>
+          <p class="login-help__links">
+            <router-link :to="{ path: '/tai-khoan-dich-vu', query: { mode: 'dang-ky' }}">Tạo tài khoản mua gói</router-link>
+            <router-link to="/tai-khoan-dich-vu">Đăng nhập tài khoản mua gói</router-link>
+            <router-link to="/trang-chu">Về trang chủ</router-link>
+          </p>
+          <p><strong>Kế toán của đơn vị đã dùng TrustBook:</strong> nhờ quản trị viên đơn vị hoặc đại lý thuế cấp quyền cho email của bạn, rồi đăng nhập bằng mã số thuế của đơn vị.</p>
         </details>
       </el-form>
     </div>
@@ -324,6 +330,9 @@ export default {
   .login-help summary { cursor: pointer; color: var(--tb-link); font-weight: 600; }
   .login-help summary:hover { text-decoration: underline; }
   .login-help p { margin: 8px 0 0; color: var(--tb-muted); }
+  .login-help strong { color: var(--tb-ink); font-weight: 600; }
+  .login-help__links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  .login-help__links a { color: var(--tb-link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   @media (max-width: 740px) {
     .login-shell { grid-template-columns: 1fr; max-width: 460px; }
     .login-brand { padding: 20px 24px; gap: 16px; }
