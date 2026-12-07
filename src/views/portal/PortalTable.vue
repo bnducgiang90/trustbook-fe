@@ -14,6 +14,7 @@
         <el-button :loading="exporting" :disabled="loading || !!error || !total" icon="el-icon-download" @click="download">Xuất CSV</el-button>
       </div>
     </header>
+    <opening-warning v-if="['trial','balance'].includes(view)" />
     <section class="tb-panel">
       <form class="tb-filters" @submit.prevent="apply">
         <label v-if="view === 'entries'" class="tb-document-filter" for="entry-document">Chứng từ
@@ -52,6 +53,7 @@
       <div class="tb-actions">
         <router-link v-if="detail && detail.document_id && view==='entries'" class="tb-secondary" :to="sourceDocument(detail.document_id)">Xem chứng từ gốc</router-link>
         <router-link v-else-if="detail && detail.document_id" class="tb-secondary" :to="{ path: '/portal/entries', query: { ref: detail.document_id, ...period } }">Xem hạch toán của chứng từ</router-link>
+        <router-link v-if="detail && view==='documents' && /^TBV\d+$/.test(String(detail.document_id || ''))" class="tb-secondary" :to="{ path: '/portal/voucher-reviews', query: { header: detail.document_id } }">Xem nhật ký thao tác</router-link>
         <router-link v-if="detail && ['balance','trial','debts','reconciliation'].includes(view)" class="tb-secondary" :to="{ path: '/portal/ledger', query: { ref: detail.account, from: applied.from || start, to: applied.to || end } }">Mở sổ tài khoản {{ detail.account }}</router-link>
         <router-link v-if="view === 'vat' && detail" class="tb-secondary" :to="{ path: '/portal/invoices', query: { search: detail.kind, from: start, to: end } }">Xem hóa đơn trong kỳ</router-link>
         <button v-if="['inbox','unlisted'].includes(view) && detail" class="tb-primary" :disabled="preparing" @click="draftInvoice">Mở chứng từ nháp từ hóa đơn</button>
@@ -67,11 +69,12 @@ import { dateToday, saveWork } from './work'
 import { delegatedUnit } from '@/utils/work-unit'
 import { voucherContext } from './voucher-session'
 import DocumentFilter from './DocumentFilter'
+import OpeningWarning from './OpeningWarning'
 
 const lastRowByView = new Map()
 export default {
   name: 'PortalTable',
-  components: { TablePager, DocumentFilter },
+  components: { TablePager, DocumentFilter, OpeningWarning },
   props: { view: { type: String, required: true } },
   data() {
     return { page: 1, total: 0, rows: [], loading: true, error: '', term: '', start: '', end: '',

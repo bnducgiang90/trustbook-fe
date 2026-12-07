@@ -41,6 +41,13 @@ export default {
       try {
         const rows=await request.get('/portal/voucher-reviews',{ localErrors:true })
         this.rows=rows.map(r => ({ ...r, body:JSON.parse(r.body), history:JSON.parse(r.history) }))
+        // G15: opened from the document ledger with ?header=TBV..., select that voucher to show its history.
+        const header=this.$route.query.header
+        if(header){
+          const match=this.rows.find(r => r.header_id === header)
+          if(match) this.selected=match.id
+          else this.error='Chứng từ '+header+' không qua luồng duyệt trong năm này, hoặc bạn không phải người lập hay người duyệt nên chưa xem được nhật ký.'
+        }
       } catch (e) { this.error='Chưa tải được danh sách chứng từ.' } finally { this.busy=false }
     },
     async decide(action) {

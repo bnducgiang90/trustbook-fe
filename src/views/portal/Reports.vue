@@ -1,6 +1,7 @@
 <template>
   <main class="tb-page">
     <header class="tb-heading"><div><h1>{{ tax ? 'Báo cáo thuế' : 'Báo cáo tài chính' }}</h1><p><template v-if="scope"><strong class="tb-mst">MST {{ scope }}</strong> · </template>Bản làm việc</p></div></header>
+    <opening-warning v-if="!tax" />
     <section class="tb-panel tb-form"><label>Biểu mẫu<select v-model="selected" @change="newSheet"><option v-for="form in options" :key="form.key" :value="form.key">{{ form.code }} · {{ form.title }} ({{ form.family.toUpperCase() }})</option></select></label>
       <label>Từ ngày<input v-model="start" type="date" @change="newSheet"></label><label>Đến ngày<input v-model="end" type="date" :min="start" @change="newSheet"></label>
       <label v-if="template.kind==='cash'">Phương pháp<select v-model="cashMethod" @change="newSheet"><option value="direct">Trực tiếp</option><option value="indirect">Gián tiếp</option></select></label>
@@ -39,6 +40,7 @@ import source from './report-forms.json'
 const householdForm = { key:'tax-household', code:'Hộ kinh doanh', title:'Bảng làm việc kê khai thuế hộ', family:'tax', kind:'household',
   rows:[['THU','Thu ghi nhận trong sổ hộ'],['CHI','Chi ghi nhận trong sổ hộ'],['DT','Doanh thu tính thuế đã rà soát'],['GTGT','Thuế GTGT theo hồ sơ'],['TNCN','Thuế TNCN theo hồ sơ']] }
 import request from '@/utils/request'
+import OpeningWarning from './OpeningWarning'
 import { dateToday, readWork, saveWork, saveFailure } from './work'
 import { reportLineLabel, reportLineUnit, incomeStatement, financialPosition, directCashFlow } from './report-values'
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
@@ -46,6 +48,7 @@ import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-s
 let sourceReturn = null
 export default {
   name: 'ReportForms',
+  components: { OpeningWarning },
   props: { tax: Boolean },
   data() { return { selected: '', start: '', end: '', scope: '', records: [], sheet: null, busy: false, error: '', revision: 0,
     filterForm:'', filterDate:'', filterState:'', mapping:false, mappedLine:null, account:'', metric:'closing', reverse:false, cashMethod:'direct' } },

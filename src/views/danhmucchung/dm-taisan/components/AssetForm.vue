@@ -354,7 +354,9 @@ export default {
         this.$emit('success', this.formData);
         this.dialogVisible = false;
       } catch (e) {
-        this.$message.error('Có lỗi xảy ra khi lưu dữ liệu');
+        // G14: show the server reason (for example a duplicate asset code) instead of a generic error.
+        const reason = e && e.response && e.response.data && e.response.data.errorMessage
+        this.$message.error(reason || 'Có lỗi xảy ra khi lưu dữ liệu');
       } finally {
         this.loading = false;
       }
