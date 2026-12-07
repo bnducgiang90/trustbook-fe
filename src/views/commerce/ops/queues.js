@@ -1,5 +1,6 @@
 // BA spec G12: queue names, targets and age text for the operations console.
 export const QUEUES = {
+  payments: 'Thanh toán chờ xử lý',
   receipts: 'Đối soát tiền nhận',
   activations: 'Đã thu tiền, chưa kích hoạt',
   invoices: 'Hóa đơn chưa phát hành',

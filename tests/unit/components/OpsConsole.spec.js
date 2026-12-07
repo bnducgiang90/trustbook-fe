@@ -19,12 +19,12 @@ describe('G12 hàng chờ vận hành', () => {
     expect(isLate('2027-01-10T07:44:00Z', 15, now)).toBe(true)
     expect(isLate(null, 15, now)).toBe(false)
   })
-  test('đủ năm hàng chờ theo MD 13.1', () => {
-    expect(Object.keys(QUEUES)).toEqual(['receipts', 'activations', 'invoices', 'requests', 'books'])
+  test('đủ năm hàng chờ theo MD 13.1 và hàng thanh toán (R4.1)', () => {
+    expect(Object.keys(QUEUES)).toEqual(['payments', 'receipts', 'activations', 'invoices', 'requests', 'books'])
   })
   test('màn vận hành không dùng ký tự cấm', () => {
-    const text = fs.readFileSync(path.join(__dirname, '../../../src/views/commerce/ops/OpsConsole.vue'), 'utf8') +
-      fs.readFileSync(path.join(__dirname, '../../../src/views/commerce/ops/queues.js'), 'utf8')
+    const text = ['OpsConsole.vue', 'queues.js', 'PaymentsTab.vue', 'RecordPaymentDialog.vue', 'ReviewPaymentDialog.vue', 'BankAccounts.vue', 'OrderMailLog.vue']
+      .map(f => fs.readFileSync(path.join(__dirname, '../../../src/views/commerce/ops/', f), 'utf8')).join('')
     expect(text).not.toMatch(/[\u2014\u2013\u2212\u2192\u00b7\u201c\u201d]/)
   })
 })

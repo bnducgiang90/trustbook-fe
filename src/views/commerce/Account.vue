@@ -61,7 +61,12 @@ export default {
     }
   },
   computed: {
-    destination() { return this.$router.resolve({ path: '/portal/service', query: { plan: this.$route.query.plan, months: this.$route.query.months, invite: this.$route.query.invite }}).route.fullPath },
+    destination() {
+      // Only pages of the buyer area are accepted as a return address.
+      const back = this.$route.query.redirect
+      if (typeof back === 'string' && /^\/(portal\/service|don-hang\/)/.test(back)) return back
+      return this.$router.resolve({ path: '/portal/service', query: { plan: this.$route.query.plan, months: this.$route.query.months, invite: this.$route.query.invite }}).route.fullPath
+    },
     sendLabel() {
       const label = this.codeSent ? 'Gửi lại mã' : this.mode === 'reset' ? 'Gửi mã' : 'Gửi mã xác thực'
       return this.wait > 0 ? label + ' sau ' + this.wait + ' giây' : label

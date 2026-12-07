@@ -17,7 +17,7 @@
       <el-dropdown-menu slot="dropdown">
         <el-dropdown-item command="unit">Đơn vị kế toán</el-dropdown-item>
         <el-dropdown-item command="service">Gói dịch vụ và thanh toán</el-dropdown-item>
-        <el-dropdown-item v-if="operator" command="ops">Vận hành</el-dropdown-item>
+        <el-dropdown-item v-if="operator" command="ops">Vận hành<span v-if="paymentsWaiting">, {{ paymentsWaiting }} thanh toán chờ</span></el-dropdown-item>
         <el-dropdown-item command="logout" divided>Đăng xuất</el-dropdown-item>
       </el-dropdown-menu>
     </el-dropdown>
@@ -32,7 +32,7 @@ import { selectedUnit, selectedYear, setUnit, unassigned } from '@/utils/work-un
 import { preferences } from './Sidebar/navigation'
 export default {
   components: { Hamburger, Breadcrumb },
-  data() { return { prefs: preferences, years: [], loadingYears: false, yearsFailed: false, switching: false, operator: sessionStorage.getItem('tb-operator') === '1' } },
+  data() { return { prefs: preferences, years: [], loadingYears: false, yearsFailed: false, switching: false, operator: sessionStorage.getItem('tb-operator') === '1', paymentsWaiting: 0 } },
   computed: {
     sidebar() { return this.$store.getters.sidebar },
     session() { return (this.$store.state.user.user || {}).user || {} },
@@ -46,9 +46,17 @@ export default {
     retryYears() { if (this.yearsFailed) this.loadYears() },
     // BA spec G12: only operators see the console link. The answer is kept for the browser session.
     async checkOperator() {
-      if (sessionStorage.getItem('tb-operator') !== null) return
-      try { await request.get('/commerce/ops/me', { localErrors: true }); this.operator = true } catch { this.operator = false }
-      sessionStorage.setItem('tb-operator', this.operator ? '1' : '0')
+      if (sessionStorage.getItem('tb-operator') === null) {
+        try { await request.get('/commerce/ops/me', { localErrors: true }); this.operator = true } catch { this.operator = false }
+        sessionStorage.setItem('tb-operator', this.operator ? '1' : '0')
+      }
+      // R4.1: the menu shows how many transfer reports and entries wait.
+      if (this.operator) {
+        try {
+          const queue = (await request.get('/commerce/ops/overview', { localErrors: true })).find(q => q.key === 'payments')
+          this.paymentsWaiting = queue ? Number(queue.count) : 0
+        } catch { this.paymentsWaiting = 0 }
+      }
     },
     async loadYears() {
       if (this.loadingYears) return

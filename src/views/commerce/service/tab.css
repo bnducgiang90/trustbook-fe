@@ -1,0 +1,26 @@
+/* Shared look of the tabs of the service screen (UnitsTab, MembersTab, SupportTab). Tokens from portal.scss. */
+.svc-tab { padding: 4px 0 12px; }
+.svc-tab__empty { color: var(--tb-muted); }
+.svc-box { background: #fff; border: 1px solid var(--tb-line); padding: 16px 18px; margin: 0 0 14px; }
+.svc-box h3 { margin: 0 0 10px; font-size: 17px; }
+.svc-box summary { cursor: pointer; font-weight: 700; font-size: 16px; min-height: 28px; }
+.svc-form { display: grid; gap: 12px; max-width: 620px; margin: 12px 0 4px; }
+.svc-form label { display: grid; gap: 5px; font-weight: 600; font-size: 14px; }
+.svc-form input, .svc-form select { min-height: 42px; padding: 8px 10px; border: 1px solid #A9B1C2; border-radius: var(--tb-radius); font: inherit; font-weight: 400; font-size: 15px; max-width: 100%; }
+.svc-form .svc-check { display: flex; align-items: flex-start; gap: 8px; }
+.svc-form .svc-check input { min-height: 0; margin-top: 4px; }
+.svc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.svc-units { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.svc-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
+.svc-dl dt { font-weight: 600; }
+.svc-dl dd { margin: 0; }
+.svc-list { margin: 0; padding: 0; list-style: none; }
+.svc-list li { padding: 8px 0; border-bottom: 1px solid var(--tb-line); }
+.svc-muted { display: block; font-size: 13px; color: var(--tb-muted); }
+.svc-btn { min-height: 42px; padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; justify-self: start; }
+.svc-btn:hover:not(:disabled) { background: var(--tb-action-hover); }
+.svc-btn:disabled { opacity: .55; cursor: default; }
+.svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); }
+.svc-copy { display: grid; gap: 5px; }
+@media (max-width: 640px) { .svc-dl { grid-template-columns: 1fr; gap: 0; } .svc-dl dt { padding-top: 8px; } }

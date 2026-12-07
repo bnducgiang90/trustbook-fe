@@ -39,11 +39,36 @@ const styled = [
   'src/layout/components/SubscriptionBanner.vue',
   'src/views/purchases/purchase.scss',
   'src/views/danhmucchung/dm-taikhoan/index.vue',
-  'src/views/commerce/ops/MailTemplates.vue'
+  'src/views/commerce/ops/MailTemplates.vue',
+  'src/views/commerce/Service.vue',
+  'src/views/commerce/OrderPrint.vue',
+  'src/views/commerce/service/tab.css',
+  'src/views/commerce/service/ServiceHeader.vue',
+  'src/views/commerce/service/NoticeBell.vue',
+  'src/views/commerce/service/PlanStatus.vue',
+  'src/views/commerce/service/ServiceTabs.vue',
+  'src/views/commerce/service/CheckoutForm.vue',
+  'src/views/commerce/service/OrderSummary.vue',
+  'src/views/commerce/service/PendingPayment.vue',
+  'src/views/commerce/service/ClaimDialog.vue',
+  'src/views/commerce/service/OrderTimeline.vue',
+  'src/views/commerce/service/OrderHistory.vue',
+  'src/views/commerce/service/OrderDetail.vue',
+  'src/views/commerce/service/PaymentFaq.vue',
+  'src/views/commerce/service/StartSteps.vue',
+  'src/views/commerce/service/UnitsTab.vue',
+  'src/views/commerce/service/MembersTab.vue',
+  'src/views/commerce/service/SupportTab.vue',
+  'src/views/commerce/service/format.js',
+  'src/views/commerce/ops/PaymentsTab.vue',
+  'src/views/commerce/ops/RecordPaymentDialog.vue',
+  'src/views/commerce/ops/ReviewPaymentDialog.vue',
+  'src/views/commerce/ops/BankAccounts.vue',
+  'src/views/commerce/ops/OrderMailLog.vue'
 ]
 
 // Screens whose copy was rewritten in this pass; the remaining portal copy keeps its separators for now.
-const copy = ['src/views/commerce/ops/MailTemplates.vue', 'src/layout/components/Sidebar/Logo.vue', 'src/views/login/index.vue', 'src/views/login/LedgerTrace.vue', 'src/views/error-page/404.vue', 'src/views/error-page/401.vue']
+const copy = [...styled.filter(f => /commerce\/(service|ops|Service|OrderPrint)/.test(f)), 'src/views/commerce/Account.vue', 'src/layout/components/Sidebar/Logo.vue', 'src/views/login/index.vue', 'src/views/login/LedgerTrace.vue', 'src/views/error-page/404.vue', 'src/views/error-page/401.vue']
 
 test('màu chủ đạo của portal là Mực xanh', () => {
   expect(read('src/styles/element-variables.scss')).toMatch(/\$--color-primary:\s*#1B2E6E/i)

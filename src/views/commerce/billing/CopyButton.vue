@@ -40,6 +40,7 @@ export default {
 </script>
 
 <style scoped>
-.tb-copy { margin-left: 8px; padding: 2px 10px; min-height: 28px; font-size: 13px; background: #fff; color: #1B2E6E; border: 1px solid #A9B1C2; border-radius: 4px; cursor: pointer; }
+.tb-copy { margin-left: 8px; padding: 2px 10px; min-height: 32px; font-size: 13px; background: #fff; color: #1B2E6E; border: 1px solid #A9B1C2; border-radius: 4px; cursor: pointer; }
 .tb-copy:hover { border-color: #1B2E6E; }
+@media (max-width: 640px) { .tb-copy { min-height: 44px; min-width: 88px; } }
 </style>

@@ -29,7 +29,7 @@ const shot = process.argv[2]
     }
     const ops = await open('commerce_reviewer', '9900000001')
     await ops.getByTestId('ops-overview').waitFor()
-    assert.equal(await ops.locator('[data-queue]').count(), 5)
+    assert.equal(await ops.locator('[data-queue]').count(), 6)
     await ops.getByText('Vận hành TrustBook').first().waitFor()
     await ops.getByTestId('ops-receipts').locator('tbody tr').first().waitFor()
     if (shot) await ops.screenshot({ path: shot, fullPage: false })
@@ -38,11 +38,11 @@ const shot = process.argv[2]
     await ops.getByRole('tab', { name: 'Nhật ký' }).click()
     await ops.getByTestId('ops-log').locator('tbody tr').first().waitFor()
     await ops.locator('.identity').last().click()
-    await ops.getByText('Vận hành', { exact: true }).waitFor()
+    await ops.getByText(/^Vận hành/).first().waitFor()
 
     const other = await open('client-a@example.test', '9900001014')
     await other.getByText('Tài khoản không có quyền vận hành.').waitFor()
     assert.equal(await other.locator('[data-queue]').count(), 0)
-    console.log('PASS ops console renders five queues, tabs and log for an operator, refused for a client account')
+    console.log('PASS ops console renders six queues, tabs and log for an operator, refused for a client account')
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exit(1) })

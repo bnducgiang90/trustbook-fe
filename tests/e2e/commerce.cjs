@@ -34,18 +34,21 @@ async function run() {
     await page.getByRole('button',{name:'Đăng nhập',exact:true}).click()
     await page.getByLabel('Tên không gian mới').fill('SME UAT')
     await page.getByRole('button',{name:'Tạo không gian'}).click()
+    await page.getByRole('radio',{name:'Doanh nghiệp'}).check()
+    await page.getByLabel('MST bên mua',{exact:true}).fill('0101234567')
     await page.getByLabel('Bên mua',{exact:true}).fill('Công ty kiểm thử')
-    assert.equal(await page.getByRole('combobox',{name:/^Chu kỳ/}).inputValue(),'6')
+    assert.equal(await page.getByRole('radio',{name:/^6 tháng/}).isChecked(),true)
     await page.getByLabel('Địa chỉ',{exact:true}).fill('Địa chỉ thử')
     await page.getByLabel('Email hóa đơn').fill('finance@example.test')
+    await page.getByLabel('Số điện thoại liên hệ').fill('0900000000')
     const submit = page.getByRole('button',{name:'Đồng ý và tạo đơn'})
     assert.ok(await submit.isDisabled())
     await page.getByRole('checkbox').check()
     await submit.click()
-    const order = page.locator('article').filter({hasText:'Chờ thanh toán'})
+    const order = page.locator('article[data-order-id]').filter({hasText:'Chờ thanh toán'})
     await order.waitFor()
     const code = (await order.innerText()).match(/TB\d{6}/)[0]
-    const orderId = (await order.innerText()).match(/[0-9a-f]{8}-[0-9a-f-]{27}/i)[0]
+    const orderId = await order.getAttribute('data-order-id')
     const at = new Date().toISOString()
     async function settle(ref, amount, memo) {
       const result = await page.request.post(base+'/api/commerce/settlements',{
@@ -76,7 +79,7 @@ async function run() {
     console.log('PASS settled once, provisioning failure retained payment, background retry enabled one period')
     assert.equal(await settle('D',10000,'TT '+code),'allocated')
     await page.reload()
-    await page.getByText(/Kỳ dịch vụ/).waitFor()
+    await page.getByText(/^Kỳ dịch vụ /).first().waitFor()
     const invoiceHeaders={'X-Invoice-Key':env.TRUSTBOOK_INVOICE_KEY}
     const feed=await page.request.get(base+'/api/commerce/invoice-feed',{headers:invoiceHeaders})
     assert.ok((await feed.json()).some(o=>o.id===orderId && o.total===2844300))
@@ -87,11 +90,12 @@ async function run() {
     }
     await page.getByRole('button',{name:'Kiểm tra trạng thái'}).click()
     await page.getByRole('link',{name:'Tra cứu hóa đơn'}).waitFor()
-    assert.equal(await page.locator('article').count(),1)
+    assert.equal(await page.locator('article[data-order-id]:visible').count(),1)
+    await page.getByRole('tab',{name:'Đơn vị kế toán'}).click()
     await page.getByLabel('Đơn vị đang quản trị').selectOption(env.E2E_MST)
     await page.getByLabel('Ngày mở sổ').fill('2026-01-01')
     await page.getByRole('button',{name:'Gắn đơn vị vào gói'}).click()
-    await page.getByRole('button',{name:/Mở sổ/}).click()
+    await page.getByRole('button',{name:/: Mở sổ/}).click()
     await page.waitForURL('**/#/dashboard')
     assert.deepEqual(errors,[])
     console.log('PASS: 12 quotes, login intent, consent, checkout, bank reconciliation, replay, subscription, unit and dashboard')

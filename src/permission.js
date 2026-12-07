@@ -85,8 +85,10 @@ router.beforeEach(async(to, from, next) => {
       // in the free login whitelist, go directly
       next()
     } else {
+      // Links in customer mail (service page, print pages) go to the buyer sign-in and come back afterwards (spec R5.2.8).
+      if (/^\/(portal\/service|don-hang\/)/.test(to.path)) next({ path: '/tai-khoan-dich-vu', query: { redirect: to.fullPath }})
       // other pages that do not have permission to access are redirected to the login page.
-      next({ path: '/login', query: { redirect: to.fullPath }})
+      else next({ path: '/login', query: { redirect: to.fullPath }})
       NProgress.done()
     }
   }

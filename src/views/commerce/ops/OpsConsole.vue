@@ -13,7 +13,7 @@
 
     <template v-if="me">
       <div class="ops-queues" data-testid="ops-overview">
-        <button v-for="q in overview" :key="q.key" type="button" :class="['queue', {late: q.late > 0, active: tab === q.key}]" :data-queue="q.key" @click="tab=q.key">
+        <button v-for="q in overview" :key="q.key" type="button" :class="['queue', {late: q.late > 0, active: tab === q.key}]" :data-queue="q.key" @click="tab=tabFor(q.key); loadTab()">
           <span class="queue-name">{{ QUEUES[q.key] }}</span>
           <strong class="num">{{ q.count }}</strong>
           <span v-if="q.late > 0" class="queue-late">{{ q.late }} quá mục tiêu</span>
@@ -23,27 +23,31 @@
       </div>
 
       <el-tabs v-model="tab" @tab-click="loadTab">
-        <el-tab-pane label="Đối soát" name="receipts">
-          <el-table :data="receipts" size="small" empty-text="Không có giao dịch chờ đối soát" data-testid="ops-receipts">
-            <el-table-column label="Nhận lúc" width="150"><template slot-scope="{row}">{{ time(row.received_at) }}</template></el-table-column>
-            <el-table-column label="Nguồn, tham chiếu" min-width="150"><template slot-scope="{row}">{{ row.source }}<br><span class="mono">{{ row.reference }}</span></template></el-table-column>
-            <el-table-column label="Số tiền" width="120" align="right"><template slot-scope="{row}"><span class="num">{{ money(row.amount) }}</span></template></el-table-column>
-            <el-table-column label="Nội dung chuyển khoản" prop="memo" min-width="160" />
-            <el-table-column label="Lý do giữ lại" min-width="180"><template slot-scope="{row}">{{ row.reason }}<span v-if="row.transfer_code"><br>Đơn {{ row.transfer_code }}, còn phải thu {{ money(row.order_left) }}</span></template></el-table-column>
-            <el-table-column label="Xử lý" min-width="260">
-              <template slot-scope="{row}">
-                <div v-if="row.case_id" class="case">
-                  <p>{{ row.case_action==='allocate' ? 'Đề xuất ghi vào đơn ' + row.case_code : 'Đề xuất hoàn tiền' }}. Căn cứ: {{ row.case_evidence }}</p>
-                  <template v-if="me.canApprove && row.case_by !== me.uid">
-                    <el-button size="mini" type="primary" :disabled="busy" @click="decideReceipt(row.case_id, true)">Duyệt</el-button>
-                    <el-button size="mini" :disabled="busy" @click="decideReceipt(row.case_id, false)">Từ chối</el-button>
+        <el-tab-pane :label="paymentsCount ? 'Thanh toán (' + paymentsCount + ')' : 'Thanh toán'" name="payments">
+          <payments-tab ref="payments" :me="me" @count="paymentsCount = $event">
+            <template #review>
+              <el-table :data="receipts" size="small" empty-text="Không có giao dịch chờ đối soát" data-testid="ops-receipts">
+                <el-table-column label="Nhận lúc" width="150"><template slot-scope="{row}">{{ time(row.received_at) }}</template></el-table-column>
+                <el-table-column label="Nguồn, tham chiếu" min-width="150"><template slot-scope="{row}">{{ row.source }}<br><span class="mono">{{ row.reference }}</span></template></el-table-column>
+                <el-table-column label="Số tiền" width="120" align="right"><template slot-scope="{row}"><span class="num">{{ money(row.amount) }}</span></template></el-table-column>
+                <el-table-column label="Nội dung chuyển khoản" prop="memo" min-width="160" />
+                <el-table-column label="Lý do giữ lại" min-width="180"><template slot-scope="{row}">{{ row.reason }}<span v-if="row.transfer_code"><br>Đơn {{ row.transfer_code }}, còn phải thu {{ money(row.order_left) }}</span></template></el-table-column>
+                <el-table-column label="Xử lý" min-width="260">
+                  <template slot-scope="{row}">
+                    <div v-if="row.case_id" class="case">
+                      <p>{{ row.case_action==='allocate' ? 'Đề xuất ghi vào đơn ' + row.case_code : 'Đề xuất hoàn tiền' }}. Căn cứ: {{ row.case_evidence }}</p>
+                      <template v-if="me.canApprove && row.case_by !== me.uid">
+                        <el-button size="mini" type="primary" :disabled="busy" @click="decideReceipt(row.case_id, true)">Duyệt</el-button>
+                        <el-button size="mini" :disabled="busy" @click="decideReceipt(row.case_id, false)">Từ chối</el-button>
+                      </template>
+                      <span v-else class="muted">Chờ người khác duyệt</span>
+                    </div>
+                    <el-button v-else size="mini" :disabled="busy" @click="openProposal(row)">Đề xuất xử lý</el-button>
                   </template>
-                  <span v-else class="muted">Chờ người khác duyệt</span>
-                </div>
-                <el-button v-else size="mini" :disabled="busy" @click="openProposal(row)">Đề xuất xử lý</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+                </el-table-column>
+              </el-table>
+            </template>
+          </payments-tab>
         </el-tab-pane>
 
         <el-tab-pane label="Kích hoạt" name="activations">
@@ -141,6 +145,10 @@
           <mail-templates />
         </el-tab-pane>
 
+        <el-tab-pane label="Tài khoản nhận tiền" name="bank" lazy>
+          <bank-accounts :me="me" />
+        </el-tab-pane>
+
         <el-tab-pane label="Nhật ký" name="log">
           <el-table :data="log" size="small" empty-text="Chưa có thao tác" data-testid="ops-log">
             <el-table-column label="Lúc" width="150"><template slot-scope="{row}">{{ time(row.at) }}</template></el-table-column>
@@ -204,19 +212,24 @@ import request from '@/utils/request'
 import { QUEUES, REQUEST_KINDS, ageText, isLate, minutesSince, targetText } from './queues'
 import PlanCopyEditor from './PlanCopyEditor'
 import MailTemplates from './MailTemplates'
+import PaymentsTab from './PaymentsTab'
+import BankAccounts from './BankAccounts'
 
 const local = { localErrors: true }
 const QUOTE_STATES = { draft: 'Nháp', sent: 'Đã gửi khách', accepted: 'Khách đã chấp thuận', expired: 'Hết hạn', withdrawn: 'Đã rút' }
 const PLANS = ['Mini', 'Basic', 'Pro', 'Partner']
+// Overview cards and old links name queues; reconciliation now lives in the Payments tab (spec R4.1).
+const TABS = ['payments', 'activations', 'invoices', 'requests', 'books', 'quotes', 'plancopy', 'mail', 'bank', 'log']
+function tabFor(name) { return name === 'receipts' ? 'payments' : TABS.includes(name) ? name : 'payments' }
 const blank = () => ({ open: false, kind: '', title: '', submit: '', noteLabel: 'Căn cứ xử lý', note: '', row: null, approve: true,
   action: 'allocate', transferCode: '', receivingCase: '', mst: '', workspace: '', requestId: null, quoteKind: 'change',
   toPlan: 'Pro', months: 0, effectiveAt: new Date(), lines: [{ label: '', amount: 0, taxBps: 0 }] })
 
 export default {
   name: 'OpsConsole',
-  components: { PlanCopyEditor, MailTemplates },
+  components: { PlanCopyEditor, MailTemplates, PaymentsTab, BankAccounts },
   data() {
-    return { QUEUES, REQUEST_KINDS, QUOTE_STATES, PLANS, me: null, denied: false, error: '', busy: false, tab: 'receipts',
+    return { QUEUES, REQUEST_KINDS, QUOTE_STATES, PLANS, me: null, denied: false, error: '', busy: false, tab: tabFor(this.$route.query.tab), paymentsCount: 0,
       overview: [], receipts: [], activations: [], invoices: [], requests: [], books: [], quotes: [], log: [],
       retryMessage: {}, form: blank() }
   },
@@ -230,7 +243,7 @@ export default {
     await this.refresh()
   },
   methods: {
-    ageText, isLate, minutesSince, targetText,
+    ageText, isLate, minutesSince, targetText, tabFor,
     money(v) { return Number(v || 0).toLocaleString('vi-VN') + ' đ' },
     time(v) { return v ? new Date(v).toLocaleString('vi-VN', { hour12: false }) : '' },
     kindText(k) { return { new: 'mua mới', renew: 'gia hạn', change: 'đổi gói', addon: 'mua thêm' }[k] || k },
@@ -244,9 +257,14 @@ export default {
     refresh() { return this.run(async() => { this.overview = await request.get('/commerce/ops/overview', local); await this.fetchTab() }) },
     loadTab() { return this.run(() => this.fetchTab()) },
     async fetchTab() {
-      // These tabs load their own data.
-      if (['plancopy', 'mail'].includes(this.tab)) return
-      const paths = { receipts: 'receipts', activations: 'activations', invoices: 'invoices', requests: 'requests', books: 'book-reviews', quotes: 'quotes', log: 'log' }
+      // These tabs load their own data; the Payments tab also shows the reconciliation queue.
+      if (['plancopy', 'mail', 'bank'].includes(this.tab)) return
+      if (this.tab === 'payments') {
+        this.receipts = await request.get('/commerce/ops/receipts', local)
+        if (this.$refs.payments) await this.$refs.payments.load()
+        return
+      }
+      const paths = { activations: 'activations', invoices: 'invoices', requests: 'requests', books: 'book-reviews', quotes: 'quotes', log: 'log' }
       this[this.tab] = await request.get('/commerce/ops/' + paths[this.tab], local)
     },
     async after(message) {
