@@ -1,16 +1,16 @@
-import Vue from "vue";
-import Router from "vue-router";
+import Vue from 'vue'
+import Router from 'vue-router'
 
-Vue.use(Router);
+Vue.use(Router)
 
 /* Layout */
-import Layout from "@/layout";
+import Layout from '@/layout'
 
 /* Router Modules */
-import componentsRouter from "./modules/components";
-import chartsRouter from "./modules/charts";
-import tableRouter from "./modules/table";
-import nestedRouter from "./modules/nested";
+import componentsRouter from './modules/components'
+import chartsRouter from './modules/charts'
+import tableRouter from './modules/table'
+import nestedRouter from './modules/nested'
 
 /**
  * Note: sub-menu only appear when route children.length >= 1
@@ -44,90 +44,91 @@ const reportForms = () => import('@/views/portal/Reports')
 const workRecords = () => import('@/views/portal/Records')
 const workRoutes = [
   ['Báo cáo và lịch', 'el-icon-date', [
-    ['reports','Báo cáo tài chính',reportForms], ['tax-reports','Báo cáo thuế',reportForms,{ tax: true }],
-    ['schedules','Lịch báo cáo',workRecords], ['reconciliations','Lịch sử đối chiếu',workRecords],
-    ['share','Xuất báo cáo & chia sẻ',() => import('@/views/portal/Share')]
+    ['reports', 'Báo cáo tài chính', reportForms], ['tax-reports', 'Báo cáo thuế', reportForms, { tax: true }],
+    ['schedules', 'Lịch báo cáo', workRecords], ['reconciliations', 'Lịch sử đối chiếu', workRecords],
+    ['share', 'Xuất báo cáo & chia sẻ', () => import('@/views/portal/Share')]
   ]],
-  ['Kết nối & quản trị','el-icon-setting',[
-    ['receive','Nhận hóa đơn XML',() => import('@/views/portal/InvoiceImport')], ['imports','Lịch sử nhận hóa đơn',workRecords],
-    ['connections','Thông tin kết nối',() => import('@/views/portal/Connections')], ['policies','Nguyên tắc hạch toán',workRecords],
-    ['people','Người dùng & quyền truy cập',() => import('@/views/portal/Units'),{ peopleMode:true }]
+  ['Kết nối & quản trị', 'el-icon-setting', [
+    ['receive', 'Nhận hóa đơn XML', () => import('@/views/portal/InvoiceImport')], ['imports', 'Lịch sử nhận hóa đơn', workRecords],
+    ['connections', 'Thông tin kết nối', () => import('@/views/portal/Connections')], ['policies', 'Nguyên tắc hạch toán', workRecords],
+    ['people', 'Người dùng & quyền truy cập', () => import('@/views/portal/Units'), { peopleMode: true }]
   ]]
 ]
 
 export const constantRoutes = [
-  { path:'/trang-chu', component:()=>import('@/views/commerce/Home'), hidden:true, meta:{title:'TrustBook Cloud, phần mềm kế toán',publicCommerce:true} },
-  { path:'/lien-he', component:()=>import('@/views/commerce/Contact'), hidden:true, meta:{title:'Liên hệ TrustBook Cloud',publicCommerce:true} },
-  { path:'/dieu-khoan', component:()=>import('@/views/commerce/Legal'), hidden:true, meta:{title:'Điều khoản sử dụng',publicCommerce:true,doc:'terms'} },
-  { path:'/chinh-sach-du-lieu', component:()=>import('@/views/commerce/Legal'), hidden:true, meta:{title:'Chính sách dữ liệu',publicCommerce:true,doc:'data'} },
-  { path:'/hop-dong/:version', component:()=>import('@/views/commerce/Contract'), hidden:true, meta:{title:'Hợp đồng dịch vụ TrustBook',publicCommerce:true} },
-  { path:'/giai-phap/:audience', component:()=>import('@/views/commerce/Solutions'), hidden:true, meta:{title:'Giải pháp TrustBook',publicCommerce:true} },
-  { path: '/tai-khoan-dich-vu', component: () => import('@/views/commerce/Account'), hidden:true, meta:{title:'Tài khoản mua dịch vụ'} },
-  { path: '/goi-dich-vu', component: () => import('@/views/commerce/Landing'), hidden: true, meta: { title: 'Gói kế toán TrustBook' } },
+  { path: '/trang-chu', component: () => import('@/views/commerce/Home'), hidden: true, meta: { title: 'TrustBook Cloud, phần mềm kế toán', publicCommerce: true }},
+  { path: '/lien-he', component: () => import('@/views/commerce/Contact'), hidden: true, meta: { title: 'Liên hệ TrustBook Cloud', publicCommerce: true }},
+  { path: '/dieu-khoan', component: () => import('@/views/commerce/Legal'), hidden: true, meta: { title: 'Điều khoản sử dụng', publicCommerce: true, doc: 'terms' }},
+  { path: '/chinh-sach-du-lieu', component: () => import('@/views/commerce/Legal'), hidden: true, meta: { title: 'Chính sách dữ liệu', publicCommerce: true, doc: 'data' }},
+  { path: '/hop-dong/:version', component: () => import('@/views/commerce/Contract'), hidden: true, meta: { title: 'Hợp đồng dịch vụ TrustBook', publicCommerce: true }},
+  { path: '/giai-phap/:audience', component: () => import('@/views/commerce/Solutions'), hidden: true, meta: { title: 'Giải pháp TrustBook', publicCommerce: true }},
+  { path: '/tai-khoan-dich-vu', component: () => import('@/views/commerce/Account'), hidden: true, meta: { title: 'Tài khoản mua dịch vụ' }},
+  { path: '/goi-dich-vu', component: () => import('@/views/commerce/Landing'), hidden: true, meta: { title: 'Gói kế toán TrustBook' }},
   { path: '/dich-vu', component: Layout, children: [
-    { path: '/portal/thu-chi/:mst', component: () => import('@/views/commerce/CashBook'), hidden: true, meta: { title: 'Sổ thu chi của hộ', noCache: true } },
-    { path: '/portal/service', component: () => import('@/views/commerce/Service'), name: 'ServiceBilling', meta: { title: 'Gói dịch vụ và thanh toán', icon: 'shopping', noCache: true } }
+    { path: '/portal/thu-chi/:mst', component: () => import('@/views/commerce/CashBook'), hidden: true, meta: { title: 'Sổ thu chi của hộ', noCache: true }},
+    { path: '/portal/service', component: () => import('@/views/commerce/Service'), name: 'ServiceBilling', meta: { title: 'Gói dịch vụ và thanh toán', icon: 'shopping', noCache: true }},
+    { path: '/van-hanh', component: () => import('@/views/commerce/ops/OpsConsole'), name: 'OpsConsole', hidden: true, meta: { title: 'Vận hành TrustBook', noCache: true }}
   ] },
   {
-    path: "/redirect",
+    path: '/redirect',
     component: Layout,
     hidden: true,
     children: [
       {
-        path: "/redirect/:path(.*)",
-        component: () => import("@/views/redirect/index"),
-      },
-    ],
+        path: '/redirect/:path(.*)',
+        component: () => import('@/views/redirect/index')
+      }
+    ]
   },
   {
-    path: "/login",
-    component: () => import("@/views/login/index"),
-    hidden: true,
+    path: '/login',
+    component: () => import('@/views/login/index'),
+    hidden: true
   },
   {
-    path: "/auth-redirect",
-    component: () => import("@/views/login/auth-redirect"),
-    hidden: true,
+    path: '/auth-redirect',
+    component: () => import('@/views/login/auth-redirect'),
+    hidden: true
   },
   {
-    path: "/404",
-    component: () => import("@/views/error-page/404"),
-    hidden: true,
+    path: '/404',
+    component: () => import('@/views/error-page/404'),
+    hidden: true
   },
   {
-    path: "/401",
-    component: () => import("@/views/error-page/401"),
-    hidden: true,
+    path: '/401',
+    component: () => import('@/views/error-page/401'),
+    hidden: true
   },
   {
-    path: "/",
+    path: '/',
     component: Layout,
-    redirect: "/dashboard",
+    redirect: '/dashboard',
     children: [
       {
-        path: "dashboard",
-        component: () => import("@/views/portal/Dashboard"),
-        name: "Dashboard",
-        meta: { title: "Tổng quan", icon: "dashboard", affix: true },
-      },
-    ],
+        path: 'dashboard',
+        component: () => import('@/views/portal/Dashboard'),
+        name: 'Dashboard',
+        meta: { title: 'Tổng quan', icon: 'dashboard', affix: true }
+      }
+    ]
   },
 
   {
-    path: "/profile",
+    path: '/profile',
     component: Layout,
-    redirect: "/profile/index",
+    redirect: '/profile/index',
     hidden: true,
     children: [
       {
-        path: "index",
-        component: () => import("@/views/profile/index"),
-        name: "Profile",
-        meta: { title: "Profile", icon: "user", noCache: true },
-      },
-    ],
-  },
-];
+        path: 'index',
+        component: () => import('@/views/profile/index'),
+        name: 'Profile',
+        meta: { title: 'Profile', icon: 'user', noCache: true }
+      }
+    ]
+  }
+]
 
 /**
  * asyncRoutes
@@ -137,32 +138,32 @@ export const asyncRoutes = [
   ...portalGroups.map(([title, icon, keys]) => ({
     path: '/portal-' + keys[0], component: Layout, alwaysShow: true, meta: { title, icon },
     children: keys.map(key => ({ path: '/portal/' + key, name: 'portal-' + key, component: key === 'units' ? () => import('@/views/portal/Units') : portalTable, props: key === 'units' ? {} : { view: key },
-      meta: { title: portalViews[key].title, portal: key, noCache: true } }))
+      meta: { title: portalViews[key].title, portal: key, noCache: true }}))
   })),
-  ...workRoutes.map(([title,icon,items]) => ({
+  ...workRoutes.map(([title, icon, items]) => ({
     path: '/workspace-' + items[0][0], component: Layout, alwaysShow: true, meta: { title, icon },
-    children: items.map(([key,label,component,props]) => ({
-      path: '/portal/'+key, name: 'work-'+key, component, props: props || (component === workRecords ? { category:key } : {}),
-      meta: { title:label, noCache:true }
+    children: items.map(([key, label, component, props]) => ({
+      path: '/portal/' + key, name: 'work-' + key, component, props: props || (component === workRecords ? { category: key } : {}),
+      meta: { title: label, noCache: true }
     }))
   })),
   { path: '/portal', component: Layout, hidden: true, children: [
-    { path:'unlisted', name:'unlisted-invoices', component:portalTable, props:{view:'unlisted'}, meta:{title:'Hóa đơn chưa có trong bảng kê',portal:'unlisted',activeMenu:'/portal/inbox',noCache:true} },
-    { path:'connection-notes', name:'connection-notes', component:workRecords, props:{category:'connections'}, meta:{title:'Hồ sơ nhà cung cấp',noCache:true} },
-    { path:'voucher-reviews', name:'voucher-reviews', component:() => import('@/views/portal/VoucherReviews'), meta:{title:'Duyệt chứng từ',activeMenu:'/portal/documents',noCache:true} },
-    { path:'drafts', name:'voucher-drafts', component:() => import('@/views/portal/Drafts'), meta:{title:'Chứng từ nháp',activeMenu:'/portal/documents',noCache:true} },
+    { path: 'unlisted', name: 'unlisted-invoices', component: portalTable, props: { view: 'unlisted' }, meta: { title: 'Hóa đơn chưa có trong bảng kê', portal: 'unlisted', activeMenu: '/portal/inbox', noCache: true }},
+    { path: 'connection-notes', name: 'connection-notes', component: workRecords, props: { category: 'connections' }, meta: { title: 'Hồ sơ nhà cung cấp', noCache: true }},
+    { path: 'voucher-reviews', name: 'voucher-reviews', component: () => import('@/views/portal/VoucherReviews'), meta: { title: 'Duyệt chứng từ', activeMenu: '/portal/documents', noCache: true }},
+    { path: 'drafts', name: 'voucher-drafts', component: () => import('@/views/portal/Drafts'), meta: { title: 'Chứng từ nháp', activeMenu: '/portal/documents', noCache: true }},
     { path: 'entries', name: 'portal-entries', component: portalTable, props: { view: 'entries' },
-      meta: { title: portalViews.entries.title, portal: 'entries', activeMenu: '/portal/documents', noCache: true } }
+      meta: { title: portalViews.entries.title, portal: 'entries', activeMenu: '/portal/documents', noCache: true }}
   ] },
   {
-    path: "/mua-hang",
+    path: '/mua-hang',
     component: Layout,
     children: [{
-      path: "nhap-kho",
-      component: () => import("@/views/purchases/index"),
-      name: "PurchaseWorkspace",
-      meta: { title: "Mua hàng nhập kho", icon: "el-icon-s-order", noCache: true },
-    }],
+      path: 'nhap-kho',
+      component: () => import('@/views/purchases/index'),
+      name: 'PurchaseWorkspace',
+      meta: { title: 'Mua hàng nhập kho', icon: 'el-icon-s-order', noCache: true }
+    }]
   },
   // {
   //   path: "/categories",
@@ -177,30 +178,30 @@ export const asyncRoutes = [
   //   ],
   // },
   {
-    path: "/dm",
+    path: '/dm',
     component: Layout,
-    name: "Danh mục",
+    name: 'Danh mục',
     meta: {
-      title: "Quản lý danh mục",
-      icon: "el-icon-s-help",
+      title: 'Quản lý danh mục',
+      icon: 'el-icon-s-help'
     },
     children: [
       {
-        path: "/dm-tai-khoan",
-        component: () => import("@/views/danhmucchung/dm-taikhoan/AccountLookup"),
-        name: "tbldmtaikhoan",
+        path: '/dm-tai-khoan',
+        component: () => import('@/views/danhmucchung/dm-taikhoan/AccountLookup'),
+        name: 'tbldmtaikhoan',
         meta: {
-          title: "Danh mục tài khoản",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Danh mục tài khoản',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "/dm-tai-khoan/quan-ly",
-        component: () => import("@/views/danhmucchung/dm-taikhoan/index"),
-        name: "AccountMaintenance",
+        path: '/dm-tai-khoan/quan-ly',
+        component: () => import('@/views/danhmucchung/dm-taikhoan/index'),
+        name: 'AccountMaintenance',
         hidden: true,
-        meta: { title: "Quản lý tài khoản", activeMenu: "/dm-tai-khoan", noCache: true },
+        meta: { title: 'Quản lý tài khoản', activeMenu: '/dm-tai-khoan', noCache: true }
       },
       // {
       //   path: "/dm-tai-khoan-chi-tiet",
@@ -213,180 +214,180 @@ export const asyncRoutes = [
       //     noCache: true,
       //   },
       // },
-      
+
       {
-        path: "/dm-chiphi-tratruoc",
+        path: '/dm-chiphi-tratruoc',
         component: () =>
-          import("@/views/danhmucchung/dm-chiphi-tratruoc/index"),
-        name: "tbldmchiphi_tratruoc",
+          import('@/views/danhmucchung/dm-chiphi-tratruoc/index'),
+        name: 'tbldmchiphi_tratruoc',
         meta: {
-          title: "Danh mục chi phí trả trước",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Danh mục chi phí trả trước',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "/dm-khach-hang",
-        component: () => import("@/views/danhmucchung/dm-khachhang/index"),
-        name: "tbldmkhachhang",
+        path: '/dm-khach-hang',
+        component: () => import('@/views/danhmucchung/dm-khachhang/index'),
+        name: 'tbldmkhachhang',
         meta: {
-          title: "Danh mục khách hàng",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Danh mục khách hàng',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "/dm-nha-cung-cap",
-        component: () => import("@/views/danhmucchung/dm-nha-cungcap/index"),
-        name: "tbldmnhacungcap",
+        path: '/dm-nha-cung-cap',
+        component: () => import('@/views/danhmucchung/dm-nha-cungcap/index'),
+        name: 'tbldmnhacungcap',
         meta: {
-          title: "Danh mục nhà cung cấp",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Danh mục nhà cung cấp',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "/dm-tai-san",
-        component: () => import("@/views/danhmucchung/dm-taisan/index"),
-        name: "tbldmtaisan",
+        path: '/dm-tai-san',
+        component: () => import('@/views/danhmucchung/dm-taisan/index'),
+        name: 'tbldmtaisan',
         meta: {
-          title: "Danh mục tài sản",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Danh mục tài sản',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "/dm-vatu-hanghoa",
-        component: () => import("@/views/danhmucchung/dm-vattu-hanghoa/index"),
-        name: "tbldmvattu_hanghoa",
+        path: '/dm-vatu-hanghoa',
+        component: () => import('@/views/danhmucchung/dm-vattu-hanghoa/index'),
+        name: 'tbldmvattu_hanghoa',
         meta: {
-          title: "Danh mục vật tư hàng hóa",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Danh mục vật tư hàng hóa',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "/dm-kho-hang",
+        path: '/dm-kho-hang',
         component: () =>
-          import("@/views/danhmucchung/dm-khohang/index"),
-        name: "tbldmkhohang",
+          import('@/views/danhmucchung/dm-khohang/index'),
+        name: 'tbldmkhohang',
         meta: {
-          title: "Danh mục kho hàng",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Danh mục kho hàng',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "/dm-others",
-        component: () => import("@/views/categories/index"),
-        name: "dm_others",
+        path: '/dm-others',
+        component: () => import('@/views/categories/index'),
+        name: 'dm_others',
         meta: {
-          title: "Danh mục khác",
-          icon: "documentation",
-          noCache: true,
-        },
-      },
-    ],
+          title: 'Danh mục khác',
+          icon: 'documentation',
+          noCache: true
+        }
+      }
+    ]
   },
   {
-    path: "/nhap",
+    path: '/nhap',
     component: Layout,
-    name: "Nhập chứng từ",
+    name: 'Nhập chứng từ',
     meta: {
-      title: "Nhập chứng từ",
-      icon: "el-icon-s-help",
+      title: 'Nhập chứng từ',
+      icon: 'el-icon-s-help'
     },
     children: [
-      ...[['tangtaisan','Tăng tài sản'],['giamtaisan','Giảm tài sản'],['khauhaotaisan','Khấu hao tài sản']].map(([path,title]) => ({
-        path, name:path, component:() => import('@/views/portal/Drafts'), meta:{title,noCache:true}
+      ...[['tangtaisan', 'Tăng tài sản'], ['giamtaisan', 'Giảm tài sản'], ['khauhaotaisan', 'Khấu hao tài sản']].map(([path, title]) => ({
+        path, name: path, component: () => import('@/views/portal/Drafts'), meta: { title, noCache: true }
       })),
       {
-        path: "phieuthutienmat",
-        component: () => import("@/views/portal/Drafts"),
-        name: "nhapphieuthutienmat",
+        path: 'phieuthutienmat',
+        component: () => import('@/views/portal/Drafts'),
+        name: 'nhapphieuthutienmat',
         meta: {
-          title: "Phiếu thu tiền mặt",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Phiếu thu tiền mặt',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "phieuchitienmat",
-        component: () => import("@/views/portal/Drafts"),
-        name: "nhapphieuchitienmat",
+        path: 'phieuchitienmat',
+        component: () => import('@/views/portal/Drafts'),
+        name: 'nhapphieuchitienmat',
         meta: {
-          title: "Phiếu chi tiền mặt",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Phiếu chi tiền mặt',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "phieunhapvattucongcu",
-        component: () => import("@/views/portal/Drafts"),
-        name: "nhapphieunhapvattucongcu",
+        path: 'phieunhapvattucongcu',
+        component: () => import('@/views/portal/Drafts'),
+        name: 'nhapphieunhapvattucongcu',
         meta: {
-          title: "Phiếu nhập Vật tư - Công cụ",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Phiếu nhập Vật tư - Công cụ',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "banhangthutiensau",
-        component: () => import("@/views/portal/Drafts"),
-        name: "nhapbanhangthutiensau",
+        path: 'banhangthutiensau',
+        component: () => import('@/views/portal/Drafts'),
+        name: 'nhapbanhangthutiensau',
         meta: {
-          title: "Bán hàng thu tiền sau",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Bán hàng thu tiền sau',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "chungtunganhang",
-        component: () => import("@/views/portal/Drafts"),
-        name: "nhapchungtunganhang",
+        path: 'chungtunganhang',
+        component: () => import('@/views/portal/Drafts'),
+        name: 'nhapchungtunganhang',
         meta: {
-          title: "Chứng từ ngân hàng",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Chứng từ ngân hàng',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "chungtughiso",
-        component: () => import("@/views/portal/Drafts"),
-        name: "nhapchungtughiso",
+        path: 'chungtughiso',
+        component: () => import('@/views/portal/Drafts'),
+        name: 'nhapchungtughiso',
         meta: {
-          title: "Chứng từ ghi sổ",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Chứng từ ghi sổ',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "chungtuluuchuyennoibo",
-        component: () => import("@/views/portal/Drafts"),
-        name: "nhapchungtuluuchuyennoibo",
+        path: 'chungtuluuchuyennoibo',
+        component: () => import('@/views/portal/Drafts'),
+        name: 'nhapchungtuluuchuyennoibo',
         meta: {
-          title: "Chứng từ lưu chuyển nội bộ",
-          icon: "documentation",
-          noCache: true,
-        },
+          title: 'Chứng từ lưu chuyển nội bộ',
+          icon: 'documentation',
+          noCache: true
+        }
       },
       {
-        path: "cu/:kind(phieuthutienmat|phieuchitienmat|phieunhapvattucongcu|banhangthutiensau|chungtunganhang|chungtughiso|chungtuluuchuyennoibo)",
-        component: () => import("@/views/nhapchungtu/index"),
+        path: 'cu/:kind(phieuthutienmat|phieuchitienmat|phieunhapvattucongcu|banhangthutiensau|chungtunganhang|chungtughiso|chungtuluuchuyennoibo)',
+        component: () => import('@/views/nhapchungtu/index'),
         hidden: true,
-        meta: { title: "Màn nhập chứng từ cũ", noCache: true },
+        meta: { title: 'Màn nhập chứng từ cũ', noCache: true }
       },
       {
-        path: "test",
-        component: () => import("@/views/test/index"),
-        name: "testview",
+        path: 'test',
+        component: () => import('@/views/test/index'),
+        name: 'testview',
         meta: {
-          title: "Test view",
-          icon: "documentation",
-          noCache: true,
-        },
-      },
-    ],
+          title: 'Test view',
+          icon: 'documentation',
+          noCache: true
+        }
+      }
+    ]
   },
   // {
   //   path: "/nhap/phieuthutienmat",
@@ -755,22 +756,22 @@ export const asyncRoutes = [
   // },
 
   // 404 page must be placed at the end !!!
-  { path: "*", redirect: "/404", hidden: true },
-];
+  { path: '*', redirect: '/404', hidden: true }
+]
 
 const createRouter = () =>
   new Router({
     // mode: 'history', // require service support
     scrollBehavior: () => ({ y: 0 }),
-    routes: constantRoutes,
-  });
+    routes: constantRoutes
+  })
 
-const router = createRouter();
+const router = createRouter()
 
 // Detail see: https://github.com/vuejs/vue-router/issues/1234#issuecomment-357941465
 export function resetRouter() {
-  const newRouter = createRouter();
-  router.matcher = newRouter.matcher; // reset router
+  const newRouter = createRouter()
+  router.matcher = newRouter.matcher // reset router
 }
 
-export default router;
+export default router

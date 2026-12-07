@@ -25,16 +25,16 @@ router.beforeEach(async(to, from, next) => {
     return
   }
   if (!hasToken && to.path === '/portal/service' && to.query.invite) {
-    next({ path:'/tai-khoan-dich-vu', query:{invite:to.query.invite} })
+    next({ path: '/tai-khoan-dich-vu', query: { invite: to.query.invite }})
     return
   }
 
   if (hasToken) {
-    if (delegatedUnit() && to.path.startsWith('/nhap/') && to.matched.some(record=>record.name && record.name.startsWith('nhap'))) {
-      next({path:'/portal/drafts',query:{kind:to.path.split('/').pop()}})
+    if (delegatedUnit() && to.path.startsWith('/nhap/') && to.matched.some(record => record.name && record.name.startsWith('nhap'))) {
+      next({ path: '/portal/drafts', query: { kind: to.path.split('/').pop() }})
       return
     }
-    if (delegatedUnit() && !to.meta.publicCommerce && !['/','/login','/dashboard','/dm-tai-khoan','/goi-dich-vu','/mua-hang/nhap-kho'].includes(to.path) && !to.path.startsWith('/portal/')) {
+    if (delegatedUnit() && !to.meta.publicCommerce && !['/', '/login', '/dashboard', '/dm-tai-khoan', '/goi-dich-vu', '/mua-hang/nhap-kho', '/van-hanh'].includes(to.path) && !to.path.startsWith('/portal/')) {
       Message.info('Màn quản lý này dùng đơn vị gốc. Chọn lại đơn vị để tiếp tục.')
       next('/portal/units')
       return
@@ -68,7 +68,7 @@ router.beforeEach(async(to, from, next) => {
           // remove token and go to login page to re-login
           await store.dispatch('user/resetToken')
           Message.error(error || 'Has Error')
-          next({ path: '/login', query: { redirect: to.fullPath } })
+          next({ path: '/login', query: { redirect: to.fullPath }})
           NProgress.done()
         }
       }
@@ -81,7 +81,7 @@ router.beforeEach(async(to, from, next) => {
       next()
     } else {
       // other pages that do not have permission to access are redirected to the login page.
-      next({ path: '/login', query: { redirect: to.fullPath } })
+      next({ path: '/login', query: { redirect: to.fullPath }})
       NProgress.done()
     }
   }

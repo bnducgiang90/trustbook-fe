@@ -38,7 +38,7 @@ def merge(root, runner, admin, role, cfg):
         dest.execute(sql.SQL('grant select,insert on commerce.household_due,commerce.handover to {}').format(app))
         dest.execute(sql.SQL('grant select,insert,update on portal_v2.voucher_review to {}').format(app))
         # commerce-v2.sql: quotes, operators and the operations log (BA spec G02, G12).
-        dest.execute(sql.SQL('grant select,insert,update on commerce.quote,commerce.operator to {}').format(app))
+        dest.execute(sql.SQL('grant select,insert,update on commerce.quote,commerce.operator,commerce.receipt_case to {}').format(app))
         dest.execute(sql.SQL('grant select,insert on commerce.ops_log to {}').format(app))
         dest.execute(sql.SQL('grant usage on sequence commerce.ops_log_id_seq to {}').format(app))
         dest.execute(sql.SQL('grant insert on public.tblchungtu_dtl_xuatvattu,public.tblchungtu_dtl_hoadon_banra,public.tblchungtu_dtl_tangtaisan,public.tblchungtu_dtl_giamtaisan,public.tblchungtu_dtl_khaohao to {}').format(app))

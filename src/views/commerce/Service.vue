@@ -88,7 +88,7 @@
                 <td>{{ date(p.received_at) }}</td>
                 <td>{{ payMethods[p.source] || p.source }}</td>
                 <td>{{ p.memo }}</td>
-                <td>{{ p.state==='allocated' ? 'Đã phân bổ ' + money(p.allocated) : 'Cần đối soát' + (p.reason ? ': ' + p.reason : '') }}</td>
+                <td>{{ p.state==='allocated' ? 'Đã phân bổ ' + money(p.allocated) : p.state==='refund' ? 'Sẽ hoàn lại cho người chuyển' : 'Cần đối soát' + (p.reason ? ': ' + p.reason : '') }}</td>
                 <td class="mono">{{ p.transfer_code }}</td>
                 <td><button v-if="canBill" type="button" @click="reconcile(p)">Tra soát</button></td>
               </tr>

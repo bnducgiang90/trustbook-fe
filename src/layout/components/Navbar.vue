@@ -15,6 +15,7 @@
       <button class="identity" aria-label="Tài khoản làm việc"><i class="el-icon-user" /> <span>{{ unit.email }}</span> <i class="el-icon-arrow-down" /></button>
       <el-dropdown-menu slot="dropdown">
         <el-dropdown-item command="unit">Đơn vị kế toán</el-dropdown-item>
+        <el-dropdown-item v-if="operator" command="ops">Vận hành</el-dropdown-item>
         <el-dropdown-item command="logout" divided>Đăng xuất</el-dropdown-item>
       </el-dropdown-menu>
     </el-dropdown>
@@ -29,7 +30,7 @@ import { selectedUnit, selectedYear, setUnit } from '@/utils/work-unit'
 import { preferences } from './Sidebar/navigation'
 export default {
   components: { Hamburger, Breadcrumb },
-  data() { return { prefs:preferences, years:[], loadingYears:false, yearsFailed:false, switching:false } },
+  data() { return { prefs: preferences, years: [], loadingYears: false, yearsFailed: false, switching: false, operator: sessionStorage.getItem('tb-operator') === '1' } },
   computed: {
     sidebar() { return this.$store.getters.sidebar },
     session() { return (this.$store.state.user.user || {}).user || {} },
@@ -37,16 +38,22 @@ export default {
     mst() { return selectedUnit() },
     year() { return String(selectedYear() || this.session.financialYear || '') }
   },
-  created() { if (this.mst) this.loadYears() },
+  created() { if (this.mst) this.loadYears(); this.checkOperator() },
   methods: {
     retryYears() { if (this.yearsFailed) this.loadYears() },
+    // BA spec G12: only operators see the console link. The answer is kept for the browser session.
+    async checkOperator() {
+      if (sessionStorage.getItem('tb-operator') !== null) return
+      try { await request.get('/commerce/ops/me', { localErrors: true }); this.operator = true } catch { this.operator = false }
+      sessionStorage.setItem('tb-operator', this.operator ? '1' : '0')
+    },
     async loadYears() {
       if (this.loadingYears) return
       this.loadingYears = true
       this.yearsFailed = false
       this.years = []
       try {
-        const units = await request.get('/portal/access/units', { localErrors:true })
+        const units = await request.get('/portal/access/units', { localErrors: true })
         const current = units.find(unit => unit.mst === this.mst)
         this.years = current && current.years ? current.years.split(',') : []
       } catch {
@@ -62,20 +69,22 @@ export default {
       try {
         const query = { ...this.$route.query }
         if (!await mayLeaveWork(query)) return
-        for (const key of ['from','to','page','id']) delete query[key]
-        if (['documents','entries'].includes(this.$route.meta.portal)) delete query.ref
-        const next = this.$router.resolve({ path:this.$route.path, query, hash:this.$route.hash })
+        for (const key of ['from', 'to', 'page', 'id']) delete query[key]
+        if (['documents', 'entries'].includes(this.$route.meta.portal)) delete query.ref
+        const next = this.$router.resolve({ path: this.$route.path, query, hash: this.$route.hash })
         window.history.replaceState(window.history.state, '', next.href)
         setUnit(this.mst, year)
         window.location.reload()
       } finally { this.switching = false }
     },
-    toggleTheme() { this.prefs.dark=!this.prefs.dark;document.documentElement.classList.toggle('tb-dark',this.prefs.dark);localStorage.setItem('tb-theme',this.prefs.dark?'dark':'light') },
+    toggleTheme() { this.prefs.dark = !this.prefs.dark; document.documentElement.classList.toggle('tb-dark', this.prefs.dark); localStorage.setItem('tb-theme', this.prefs.dark ? 'dark' : 'light') },
     toggleSideBar() { this.$store.dispatch('app/toggleSideBar') },
     async onCommand(command) {
       if (command === 'unit') { if (this.$route.path !== '/portal/units') this.$router.push('/portal/units'); return }
+      if (command === 'ops') { if (this.$route.path !== '/van-hanh') this.$router.push('/van-hanh'); return }
       if (!await mayLeaveWork()) return
       setUnit('')
+      sessionStorage.removeItem('tb-operator')
       await this.$store.dispatch('user/logout')
       this.$router.replace('/login')
     }
