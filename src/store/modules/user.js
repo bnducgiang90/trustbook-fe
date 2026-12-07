@@ -1,5 +1,6 @@
 import { login, logout, getInfo } from '@/api/user'
 import { getToken, removeToken, setUser, getUser } from '@/utils/auth'
+import { setUnit } from '@/utils/work-unit'
 import router, { resetRouter } from '@/router'
 
 const state = {
@@ -58,6 +59,8 @@ const actions = {
         }
         commit('SET_USER', userInfo)
         setUser(userInfo)
+        // The login form named a unit. If it is a granted unit rather than the home unit, work in it right away.
+        if (credentials.mst && response.user.unit) setUnit(response.user.unit === response.user.taxCode ? '' : response.user.unit, financialYear)
         resolve()
       }).catch(error => {
         reject(error)

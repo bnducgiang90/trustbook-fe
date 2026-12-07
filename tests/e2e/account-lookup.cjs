@@ -83,7 +83,7 @@ async function main() {
     if (process.env.E2E_OTHER_MST) {
       await selectUnit(process.env.E2E_OTHER_MST)
       assert.equal((await login()).status(), 403)
-      await page.getByText('Mã số thuế đã chọn không khớp với đơn vị của tài khoản.').waitFor()
+      await page.getByText('Tài khoản chưa có quyền vào đơn vị có mã số thuế này.').waitFor()
     }
     await selectUnit(mst)
     await year.click()
