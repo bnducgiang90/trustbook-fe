@@ -1,0 +1,74 @@
+// Portal restyle (approved 2026-12-07): the logged-in app follows the same "Mực xanh, dấu son" identity
+// as the public site. Guards the shell, theme and restyled screens against the UI spec 11.5 effects and colours.
+const fs = require('fs')
+const path = require('path')
+
+const root = path.resolve(__dirname, '../..')
+const read = file => fs.readFileSync(path.join(root, file), 'utf8')
+
+const FORBIDDEN_HEX = ['#6366F1', '#7C3AED', '#8B5CF6', '#5B3FC4', '#2563EB', '#3B82F6', '#10B981', '#F8FAFC', '#F5F8FC', '#E2E8F0',
+  // Old portal teal and the Element UI default blue, replaced by the brand ink.
+  '#0F766E', '#409EFF', '#304156', '#1F2D3D']
+
+function hueAndSaturation(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b); const min = Math.min(r, g, b); const d = max - min
+  if (d === 0) return { h: 0, s: 0 }
+  const l = (max + min) / 2
+  const s = d / (1 - Math.abs(2 * l - 1))
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  h = (h * 60 + 360) % 360
+  return { h, s }
+}
+
+const styled = [
+  'src/styles/portal.scss',
+  'src/styles/variables.scss',
+  'src/styles/element-variables.scss',
+  'src/layout/components/Sidebar/Logo.vue',
+  'src/layout/components/Navbar.vue',
+  'src/views/login/index.vue',
+  'src/views/error-page/404.vue',
+  'src/views/error-page/401.vue',
+  'src/views/error-page/error-page.scss',
+  'src/views/nhapchungtu/index.vue',
+  'src/components/TablePopup/index.vue'
+]
+
+// Screens whose copy was rewritten in this pass; the remaining portal copy keeps its separators for now.
+const copy = ['src/layout/components/Sidebar/Logo.vue', 'src/views/login/index.vue', 'src/views/error-page/404.vue', 'src/views/error-page/401.vue']
+
+test('màu chủ đạo của portal là Mực xanh', () => {
+  expect(read('src/styles/element-variables.scss')).toMatch(/\$--color-primary:\s*#1B2E6E/i)
+  expect(read('src/styles/variables.scss')).toMatch(/\$menuBg:\s*#13235A/i)
+  expect(read('src/styles/portal.scss')).toMatch(/--tb-seal:\s*#EF5A24/i)
+})
+
+describe.each(styled)('%s', file => {
+  const text = read(file)
+  test('không dùng gradient hay bóng đổ mờ', () => {
+    expect(text).not.toMatch(/(linear|radial|conic)-gradient\(/)
+    for (const shadow of text.match(/box-shadow:\s*[^;"}]+/g) || []) {
+      // Allowed: none, or rules drawn with zero blur (inset borders, focus rings).
+      const layers = shadow.replace(/box-shadow:\s*/, '').replace(/!important/, '').split(/,(?![^(]*\))/)
+      for (const layer of layers) {
+        // Blur is the third length; colours (hex, rgba(), var()) are not lengths.
+        const lengths = layer.trim().split(/\s+/).filter(token => /^-?\d*\.?\d+(px|rem|em)?$/.test(token))
+        expect(layer.trim() === 'none' || /^var\(/.test(layer.trim()) || ['0', '0px', undefined].includes(lengths[2]) ? null : shadow).toBeNull()
+      }
+    }
+  })
+  test('không dùng màu vùng tím hoặc màu cũ', () => {
+    for (const hex of text.match(/#[0-9A-Fa-f]{6}\b/g) || []) {
+      expect(FORBIDDEN_HEX).not.toContain(hex.toUpperCase())
+      const { h, s } = hueAndSaturation(hex)
+      expect(h >= 240 && h <= 300 && s > 0.3 ? hex : null).toBeNull()
+    }
+  })
+})
+
+describe.each(copy)('%s', file => {
+  test('không dùng gạch dài, mũi tên, chấm giữa, ngoặc cong, emoji', () => {
+    expect(read(file).match(/[—–−→·“”]|(?![©®])\p{Extended_Pictographic}/gu)).toBeNull()
+  })
+})

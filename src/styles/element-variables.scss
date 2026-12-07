@@ -3,21 +3,22 @@
 * So I modified the default color and you can modify it to your liking.
 **/
 
-/* theme color */
-$--color-primary: #155bc4;
-$--color-success: #08775d;
-$--color-warning: #966000;
-$--color-danger: #bb3044;
+/* theme color: palette "Mực xanh, dấu son" (TrustBook_Nhan_dien_thuong_hieu.md, section 6) */
+$--color-primary: #1B2E6E;
+$--color-success: #13643A;
+$--color-warning: #8A5A00;
+$--color-danger: #B42318;
 // $--color-info: #1E1E1E;
 
 $--button-font-weight: 400;
 
-// $--color-text-regular: #1f2d3d;
 
-$--border-color-light: #dfe4ed;
-$--border-color-lighter: #e6ebf5;
+$--border-color-base: #C3C9D6;
+$--border-color-light: #D5DAE5;
+$--border-color-lighter: #E3E7EF;
+$--border-radius-base: 6px;
 
-$--table-border: 1px solid #dfe6ec;
+$--table-border: 1px solid #D5DAE5;
 
 /* icon font path, required */
 $--font-path: "~element-ui/lib/theme-chalk/fonts";

@@ -22,10 +22,11 @@ def voucher(number, title):
 
 
 def audit_lines():
-    for root in ROOTS:
-        for path in root.rglob('access-audit.log'):
-            return path.read_text(encoding='utf-8', errors='replace').splitlines()
-    return []
+    # run-portal.py starts its own backend and leaves a log in the repo; read the one the live stack writes to.
+    logs = [path for root in ROOTS if root.exists() for path in root.rglob('access-audit.log')]
+    if not logs:
+        return []
+    return max(logs, key=lambda path: path.stat().st_mtime).read_text(encoding='utf-8', errors='replace').splitlines()
 
 
 def main():

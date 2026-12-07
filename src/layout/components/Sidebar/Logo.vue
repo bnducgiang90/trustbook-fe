@@ -2,22 +2,23 @@
   <div class="sidebar-logo-container" :class="{'collapse':collapse}">
     <transition name="sidebarLogoFade">
       <router-link v-if="collapse" key="collapse" :aria-label="title" :title="title" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo">
-        <i v-else class="el-icon-box brandmark" aria-hidden="true" />
+        <brand-mark :size="26" reverse />
       </router-link>
-      <router-link v-else key="expand" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo">
-        <i class="el-icon-box brandmark" aria-hidden="true" /><h1 class="sidebar-title">{{ title }} </h1>
+      <router-link v-else key="expand" class="sidebar-logo-link" to="/" :aria-label="title">
+        <brand-mark :size="28" reverse wordmark />
       </router-link>
     </transition>
   </div>
 </template>
 
 <script>
+// Same "Trang sổ chốt" mark as the public site, reverse version on the ink-blue sidebar (brand guide, section 5).
 import settings from '@/settings'
+import BrandMark from '@/views/commerce/site/BrandMark'
 
 export default {
   name: 'SidebarLogo',
+  components: { BrandMark },
   props: {
     collapse: {
       type: Boolean,
@@ -25,10 +26,7 @@ export default {
     }
   },
   data() {
-    return {
-      title: settings.title,
-      logo: ''
-    }
+    return { title: settings.title }
   }
 }
 </script>
@@ -47,42 +45,22 @@ export default {
   position: relative;
   width: 100%;
   height: 50px;
-  line-height: 50px;
-  background: white;
-  border-bottom: 1px solid #e1e9eb;
-  text-align: center;
+  background: #13235A;
+  border-bottom: 1px solid #2A3B78;
   overflow: hidden;
 
-  & .sidebar-logo-link {
+  // #app scope beats the global '#app .sidebar-container a { display: inline-block }' rule.
+  #app & .sidebar-logo-link {
     height: 100%;
     width: 100%;
-
-    & .sidebar-logo {
-      width: 32px;
-      height: 32px;
-      vertical-align: middle;
-      margin-right: 12px;
-    }
-
-    & .sidebar-title {
-      display: inline-block;
-      margin: 0;
-      color: #153e38;
-      font-weight: 600;
-      line-height: 50px;
-      font-size: 19px;
-      font-family: Avenir, Helvetica Neue, Arial, Helvetica, sans-serif;
-      vertical-align: middle;
-    }
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
   }
 
-  &.collapse {
-    .sidebar-logo, .brandmark {
-      margin-right: 0;
-    }
+  #app &.collapse .sidebar-logo-link {
+    justify-content: center;
+    padding: 0;
   }
 }
-</style>
-<style scoped>
-.brandmark { vertical-align:middle; font-size:22px; color:white; background:#137968; border-radius:8px; padding:5px; margin-right:10px; }
 </style>

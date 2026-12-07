@@ -8,6 +8,14 @@ import Element from 'element-ui'
 import './styles/element-variables.scss'
 import viLang from 'element-ui/lib/locale/lang/vi'
 
+// Brand fonts, self-hosted (brand guide, section 7): Be Vietnam Pro for text, IBM Plex Mono for codes.
+import '@fontsource/be-vietnam-pro/400.css'
+import '@fontsource/be-vietnam-pro/500.css'
+import '@fontsource/be-vietnam-pro/600.css'
+import '@fontsource/be-vietnam-pro/700.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import '@fontsource/ibm-plex-mono/latin-700.css'
 import '@/styles/index.scss' // global css
 import '@/styles/portal.scss'
 

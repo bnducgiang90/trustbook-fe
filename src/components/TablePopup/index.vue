@@ -149,10 +149,10 @@ export default {
 
 /* Popup content đẹp hơn */
 .popup-content {
-  background: #fff;
+  background: var(--tb-surface, #fff);
   padding: 24px;
-  border-radius: 12px;
-  box-shadow: 0px 8px 30px rgba(0, 0, 0, 0.2);
+  border-radius: var(--tb-radius, 6px);
+  border: 1px solid var(--tb-line, #D5DAE5);
   max-height: 80vh;
   display: flex;
   flex-direction: column;
@@ -162,18 +162,18 @@ export default {
   min-height: 80vh;  /* hoặc giá trị bạn muốn giữ cố định */
 }
 
-/* Header với gradient hoặc màu nổi bật */
+/* Header màu mực xanh */
 .popup-header {
   position: sticky;
   top: 0;
-  background: linear-gradient(90deg, #4b6cb7, #182848);
+  background: #1B2E6E;
   color: white;
   z-index: 10;
   text-align: center;
   font-size: 20px;
   font-weight: bold;
   padding: 14px;
-  border-radius: 8px 8px 0 0;
+  border-radius: 6px 6px 0 0;
 }
 
 /* Nút đóng nhẹ nhàng hơn */
@@ -181,7 +181,7 @@ export default {
   position: absolute;
   top: 12px;
   right: 14px;
-  background: #444;
+  background: #13235A;
   color: #fff;
   border: none;
   padding: 6px 12px;
@@ -192,7 +192,7 @@ export default {
 }
 
 .popup-close:hover {
-  background: #222;
+  background: #0F1C4A;
 }
 
 /* Body table */
@@ -212,29 +212,29 @@ export default {
 
 /* Header bảng */
 .data-table th {
-  background: #f8f9fa;
-  color: #333;
+  background: var(--tb-head, #E8ECF5);
+  color: var(--tb-ink, #101828);
   font-size: 15px;
   font-weight: bold;
   text-align: center;
   padding: 12px;
-  border-bottom: 2px solid #ddd;
+  border-bottom: 1px solid var(--tb-line, #D5DAE5);
 }
 
 /* Ô bảng */
 .data-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid #eee;
-  color: #555;
+  border-bottom: 1px solid var(--tb-line, #D5DAE5);
+  color: var(--tb-ink, #101828);
 }
 
 /* Hover và selection */
 .data-table tbody tr:hover {
-  background-color: #f1f5f9;
+  background-color: var(--tb-tint, #F3F5FA);
 }
 
 .data-table tbody tr.selected {
-  background-color: #e0f2fe !important;
+  background-color: var(--tb-head, #E8ECF5) !important;
   font-weight: 600;
 }
 
@@ -242,7 +242,7 @@ export default {
 .data-table thead {
   position: sticky;
   top: 0;
-  background: #f8f9fa;
+  background: var(--tb-head, #E8ECF5);
   z-index: 5;
 }
 

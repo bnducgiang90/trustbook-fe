@@ -1,17 +1,13 @@
 <template>
   <main class="login-container">
     <div class="login-shell">
-      <div class="login-brand">
-        <div class="brand-name"><img :src="brandIcon" alt="">{{ productName }}</div>
-        <div class="ledger-art" aria-hidden="true">
-          <i class="ledger-cloud el-icon-cloudy" />
-          <div class="ledger-page">
-            <strong>Sổ kế toán</strong>
-            <div class="ledger-columns"><span>Nợ</span><span>Có</span></div>
-          </div>
-          <div class="ledger-calculator"><i /><span v-for="n in 9" :key="n" /></div>
+      <ledger-paper dark class="login-brand">
+        <brand-mark :size="34" reverse wordmark />
+        <div class="login-promise">
+          <h2>Số nào cũng có chứng từ.</h2>
+          <p>Mỗi con số trong báo cáo mở ngược được về hóa đơn, người lập và người duyệt.</p>
         </div>
-      </div>
+      </ledger-paper>
       <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form" label-position="top" @submit.native.prevent="handleLogin">
         <h1>Đăng nhập</h1>
         <router-link to="/goi-dich-vu">Xem gói dịch vụ TrustBook</router-link>
@@ -49,10 +45,13 @@
 
 <script>
 import settings from '@/settings'
+import BrandMark from '@/views/commerce/site/BrandMark'
+import LedgerPaper from '@/views/commerce/site/LedgerPaper'
 import { getFinancialYears } from '@/api/user'
 
 export default {
   name: 'Login',
+  components: { BrandMark, LedgerPaper },
   data() {
     const validatePassword = (rule, value, callback) => {
       if (value.length < 6) {
@@ -95,7 +94,6 @@ export default {
       loadingFinancialYears: false,
       yearRequest: 0,
       financialYears: [],
-      brandIcon: process.env.BASE_URL + 'favicon.ico?v=ledger-1',
       redirect: undefined,
       otherQuery: {}
     }
@@ -273,78 +271,46 @@ export default {
   padding: 32px 20px;
   display: grid;
   place-items: center;
-  color: #173934;
-  background: radial-gradient(ellipse at 15% 28%, var(--tb-head), transparent 54%), var(--tb-canvas);
+  color: var(--tb-ink);
+  background: var(--tb-canvas);
   .login-shell {
     width: 100%;
     max-width: 920px;
     display: grid;
     grid-template-columns: 0.88fr 1.12fr;
     border: 1px solid var(--tb-line);
-    border-radius: 20px;
-    background: white;
-    box-shadow: 0 18px 58px rgba(20, 45, 80, 0.12);
+    border-radius: var(--tb-radius);
+    background: #fff;
     overflow: hidden;
   }
+  // Brand panel: ruled ink-blue paper, the promise, and the double "chốt sổ" rule (brand guide, sections 1 and 8).
   .login-brand {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
     padding: 36px;
     display: flex;
     flex-direction: column;
-    color: white;
-    background: radial-gradient(ellipse at 70% 50%, #195988, transparent 72%), var(--tb-nav-bg);
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background-image: linear-gradient(#ffffff0a 1px, transparent 1px), linear-gradient(90deg, #ffffff0a 1px, transparent 1px);
-      background-size: 32px 32px;
-    }
+    justify-content: space-between;
+    gap: 48px;
+    border-bottom: 6px double #EF5A24;
   }
-  .brand-name { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 700; }
-  .brand-name img { width: 34px; height: 34px; }
-  .ledger-art { position: relative; width: 248px; height: 260px; margin: auto; }
-  .ledger-cloud {
-    position: absolute; top: 0; right: 12px; font-size: 90px; color: #acdfd3;
-  }
-  .ledger-page {
-    position: absolute; top: 75px; left: 21px; width: 171px; height: 152px; padding: 21px 17px 16px 24px;
-    border-radius: 4px 12px 12px 4px; border-left: 9px solid #60c2a5;
-    transform: rotate(-9deg); color: #175449; background: #fffdf4;
-    box-shadow: 1px 4px #d1dbcc, 3px 8px #639c8b, 0 19px 30px #07393066;
-    strong { font-size: 19px; }
-  }
-  .ledger-columns {
-    display: flex; margin-top: 11px; height: 74px; border-top: 2px solid #639e8e;
-    background: repeating-linear-gradient(transparent 0 17px, #c9d8ce 17px 18px);
-    span { width: 50%; text-align: center; font-size: 11px; line-height: 17px; }
-    span + span { border-left: 1px solid #b9cfc1; }
-  }
-  .ledger-calculator {
-    position: absolute; bottom: 11px; right: 11px; width: 70px; padding: 10px; display: grid;
-    grid-template-columns: repeat(3, 1fr); gap: 4px; border: 1px solid #528779; border-radius: 9px;
-    transform: rotate(8deg); background: #153f3a; box-shadow: 0 5px #072d28;
-    i { grid-column: span 3; height: 15px; margin-bottom: 3px; background: #bbdbc9; border-radius: 2px; }
-    span { height: 9px; border-radius: 2px; background: #e0e8db; }
-    span:last-child { background: #e3b468; }
-  }
+  .login-promise h2 { margin: 0 0 12px; font-size: 28px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; color: #fff; }
+  .login-promise p { margin: 0; font-size: 15px; line-height: 1.6; color: #D6DEF5; max-width: 30ch; }
   .login-form { min-width: 0; padding: 44px clamp(24px, 4vw, 48px) 28px; }
-  h1 { margin: 0 0 26px; font-size: 30px; line-height: 1.2; }
+  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; color: var(--tb-brand); }
+  .login-form > a { display: inline-block; margin-bottom: 22px; color: var(--tb-link); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
   .login-context { display: grid; grid-template-columns: 1.1fr 1fr; gap: 12px; }
   .el-form-item { margin-bottom: 21px; min-width: 0; }
-  .el-form-item__label { padding: 0 0 6px; color: #34514b; font-weight: 600; line-height: 20px; }
-  .el-input__inner { height: 44px; border-color: #bed1cc; color: #193d35; border-radius: 7px; }
-  .el-input__inner::placeholder { color: #6b807a; }
+  .el-form-item__label { padding: 0 0 6px; color: var(--tb-ink); font-weight: 600; line-height: 20px; }
+  .el-input__inner { height: 44px; border-color: #C3C9D6; color: var(--tb-ink); border-radius: var(--tb-radius); }
+  .el-input__inner::placeholder { color: #6B7385; }
+  #login-mst { font-family: var(--tb-mono); }
+  #login-mst::placeholder { font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif; }
   .el-form-item:not(.is-error) .el-input__inner:focus,
   .el-form-item:not(.is-error) .el-input.is-focus .el-input__inner { border-color: var(--tb-focus); }
   .el-input__icon { line-height: 44px; }
   .el-select { width: 100%; }
   .el-input--suffix input[name=password] { padding-right: 43px; }
-  .password-toggle { height: 42px; width: 34px; background: transparent; border: 0; color: #4e7068; cursor: pointer; }
-  .login-submit { width: 100%; min-height: 44px; font-weight: 600; border-radius: 7px; }
+  .password-toggle { height: 42px; width: 34px; background: transparent; border: 0; color: var(--tb-muted); cursor: pointer; }
+  .login-submit { width: 100%; min-height: 44px; font-weight: 700; font-size: 15px; border-radius: var(--tb-radius); }
   .login-submit:not(:disabled) { background: var(--tb-action); border-color: var(--tb-action); }
   .login-submit:not(:disabled):hover,
   .login-submit:not(:disabled):focus-visible { background: var(--tb-action-hover); border-color: var(--tb-action-hover); }
@@ -352,14 +318,15 @@ export default {
     outline: 2px solid var(--tb-focus);
     outline-offset: 2px;
   }
-  .login-help { margin-top: 23px; padding-top: 17px; border-top: 1px solid #dbe6e2; font-size: 14px; line-height: 1.5; }
+  .login-help { margin-top: 23px; padding-top: 17px; border-top: 1px solid var(--tb-line); font-size: 14px; line-height: 1.5; }
   .login-help summary { cursor: pointer; color: var(--tb-link); font-weight: 600; }
   .login-help summary:hover { text-decoration: underline; }
-  .login-help p { margin: 8px 0 0; color: #415e56; }
+  .login-help p { margin: 8px 0 0; color: var(--tb-muted); }
   @media (max-width: 740px) {
     .login-shell { grid-template-columns: 1fr; max-width: 460px; }
-    .login-brand { padding: 19px 24px; }
-    .ledger-art { display: none; }
+    .login-brand { padding: 20px 24px; gap: 16px; }
+    .login-promise h2 { font-size: 20px; margin-bottom: 4px; }
+    .login-promise p { display: none; }
     .login-form { padding: 26px 24px; }
   }
   @media (max-width: 400px) {

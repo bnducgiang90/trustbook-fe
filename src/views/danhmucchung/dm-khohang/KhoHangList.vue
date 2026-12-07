@@ -313,13 +313,13 @@ export default {
 }
 .el-card {
   border-radius: 12px;
-  box-shadow: 0 3px 16px rgba(0,0,0,0.06);
+  box-shadow: none;
   background: var(--tb-surface);
   padding: 8px 0 12px 0;
 }
 .action-btn {
   border-radius: 50%;
-  background: #f5f5f5;
+  background: var(--tb-tint);
   border: none;
   width: 38px;
   height: 38px;
@@ -328,14 +328,14 @@ export default {
   justify-content: center;
   margin: 0 4px;
   font-size: 18px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.07);
-  transition: background 0.2s, box-shadow 0.2s;
+  box-shadow: none;
+  transition: background 0.2s, border-color 0.2s;
 }
-.action-btn.edit { color: #1976d2; }
-.action-btn.add { color: #43a047; }
-.action-btn.save { color: #388e3c; }
-.action-btn.cancel { color: #e53935; }
-.action-btn:hover { background: #e0e0e0; box-shadow: 0 2px 8px rgba(0,0,0,0.10); }
+.action-btn.edit { color: var(--tb-brand); }
+.action-btn.add { color: var(--tb-ok); }
+.action-btn.save { color: var(--tb-ok); }
+.action-btn.cancel { color: #B42318; }
+.action-btn:hover { background: var(--tb-head); box-shadow: none; }
 .nowrap-ellipsis {
   white-space: nowrap;
   overflow: hidden;

@@ -53,10 +53,9 @@
         >
       </div>
       <div class="grp-control-button">
-        <el-button type="success" @click="sendData">Ghi và gửi duyệt</el-button>
-        <router-link to="/portal/voucher-reviews">Danh sách duyệt</router-link>
+        <el-button type="primary" @click="sendData">Ghi và gửi duyệt</el-button>
+        <router-link class="grp-control-link" to="/portal/voucher-reviews">Danh sách duyệt</router-link>
         <el-button
-          type="success"
           @click="initData"
           :disabled="!nhatKyChung.chungTu || !nhatKyChung.chungTu.hdr_id"
           >Thêm chứng từ</el-button
@@ -246,19 +245,19 @@ export default {
   min-height: calc(100vh - 50px);
   height: auto;
   padding: 16px;
-  background: #f5f7fa;
+  background: var(--tb-canvas);
 }
 
 /* Phần đầu */
 .grp-nhat-ky-chung {
-  border-radius: 10px 10px 0 0;
-  background: white;
+  border-radius: var(--tb-radius) var(--tb-radius) 0 0;
+  background: var(--tb-surface);
   flex: 0 0 auto; /* Không co giãn, không chiếm thêm không gian */
 }
 
 /* Phần giữa */
 .grp-table {
-  background: white;
+  background: var(--tb-surface);
   flex: 1 1 auto; /* Co giãn để chiếm khoảng giữa */
   overflow: auto; /* Nếu nội dung dài thì scroll */
 }
@@ -273,8 +272,8 @@ export default {
   justify-content: space-between;
   /* align-items: center; */
   /* padding: 10px; */
-  border-top: 1px solid #ccc;
-  background-color: #f8f8f8;
+  border-top: 1px solid var(--tb-line);
+  background-color: var(--tb-tint);
   min-height: 58px;
 }
 
@@ -303,17 +302,30 @@ export default {
 .grp-control-tab .active-tab {
   background-color: var(--tb-surface);
   border-color: var(--tb-line);
-  border-top: 2px solid var(--tb-focus);
+  border-top: 2px solid var(--tb-seal);
   color: var(--tb-link);
   font-weight: 600;
-  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.1); /* đổ bóng hướng lên trên */
 }
 
 /* Button bên phải */
 .grp-control-button {
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
   margin-right: 8px;
 }
+.grp-control-button .el-button + .el-button { margin-left: 0; }
+.grp-control-link {
+  padding: 9px 15px;
+  border: 1px solid var(--tb-line, #D5DAE5);
+  border-radius: var(--tb-radius, 6px);
+  background: var(--tb-surface, #fff);
+  color: var(--tb-link, #1B2E6E);
+  font-weight: 600;
+  font-size: 14px;
+}
+.grp-control-link:hover { border-color: var(--tb-link, #1B2E6E); }
 
 /* ===== CHỈNH KHOẢNG CÁCH GIỮA CÁC DÒNG - DÒNG TRÊN VS DÒNG DƯỚI */
 .el-form-item {
@@ -324,18 +336,17 @@ export default {
 /* Vùng bao popup bảng */
 .popup-table-wrapper {
   padding: 16px;
-  background: #f9fafb;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: var(--tb-tint);
+  border-radius: var(--tb-radius);
+  border: 1px solid var(--tb-line);
 }
 
 /* Container bảng */
 .table-container {
   overflow-x: auto;
-  background: #ffffff;
-  border-radius: 8px;
-  border: 1px solid #e5e7eb;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--tb-surface);
+  border-radius: var(--tb-radius);
+  border: 1px solid var(--tb-line);
 }
 
 /* Nếu component TableData render <table>, áp dụng CSS bên dưới */
@@ -343,27 +354,28 @@ export default {
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
 }
 
 .table-container th {
-  background-color: #f1f5f9;
+  background-color: var(--tb-head);
   font-weight: bold;
   padding: 2px 4px;
-  border-bottom: 1px solid #e2e8f0;
-  color: #334155;
+  border-bottom: 1px solid var(--tb-line);
+  color: var(--tb-ink);
   text-align: left;
 }
 
 .table-container td {
   padding: 5px 7px;
-  border-bottom: 1px solid #f1f5f9;
-  color: #475569;
+  border-bottom: 1px solid var(--tb-line);
+  color: var(--tb-ink);
   vertical-align: middle;
 }
 
 .table-container tr:hover {
-  background-color: #f9fafb;
+  background-color: var(--tb-tint);
 }
 
 /* Căn phải các cột cần căn phải */
@@ -376,20 +388,21 @@ export default {
   text-align: center;
 }
 
-/* Tùy chọn: tô đậm dòng tổng hoặc dòng quan trọng */
+/* Dòng tổng: nét chốt sổ gạch đôi dưới tổng tiền (bộ nhận diện, mục 8) */
 .table-container tr.summary-row td {
   font-weight: bold;
-  background-color: #fef9c3;
+  background-color: var(--tb-tint);
+  border-bottom: 4px double var(--tb-ink);
 }
 
 /* Tùy chọn: dòng bị chọn */
 .table-container tr.selected-row {
-  background-color: #e0f2fe !important;
+  background-color: var(--tb-head) !important;
 }
 
 /* Cải thiện giao diện input nếu có ô nhập trong bảng */
 .table-container input {
-  border: 1px solid #cbd5e1;
+  border: 1px solid #C3C9D6;
   border-radius: 4px;
   padding: 2px 4px;
   font-size: 12px;
@@ -399,12 +412,12 @@ export default {
 
 .table-container input:focus {
   outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+  border-color: var(--tb-brand);
+  box-shadow: 0 0 0 2px var(--tb-focus);
 }
 </style>
 <style scoped>
 .tb-voucher-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
-.tb-voucher-head h1 { font-size:24px; margin:6px 0; color:#203b46; }
+.tb-voucher-head h1 { font-size:24px; margin:6px 0; color:var(--tb-brand); font-weight:700; letter-spacing:-0.02em; }
 .grp-control-tab { flex-wrap:wrap; }
 </style>

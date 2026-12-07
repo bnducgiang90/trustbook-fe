@@ -94,15 +94,16 @@ export default {
 }
 </script>
 <style scoped>
-.navbar { height: 50px; display: flex; align-items: center; gap: 12px; padding-right: 18px; background: white; border-bottom: 1px solid #e1e9eb; }
+.navbar { height: 50px; display: flex; align-items: center; gap: 12px; padding-right: 18px; background: var(--tb-surface); border-bottom: 1px solid var(--tb-line); }
 .breadcrumb-container { flex: 1; overflow: hidden; }
-.unit, .identity { color: #264d80; white-space: nowrap; }
-.unit { display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px 3px 3px; border: 1px solid var(--tb-line); background: var(--tb-surface); border-radius: 7px; font-size: 13px; }
+.unit, .identity { color: var(--tb-brand); white-space: nowrap; }
+.unit { display: inline-flex; align-items: center; gap: 6px; padding: 3px; border: 1px solid var(--tb-line); background: var(--tb-surface); border-radius: var(--tb-radius); font-size: 13px; }
+.unit:hover { border-color: var(--tb-brand); }
 .unit .tb-mst { color: white; background: var(--tb-action); }
-.work-year { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid var(--tb-line); border-radius: 6px; background: var(--tb-surface); color: var(--tb-ink); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.work-year { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); background: var(--tb-surface); color: var(--tb-ink); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .work-year select { font: inherit; font-weight: 600; color: inherit; background: var(--tb-surface); border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
 .short-year-label { display: none; }
-.identity { border: 0; background: white; cursor: pointer; padding: 6px; }
+.identity { border: 0; background: transparent; cursor: pointer; padding: 6px; font: inherit; font-size: 14px; }
 @media (max-width: 760px) {
   .year-label { display: none; }
   .short-year-label { display: inline; }

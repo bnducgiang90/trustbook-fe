@@ -104,7 +104,7 @@ export default {
   flex-direction: column;
   /* Brand tokens */
   --brand-primary: var(--tb-link);
-  --brand-accent: #ff9800;
+  --brand-accent: #EF5A24;
   --surface: var(--tb-surface);
   --muted: var(--tb-muted);
   --th-bg-start: var(--tb-head);
@@ -114,7 +114,7 @@ export default {
   background: var(--surface);
   border-radius: 12px;
   padding: 12px 16px 8px 16px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  box-shadow: none;
   margin-bottom: 6px;
 }
 .breadcrumb-wrap {
@@ -147,7 +147,7 @@ export default {
 .splitter {
   height: 6px;
   cursor: row-resize;
-  background: linear-gradient(90deg, var(--th-bg-start, #e3f0ff) 0%, var(--th-bg-end, #f8fbff) 100%);
+  background: var(--tb-head);
   border-radius: 4px;
   margin: 8px 0;
 }

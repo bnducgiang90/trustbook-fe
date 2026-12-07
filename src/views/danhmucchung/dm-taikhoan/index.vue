@@ -921,9 +921,9 @@ export default {
 }
 /* Tùy chỉnh màu nền và màu chữ cho el-tag info plain nổi bật hơn */
 :deep(.el-tag--info.is-plain) {
-  background-color: #fff3e0 !important; /* cam nhạt nổi bật */
-  color: #e65100 !important; /* cam đậm cho text */
-  border-color: #ffb74d !important;
+  background-color: #FFF1E8 !important; /* cam nhạt nổi bật */
+  color: var(--tb-seal-text) !important; /* cam đậm cho text */
+  border-color: #F7C9B0 !important;
   font-weight: bold;
   font-size: 15px;
 }
@@ -945,7 +945,7 @@ export default {
 .balance-label {
   font-weight: 600;
   font-size: 12px;
-  color: #222;
+  color: var(--tb-ink);
 }
 .balance-pagination-row {
   flex-wrap: wrap;
@@ -964,8 +964,8 @@ export default {
   background: #fff0f0;
 }
 .balance-input.credit .el-input__inner {
-  color: #219653 !important;
-  background: #e6f9f0 !important;
+  color: var(--tb-ok) !important;
+  background: var(--tb-ok-bg) !important;
   font-weight: bold;
   font-size: 13px !important;
 }
@@ -996,10 +996,10 @@ export default {
 .el-input.balance-input.credit .el-input__inner,
 .el-input__inner.balance-input.credit,
 .el-input__inner.balance-input.credit:focus {
-  color: #219653 !important;
-  background: #e6f9f0 !important;
+  color: var(--tb-ok) !important;
+  background: var(--tb-ok-bg) !important;
   font-weight: bold !important;
   font-size: 13px !important;
-  border-color: #b2dfdb !important;
+  border-color: #A8D5BC !important;
 }
 </style>

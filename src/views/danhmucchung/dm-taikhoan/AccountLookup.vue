@@ -3,7 +3,7 @@
     <header>
       <div>
         <h1>Danh mục tài khoản</h1>
-        <p v-if="mst"><strong class="tb-mst">Mã số thuế {{ mst }}</strong></p>
+        <p v-if="mst"><strong class="tb-mst"><span class="tb-mst__label">Mã số thuế</span> {{ mst }}</strong></p>
       </div>
       <div v-if="!delegated" class="tb-actions"><el-button type="primary" icon="el-icon-plus" @click="creating=true">Thêm tài khoản</el-button>
         <router-link class="tb-secondary" to="/dm-tai-khoan/quan-ly"><i class="el-icon-setting" /> Quản lý tài khoản</router-link></div>
