@@ -39,9 +39,13 @@
           </template>
         </form>
       </section>
+      <section v-if="space.role!=='member' && details.quotes && details.quotes.length"><h2>Báo giá</h2>
+        <quote-card v-for="q in details.quotes" :key="q.id" :quote="q" :units="details.units" :can-accept="canBill" :busy="busy" @accept="acceptQuote" />
+      </section>
       <section v-if="space.role!=='member'"><h2>Đơn hàng</h2><button :disabled="busy" @click="reload">Kiểm tra trạng thái</button>
         <p v-if="!details.orders.length">Chưa có đơn hàng.</p>
-        <article v-for="o in details.orders" :id="'order-'+o.id" :key="o.id"><h3>{{ o.plan }} · {{ o.months }} tháng · {{ money(o.total) }}</h3>
+        <article v-for="o in details.orders" :id="'order-'+o.id" :key="o.id"><h3>{{ orderTitle(o) }} · {{ money(o.total) }}</h3>
+          <p v-if="o.effective_at">Hiệu lực từ {{ date(o.effective_at) }}</p>
           <p>{{ statuses[o.state] }} · {{ o.id }}</p>
           <p v-if="o.replaces">Thay thế đơn {{ o.replaces }}</p>
           <p>Bên mua {{ o.buyer_name }} · Đã phân bổ {{ money(o.allocated) }}</p>
@@ -125,7 +129,7 @@
             <button :disabled="busy">Gửi yêu cầu xác minh và mở sổ</button>
           </form></details>
         <p v-for="r in details.requests" :key="r.id">{{ r.name }} · {{ r.mst }} <span v-if="r.address">· {{ r.address }}</span> · {{ {pending:'Chờ xác minh',approved:'Đã mở sổ',declined:'Yêu cầu chưa được duyệt'}[r.status] }} · {{ r.id }}</p>
-        <button v-for="u in details.units.filter(x=>books.some(b=>b.mst===x.mst))" :key="u.mst" @click="openBook(u)">{{ u.name }} · Mở sổ</button>
+        <button v-for="u in details.units.filter(x=>books.some(b=>b.mst===x.mst))" :key="u.mst" @click="openBook(u)">{{ u.name }} · Mở sổ{{ u.read_only ? ' (chỉ đọc)' : '' }}</button>
         <router-link v-for="u in details.units.filter(x=>x.mode!=='household')" :key="'buy-'+u.mst" :to="{path:'/mua-hang/nhap-kho',query:{mst:u.mst}}">{{ u.name }} · Mua hàng và công nợ </router-link>
         <details v-if="managedBooks.length && !expired"><summary>Phân công và kỳ kế toán</summary>
           <form class="order" @submit.prevent="assignBook">
@@ -166,10 +170,11 @@ import { money, quote, solutions } from './offers'
 import CopyButton from './billing/CopyButton'
 import PayCountdown from './billing/PayCountdown'
 import UsageMeter from './billing/UsageMeter'
+import QuoteCard from './billing/QuoteCard'
 import { usageLevel } from './billing/rules'
 const local = { localErrors: true }
 export default {
-  components: { CopyButton, PayCountdown, UsageMeter },
+  components: { CopyButton, PayCountdown, UsageMeter, QuoteCard },
   data() { return { busy:false, error:'', spaces:[], selected:this.$route.query.workspace || '', name:'', details:null, offers:[], books:[],
     plan:this.$route.query.plan || 'Basic', months:[1,6,12].includes(Number(this.$route.query.months))?Number(this.$route.query.months):1,
     buyer:'',taxCode:'',address:'',email:'',consent:false,requestId:null,mst:'',opened:'',mode:'',authority:false,
@@ -199,6 +204,11 @@ export default {
   created() { this.reload() },
   methods:{
     goOrder(id){document.getElementById('order-'+id)?.scrollIntoView()},
+    orderTitle(o){const kind={change:'Đổi sang gói ',addon:'Mua thêm cho gói ',renew:'Gia hạn gói ',new:'Gói '}[o.kind]||'Gói '
+      return kind+o.plan+(o.months?', '+o.months+' tháng':'')},
+    // G02: accept a quote; the server creates the change order at the quoted price.
+    acceptQuote({id,keepUnits}){return this.run(async()=>{const order=await request.post(this.url+'/quotes/'+id+'/accept',{consent:true,keepUnits},local)
+      await this.load();this.$nextTick(()=>document.getElementById('order-'+order.id)?.scrollIntoView())})},
     // G06: an expired order is recreated through the normal form, so price and consent are confirmed again.
     recreate(o){if(!this.space.plan)this.plan=o.plan;this.months=o.months;this.consent=false;this.requestId=null
       this.$nextTick(()=>this.$refs.orderForm?.scrollIntoView())},
