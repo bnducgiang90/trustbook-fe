@@ -43,7 +43,7 @@
         </template>
         <template v-else>
           <router-link to="/tai-khoan-dich-vu" class="tb-header__link">Đăng nhập</router-link>
-          <router-link to="/tai-khoan-dich-vu" class="tb-btn tb-btn--primary tb-header__cta">Đăng ký</router-link>
+          <router-link :to="{ path: '/tai-khoan-dich-vu', query: { mode: 'dang-ky' }}" class="tb-btn tb-btn--primary tb-header__cta">Đăng ký</router-link>
         </template>
       </nav>
     </div>

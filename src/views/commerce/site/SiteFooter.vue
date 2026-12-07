@@ -14,7 +14,7 @@
         <h2>Sản phẩm</h2>
         <router-link to="/goi-dich-vu">Bảng giá</router-link>
         <router-link :to="contactPath">Liên hệ</router-link>
-        <router-link to="/tai-khoan-dich-vu">Đăng ký</router-link>
+        <router-link :to="{ path: '/tai-khoan-dich-vu', query: { mode: 'dang-ky' }}">Đăng ký</router-link>
       </nav>
       <nav v-if="legal.length" aria-label="Pháp lý" class="tb-footer__col">
         <h2>Pháp lý</h2>

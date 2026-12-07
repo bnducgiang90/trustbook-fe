@@ -27,7 +27,7 @@ module.exports=async function registration(browser,base,env){
   try{
     const page=await context.newPage()
     await page.goto(base+'/#/tai-khoan-dich-vu?plan=Mini&months=12')
-    await page.getByText('Tạo tài khoản hoặc đặt lại mật khẩu').click()
+    await page.getByRole('tab', { name: 'Tạo tài khoản' }).click()
     await page.getByLabel('Email',{exact:true}).fill('new-buyer@example.test')
     await page.getByRole('button',{name:'Gửi mã xác thực'}).click()
     await page.getByText(/Kiểm tra hộp thư/).waitFor()

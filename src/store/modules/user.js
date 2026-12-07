@@ -38,11 +38,12 @@ const mutations = {
 const actions = {
   // user login
   login({ commit }, userInfo) {
-    const { username, password, mst, financialYear, expectedOwner } = userInfo
+    const { username, password, mst, financialYear, expectedOwner, quiet } = userInfo
     return new Promise((resolve, reject) => {
       const credentials = { username: username.trim(), password, mst: mst && mst.trim(), financialYear }
       if (expectedOwner) credentials.expectedOwner = expectedOwner
-      const authentication = expectedOwner ? login(credentials, true) : login(credentials)
+      // quiet: the caller shows its own message, so skip the global error toast.
+      const authentication = expectedOwner || quiet ? login(credentials, true) : login(credentials)
       authentication.then(response => {
         if (expectedOwner && String(response.user.uId) !== expectedOwner) throw new Error('Tài khoản khác người lập nháp')
         // console.log('login response: ', response)
