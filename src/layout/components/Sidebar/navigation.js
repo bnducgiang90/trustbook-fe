@@ -20,7 +20,7 @@ const english = {
   'Khấu hao & phân bổ':'Depreciation & allocations','Đối chiếu sổ và chứng từ':'Reconciliation','Lịch sử đối chiếu':'Reconciliation history',
   'Lịch báo cáo':'Report schedule','Kết nối & quản trị':'Integrations & administration','Hộp thư hóa đơn':'Invoice inbox',
   'Nhận hóa đơn XML':'Import invoice XML','Lịch sử nhận hóa đơn':'Import history','Hồ sơ kết nối':'Connections',
-  'Nguyên tắc hạch toán':'Accounting policies','Người dùng & quyền truy cập':'Users & access','Chứng từ nháp':'Draft vouchers','Thông tin kết nối':'Connections'
+  'Nguyên tắc hạch toán':'Accounting policies','Người dùng & quyền truy cập':'Users & access','Chứng từ nháp':'Draft vouchers','Thông tin kết nối':'Connections','Gói dịch vụ':'Plans & billing'
 }
 export function navTitle(title) { return preferences.english ? english[title] || title : title }
 
@@ -35,6 +35,7 @@ export function navigation(delegated) {
     table('documents','el-icon-document-copy'), table('invoices','el-icon-tickets'),
     link('/portal/reports','Báo cáo tài chính','el-icon-data-analysis'),link('/portal/tax-reports','Báo cáo thuế','el-icon-notebook-2'),
     table('trial','el-icon-data-board'),link('/portal/share','Xuất báo cáo & chia sẻ','el-icon-share'),link('/portal/connections','Thông tin kết nối','el-icon-connection'),
+    link('/portal/service','Gói dịch vụ','el-icon-shopping-cart-2'),
     group('/dm','Quản lý danh mục','el-icon-collection',[
       link('/dm-tai-khoan','Danh mục tài khoản'), ...['partners','assets','items','warehouses','rates','banks'].map(key=>table(key)),
       ...(delegated?[]:[link('/dm-others','Danh mục khác')])

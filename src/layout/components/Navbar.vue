@@ -15,6 +15,7 @@
       <button class="identity" aria-label="Tài khoản làm việc"><i class="el-icon-user" /> <span>{{ unit.email }}</span> <i class="el-icon-arrow-down" /></button>
       <el-dropdown-menu slot="dropdown">
         <el-dropdown-item command="unit">Đơn vị kế toán</el-dropdown-item>
+        <el-dropdown-item command="service">Gói dịch vụ và thanh toán</el-dropdown-item>
         <el-dropdown-item v-if="operator" command="ops">Vận hành</el-dropdown-item>
         <el-dropdown-item command="logout" divided>Đăng xuất</el-dropdown-item>
       </el-dropdown-menu>
@@ -81,6 +82,7 @@ export default {
     toggleSideBar() { this.$store.dispatch('app/toggleSideBar') },
     async onCommand(command) {
       if (command === 'unit') { if (this.$route.path !== '/portal/units') this.$router.push('/portal/units'); return }
+      if (command === 'service') { if (this.$route.path !== '/portal/service') this.$router.push('/portal/service'); return }
       if (command === 'ops') { if (this.$route.path !== '/van-hanh') this.$router.push('/van-hanh'); return }
       if (!await mayLeaveWork()) return
       setUnit('')
