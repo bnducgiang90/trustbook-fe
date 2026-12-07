@@ -1,8 +1,9 @@
 // TrustBook public site tokens, palette "Mực xanh, dấu son".
-// Scoped under .tb-site so the accounting app (Element UI theme) is untouched.
+// Scoped under .tb-site (and .tb-consult, the dialog Element UI appends to <body>)
+// so the accounting app (Element UI theme) is untouched.
 // Source of truth: TrustBook_Nhan_dien_thuong_hieu.md, section 6.
 
-.tb-site {
+.tb-site, .tb-consult {
   --tb-primary: #1B2E6E;
   --tb-primary-ink: #13235A;
   --tb-seal: #EF5A24;
@@ -21,14 +22,8 @@
   --tb-font: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --tb-mono: 'IBM Plex Mono', 'Consolas', 'Courier New', monospace;
 
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--tb-bg);
-  color: var(--tb-ink);
   font-family: var(--tb-font);
-  font-size: 16px;
-  line-height: 1.6;
+  color: var(--tb-ink);
 
   *, *::before, *::after { box-sizing: border-box; }
   a { color: var(--tb-primary); }
@@ -38,13 +33,8 @@
     outline: 2px solid var(--tb-primary);
     outline-offset: 2px;
   }
-  .tb-container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
   .tb-mono { font-family: var(--tb-mono); }
   .tb-num { font-variant-numeric: tabular-nums; }
-
-  // Nét chốt sổ: double rule under totals and main headings.
-  .tb-rule { border-top: 4px double var(--tb-ink); }
-  .tb-rule--seal { border-top: 6px double var(--tb-seal); }
 
   .tb-btn {
     display: inline-flex;
@@ -69,6 +59,29 @@
   .tb-btn--on-dark { background: transparent; color: #fff; border-color: #fff; }
   .tb-btn--on-dark:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
   .tb-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+.tb-site {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--tb-bg);
+  font-size: 16px;
+  line-height: 1.6;
+
+  .tb-container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+  .tb-block { padding-top: 80px; }
+  .tb-h2 { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+  .tb-lead { margin: 6px 0 24px; color: var(--tb-ink-2); font-size: 17px; }
+
+  // Nét chốt sổ: double rule under totals and main headings.
+  .tb-rule { border-top: 4px double var(--tb-ink); }
+  .tb-rule--seal { border-top: 6px double var(--tb-seal); }
+}
+
+.tb-consult {
+  border-radius: 8px;
+  .el-dialog__title { font-family: var(--tb-font); font-weight: 800; color: var(--tb-ink); }
 }
 
 @media (prefers-reduced-motion: reduce) {

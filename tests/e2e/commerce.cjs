@@ -15,11 +15,11 @@ async function run() {
     await page.goto(base + '/#/goi-dich-vu')
     const prices = { Mini:149000, Basic:499000, Pro:1999000, Partner:1499000 }
     for (const [months, multiplier] of [[1,1],[12,10.8],[6,5.7]]) {
-      await page.getByLabel('Chu kỳ thanh toán').selectOption(String(months))
+      await page.getByRole('radio', { name: new RegExp('^' + months + ' tháng') }).click()
       for (const [plan, monthly] of Object.entries(prices)) {
-        const card = page.locator('article').filter({ has: page.getByRole('heading', { name:plan, exact:true }) })
-        await card.getByRole('link').waitFor()
-        assert.equal(Number((await card.locator('strong').innerText()).replace(/\D/g,'')), Math.round(monthly*multiplier))
+        const card = page.locator(`article[data-plan="${plan}"]`)
+        await card.getByRole('link', { name: 'Đăng ký ' + plan }).waitFor()
+        assert.equal(Number((await card.getByTestId('plan-total').innerText()).replace(/\D/g,'')), Math.round(monthly*multiplier))
       }
     }
     await page.getByRole('link',{name:'Đăng ký Basic'}).click()

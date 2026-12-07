@@ -56,7 +56,7 @@ const workRoutes = [
 ]
 
 export const constantRoutes = [
-  { path:'/trang-chu', component:()=>import('@/views/commerce/Solutions'), hidden:true, meta:{title:'Giải pháp kế toán TrustBook',publicCommerce:true} },
+  { path:'/trang-chu', component:()=>import('@/views/commerce/Home'), hidden:true, meta:{title:'TrustBook Cloud, phần mềm kế toán',publicCommerce:true} },
   { path:'/giai-phap/:audience', component:()=>import('@/views/commerce/Solutions'), hidden:true, meta:{title:'Giải pháp TrustBook',publicCommerce:true} },
   { path: '/tai-khoan-dich-vu', component: () => import('@/views/commerce/Account'), hidden:true, meta:{title:'Tài khoản mua dịch vụ'} },
   { path: '/goi-dich-vu', component: () => import('@/views/commerce/Landing'), hidden: true, meta: { title: 'Gói kế toán TrustBook' } },

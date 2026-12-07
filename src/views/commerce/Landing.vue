@@ -1,55 +1,118 @@
 <template>
   <public-layout>
-    <div class="plans">
-    <section><h1>Bảng giá TrustBook Cloud</h1>
-      <label>Chu kỳ thanh toán <select v-model.number="months"><option v-for="n in [1,6,12]" :key="n" :value="n">{{ n }} tháng</option></select></label>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <div class="cards"><article v-for="s in solutions" :key="s.plan" :class="{selected:s.plan===$route.query.plan}">
-        <h2>{{ s.plan }}</h2><h3>{{ s.audience }}</h3><p>{{ s.description }}</p>
-        <template v-if="offers[s.plan]">
-          <p>{{ offers[s.plan].units }} đơn vị, {{ offers[s.plan].seats }} người dùng</p>
-          <strong>{{ money(amount(s.plan).total) }}</strong> trả trước
-          <p>{{ money(amount(s.plan).total / months) }}/tháng<template v-if="amount(s.plan).discount">, tiết kiệm {{ money(amount(s.plan).discount) }}</template></p>
-          <router-link class="action" :to="{path:$store.getters.token?'/portal/service':'/tai-khoan-dich-vu',query:{plan:s.plan,months:String(months)}}">Đăng ký {{ s.plan }}</router-link>
-        </template><p v-else>{{ loading ? 'Đang tải giá…' : 'Chưa công bố giá cho gói này.' }}</p>
-        <button v-if="['Pro','Partner'].includes(s.plan)" type="button" class="tb-btn tb-btn--ghost" @click="consult=s.plan;message=''">Yêu cầu tư vấn {{ s.plan }}</button>
-      </article></div>
-      <form v-if="consult" @submit.prevent="send"><h2>Tư vấn {{ consult }}</h2>
-        <label>Email liên hệ <input v-model.trim="email" required type="email"></label>
-        <label>Nhu cầu triển khai <input v-model.trim="need" required maxlength="1500"></label>
-        <button :disabled="sending">Gửi yêu cầu tư vấn</button></form><p role="status">{{ message }}</p>
+    <section class="tb-container tb-pricing__top">
+      <nav aria-label="Vị trí trang" class="tb-crumb"><router-link to="/trang-chu">Trang chủ</router-link> / Bảng giá</nav>
+      <div class="tb-pricing__head">
+        <div class="tb-pricing__title">
+          <h1>Bảng giá TrustBook Cloud</h1>
+          <div class="tb-rule--seal tb-pricing__rule" aria-hidden="true" />
+          <p class="tb-pricing__lead">Giá theo gói và chu kỳ trả trước. Tổng tiền phải trả ghi ngay dưới giá mỗi tháng.</p>
+        </div>
+        <period-toggle v-model="months" />
+      </div>
+      <p v-if="error" role="alert" class="tb-pricing__error">{{ error }}</p>
     </section>
-    </div>
+
+    <section class="tb-container" aria-label="Các gói">
+      <div class="tb-pricing__cards" aria-live="polite">
+        <plan-card
+          v-for="plan in plans"
+          :key="plan.key"
+          :plan="plan"
+          :offer="offers[plan.key] || null"
+          :months="months"
+          :recommended="plan.key === 'Basic'"
+          :selected="plan.key === $route.query.plan"
+          :loading="loading"
+          :signed-in="signedIn"
+          @consult="openConsult"
+        />
+      </div>
+      <p class="tb-pricing__note">Giảm 5% khi trả trước 6 tháng và 10% khi trả trước 12 tháng, áp dụng cho thuê bao cơ sở. Phí triển khai và tích hợp riêng có báo giá riêng.</p>
+    </section>
+
+    <section class="tb-container tb-block" aria-labelledby="so-sanh">
+      <h2 id="so-sanh" class="tb-h2">So sánh chi tiết các gói</h2>
+      <p class="tb-lead">Mỗi dòng ghi rõ bao gồm, có hạn mức, báo giá riêng hoặc chưa cung cấp.</p>
+      <compare-table :offers="offers" />
+    </section>
+
+    <section id="lien-he" class="tb-container tb-block">
+      <div class="tb-contact">
+        <div>
+          <h2 class="tb-contact__title">Thêm đơn vị, chuyển dữ liệu hoặc kết nối riêng</h2>
+          <p>Gửi số đơn vị, số người dùng và hệ thống cần kết nối. Bộ phận tư vấn gửi lại phạm vi triển khai và báo giá.</p>
+        </div>
+        <button type="button" class="tb-btn tb-btn--seal" @click="openConsult('')">Gửi nhu cầu tư vấn</button>
+      </div>
+    </section>
+
+    <section class="tb-container tb-block tb-pricing__faq" aria-labelledby="hoi-dap">
+      <h2 id="hoi-dap" class="tb-h2">Câu hỏi về giá</h2>
+      <faq-list :items="pricingFaqs" />
+    </section>
+
+    <consult-dialog :visible.sync="dialogOpen" :plan="consultPlan" />
   </public-layout>
 </template>
+
 <script>
-import request from '@/utils/request'
-import { solutions, quote, money } from './offers'
 import PublicLayout from './site/PublicLayout'
+import PeriodToggle from './site/PeriodToggle'
+import PlanCard from './site/PlanCard'
+import CompareTable from './site/CompareTable'
+import ConsultDialog from './site/ConsultDialog'
+import FaqList from './site/FaqList'
 import { loadCatalog } from './site/catalog'
+import { plans, pricingFaqs } from './site/content'
+
+const CYCLES = [1, 6, 12]
 export default {
-  components: { PublicLayout },
-  data: () => ({ solutions, offers: {}, months: 1, loading: true, error: '',consult:'',email:'',need:'',message:'',sending:false }),
+  name: 'PricingPage',
+  components: { PublicLayout, PeriodToggle, PlanCard, CompareTable, ConsultDialog, FaqList },
+  data() {
+    const asked = Number(this.$route.query.months)
+    return { plans, pricingFaqs, offers: {}, months: CYCLES.includes(asked) ? asked : 1, loading: true, error: '', dialogOpen: false, consultPlan: '' }
+  },
+  computed: {
+    signedIn() { return Boolean(this.$store.getters.token) }
+  },
+  watch: {
+    months(value) {
+      if (String(value) === this.$route.query.months) return
+      // vue-router 3.0 returns no promise from replace(); nothing to catch.
+      this.$router.replace({ query: { ...this.$route.query, months: String(value) }})
+    }
+  },
   async created() {
     try {
       const rows = await loadCatalog()
       this.offers = Object.fromEntries(rows.map(row => [row.plan, row]))
-    } catch { this.error = 'Không tải được bảng giá.' } finally { this.loading = false }
+    } catch {
+      this.error = 'Không tải được bảng giá. Tải lại trang hoặc thử lại sau.'
+    } finally {
+      this.loading = false
+    }
   },
-  methods: { money, amount(plan) { return quote(this.offers[plan], this.months) },
-    async send(){if(this.sending)return;this.sending=true
-      try{const r=await request.post('/commerce/consultation',{plan:this.consult,email:this.email,description:this.need},{localErrors:true})
-        this.message='Đã nhận yêu cầu '+r.id;this.consult='';this.need=''}catch{this.message='Chưa gửi được yêu cầu.'}finally{this.sending=false}}
+  methods: {
+    openConsult(plan) { this.consultPlan = plan; this.dialogOpen = true }
   }
 }
 </script>
+
 <style scoped>
-/* Interim styling on the new tokens. The full pricing redesign is step U2-U3 of the UI spec. */
-section{max-width:1200px;margin:auto;padding:26px 24px}
-h1{font-size:clamp(30px,5vw,48px);margin:24px 0;font-weight:800;letter-spacing:-0.02em}h2{font-size:28px;margin:0}h3{font-size:17px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:26px 0}
-article{background:#fff;border:1px solid var(--tb-line);border-top:4px solid var(--tb-primary);border-radius:var(--tb-radius);padding:22px;line-height:1.55}
-article.selected{border:3px solid var(--tb-seal);border-top-width:8px}
-select,.action{padding:9px 13px;border-radius:var(--tb-radius)}.action{display:inline-block;background:var(--tb-primary);color:#fff;text-decoration:none;font-weight:700}
-select{border:1px solid var(--tb-line-strong)}
+.tb-pricing__top { padding-top: 40px; }
+.tb-crumb { font-size: 14px; color: var(--tb-ink-2); }
+.tb-pricing__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; margin-top: 14px; }
+.tb-pricing__title { max-width: 640px; }
+.tb-pricing__title h1 { margin: 0; font-size: clamp(32px, 4.2vw, 48px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.12; }
+.tb-pricing__rule { width: 280px; max-width: 70%; margin-top: 14px; }
+.tb-pricing__lead { margin: 14px 0 0; color: var(--tb-ink-2); font-size: 17px; }
+.tb-pricing__error { margin: 16px 0 0; color: #9A3412; font-weight: 700; }
+.tb-pricing__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 16px; align-items: stretch; margin-top: 32px; }
+.tb-pricing__note { margin: 18px 0 0; font-size: 14px; color: var(--tb-ink-2); }
+.tb-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 32px; border-radius: var(--tb-radius); background: var(--tb-primary); color: #fff; }
+.tb-contact__title { margin: 0; font-size: 22px; font-weight: 800; }
+.tb-contact p { margin: 6px 0 0; max-width: 720px; color: var(--tb-ink-on-dark); }
+.tb-pricing__faq { max-width: 860px; padding-bottom: 88px; }
 </style>

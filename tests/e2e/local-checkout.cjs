@@ -18,14 +18,17 @@ async function run() {
     page.setDefaultTimeout(15000)
     await page.setViewportSize({width:390,height:844})
     await page.goto(base)
-    for (const [group, plan] of [['Hộ kinh doanh','Mini'],['Doanh nghiệp lớn','Pro'],['Tập đoàn','Pro'],
-      ['Đại lý kế toán và thuế','Partner'],['Doanh nghiệp nhỏ và vừa','Basic']]) {
-      await page.locator('.options a').filter({has:page.getByRole('heading',{name:group,exact:true})}).click()
+    // Home: four audience tiles, the household tile opens its solution page.
+    assert.equal(await page.locator('[data-audience]').count(), 4)
+    await page.locator('[data-audience="ho-kinh-doanh"]').click()
+    await page.getByRole('heading', { level: 1, name: 'Hộ kinh doanh' }).waitFor()
+    for (const [slug, plan] of [['ho-kinh-doanh','Mini'],['doanh-nghiep-lon','Pro'],['tap-doan','Pro'],
+      ['dai-ly-ke-toan','Partner'],['doanh-nghiep-nho-va-vua','Basic']]) {
+      await page.goto(base + '/#/giai-phap/' + slug)
       await page.getByRole('link',{name:'Xem giá gói '+plan}).click()
       const selected=page.locator('article.selected')
       assert.equal(await selected.getByRole('heading',{level:2}).innerText(),plan)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-      if (plan!=='Basic') await page.getByRole('link',{name:'TrustBook Cloud'}).click()
     }
     await page.getByRole('link',{name:'Đăng ký Basic'}).click()
     await page.setViewportSize({width:1280,height:800})
