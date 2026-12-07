@@ -23,8 +23,10 @@
           <dt>Dòng xem trước</dt><dd>{{ preview.preheader }}</dd>
         </dl>
         <div class="mail-actions">
-          <el-button size="small" type="primary" :disabled="busy" @click="sendTest">Gửi thử đến email của tôi</el-button>
-          <span v-if="sentTo" role="status">Đã đưa vào hàng gửi tới {{ sentTo }}.</span>
+          <label class="mail-to">Gửi tới<el-input v-model.trim="to" size="small" placeholder="Để trống là email của tôi" /></label>
+          <el-button size="small" type="primary" :disabled="busy" @click="sendTest(false)">{{ to ? 'Gửi thử mẫu này' : 'Gửi thử đến email của tôi' }}</el-button>
+          <el-button size="small" :disabled="busy" @click="sendTest(true)">Gửi thử cả {{ templates.length }} mẫu</el-button>
+          <span v-if="sentTo" role="status">{{ sentText }}</span>
         </div>
         <h3>Bản HTML</h3>
         <iframe class="mail-frame" sandbox="" :srcdoc="preview.html" title="Xem trước bản HTML của thư" />
@@ -42,7 +44,7 @@ const local = { localErrors: true }
 
 export default {
   name: 'MailTemplates',
-  data() { return { templates: [], selected: '', preview: null, status: null, busy: false, error: '', sentTo: '' } },
+  data() { return { templates: [], selected: '', preview: null, status: null, busy: false, error: '', sentTo: '', sentText: '', to: '' } },
   computed: {
     quotaNote() {
       if (!this.status) return ''
@@ -72,10 +74,11 @@ export default {
       this.sentTo = ''
       return this.run(async() => { this.preview = await request.post('/commerce/ops/mail/preview', { template: code }, local) })
     },
-    sendTest() {
+    sendTest(all) {
       return this.run(async() => {
-        const r = await request.post('/commerce/ops/mail/test', { template: this.selected }, local)
+        const r = await request.post('/commerce/ops/mail/test', { template: this.selected, to: this.to, all }, local)
         this.sentTo = r.to
+        this.sentText = 'Đã đưa ' + r.count + ' thư vào hàng gửi tới ' + r.to + '.'
         this.status = await request.get('/commerce/ops/mail/status', local)
       })
     }
@@ -99,7 +102,9 @@ export default {
 .mail-head { display: grid; grid-template-columns: 140px 1fr; gap: 6px 12px; margin: 0 0 12px; }
 .mail-head dt { color: #3D4659; }
 .mail-head dd { margin: 0; font-weight: 600; }
-.mail-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.mail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.mail-to { display: flex; align-items: center; gap: 8px; }
+.mail-to .el-input { width: 240px; }
 .mail-preview h3 { font-size: 14px; margin: 16px 0 6px; color: #1B2E6E; }
 .mail-frame { width: 100%; height: 640px; border: 1px solid #D5DAE5; background: #fff; }
 .mail-text { white-space: pre-wrap; border: 1px solid #D5DAE5; padding: 12px; font-size: 13px; margin: 0; }

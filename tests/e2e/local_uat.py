@@ -72,6 +72,34 @@ Mật khẩu thử chung: {password}
 """, encoding='utf-8-sig')
 
 
+GMAIL = ROOT / 'gmail.env'
+GMAIL_KEYS = ('SPRING_MAIL_HOST', 'SPRING_MAIL_PORT', 'SPRING_MAIL_USERNAME', 'SPRING_MAIL_PASSWORD', 'TRUSTBOOK_MAIL_FROM',
+              'TRUSTBOOK_MAIL_FROM_NAME', 'TRUSTBOOK_MAIL_REPLY_TO', 'TRUSTBOOK_MAIL_ALLOW', 'TRUSTBOOK_MAIL_DAILY_LIMIT', 'TRUSTBOOK_OPS_MAIL')
+
+
+def gmail():
+    """Real SMTP settings from %LOCALAPPDATA%/TrustBook/uat-5433/gmail.env (spec 9.4, M8). Never printed, never in the repo."""
+    if not GMAIL.exists():
+        return {}
+    values = {}
+    for line in GMAIL.read_text(encoding='utf-8-sig').splitlines():
+        if '=' in line and not line.lstrip().startswith('#'):
+            key, value = line.split('=', 1)
+            if key.strip() in GMAIL_KEYS and value.strip():
+                values[key.strip()] = value.strip()
+    if not values.get('SPRING_MAIL_USERNAME') or not values.get('SPRING_MAIL_PASSWORD'):
+        return {}
+    # Synthetic addresses of the test scenarios must never reach a real mail server.
+    if not values.get('TRUSTBOOK_MAIL_ALLOW'):
+        raise SystemExit('gmail.env needs TRUSTBOOK_MAIL_ALLOW: the real addresses that may receive test mail.')
+    values.setdefault('SPRING_MAIL_HOST', 'smtp.gmail.com')
+    values.setdefault('SPRING_MAIL_PORT', '587')
+    values.setdefault('TRUSTBOOK_MAIL_FROM', values['SPRING_MAIL_USERNAME'])
+    values['SPRING_MAIL_PASSWORD'] = values['SPRING_MAIL_PASSWORD'].replace(' ', '')
+    values.update(TRUSTBOOK_SMTP_AUTH='true', TRUSTBOOK_SMTP_STARTTLS='true')
+    return values
+
+
 def serve():
     cfg = settings()
     with connect(cfg) as conn:
@@ -96,6 +124,10 @@ def serve():
                TRUSTBOOK_COMPANY_ADDRESS='Địa chỉ thử nghiệm', TRUSTBOOK_COMPANY_HOTLINE='0900 000 000',
                TRUSTBOOK_COMPANY_SUPPORT='hotro@example.test', TRUSTBOOK_OPS_MAIL='vanhanh@example.test',
                TRUSTBOOK_MAIL_REPLY_TO='hotro@example.test')
+    real = gmail()
+    env.update(real)
+    print('Mail: ' + ('Gmail ' + real['SPRING_MAIL_USERNAME'] + ', only to ' + real['TRUSTBOOK_MAIL_ALLOW'] if real
+                      else 'local test mailbox ' + MOCK + '/uat'), flush=True)
     java = str(Path(env['JAVA_HOME'])/'bin/java') if env.get('JAVA_HOME') else 'java'
     children=[]
     def start(args, cwd, log):
