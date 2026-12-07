@@ -1,7 +1,6 @@
 <template>
-  <main class="solutions">
-    <header><router-link to="/trang-chu">TrustBook Cloud</router-link>
-      <nav><router-link to="/goi-dich-vu">Bảng giá</router-link><router-link to="/login">Đăng nhập</router-link></nav></header>
+  <public-layout>
+    <div class="solutions">
     <section v-if="current">
       <router-link to="/trang-chu">Tất cả giải pháp</router-link>
       <h1>{{ current.audience }}</h1><p class="intro">{{ current.description }}</p>
@@ -15,10 +14,12 @@
         <small>{{ item.plan }}</small><h2>{{ item.audience }}</h2><p>{{ item.description }}</p>
       </router-link></div>
     </section>
-  </main>
+    </div>
+  </public-layout>
 </template>
 <script>
 import { solutions } from './offers'
+import PublicLayout from './site/PublicLayout'
 const steps = [
   ['Mở sổ cho hộ và chọn ngày bắt đầu.', 'Ghi khoản thu, khoản chi và kiểm tra chênh lệch trong tháng.'],
   ['Phân công người lập và người duyệt, mở kỳ kế toán.', 'Ghi sổ phiếu mua chịu, thanh toán nhà cung cấp và đối chiếu công nợ.'],
@@ -33,15 +34,17 @@ const items = [
   { ...solutions[3],slug:'dai-ly-ke-toan' }
 ].map((item,i)=>({...item,steps:steps[i]}))
 export default {
+  components: { PublicLayout },
   data:()=>({items}),
   computed:{ current(){return items.find(item=>item.slug===this.$route.params.audience)} }
 }
 </script>
 <style scoped>
-.solutions{min-height:100vh;background:#f4f7fb;color:#17324e}
-header,section{max-width:1120px;margin:auto;padding:26px}header,nav{display:flex;align-items:center;gap:22px}header{justify-content:space-between}header>a{font-size:22px;font-weight:700}
-h1{max-width:780px;font-size:clamp(32px,5vw,54px);line-height:1.1}h2{font-size:22px}
+/* Interim styling on the new tokens. Home and solution pages are redesigned in steps U4-U5 of the UI spec. */
+section{max-width:1200px;margin:auto;padding:26px 24px}
+h1{max-width:780px;font-size:clamp(32px,5vw,52px);line-height:1.1;font-weight:800;letter-spacing:-0.02em}h2{font-size:22px}
 .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
-.options a{display:block;background:white;border:1px solid #c8d8de;padding:22px;border-radius:10px}
-p,li{line-height:1.6}.intro{font-size:20px;max-width:760px}.action{display:inline-block;background:#155bc4;color:white;padding:12px 18px;border-radius:5px;margin-top:12px}
+.options a{display:block;background:#fff;border:1px solid var(--tb-line);border-top:4px solid var(--tb-primary);padding:22px;border-radius:var(--tb-radius);color:var(--tb-ink);text-decoration:none}
+.options a:hover{border-color:var(--tb-ink-2);border-top-color:var(--tb-seal)}
+p,li{line-height:1.6}.intro{font-size:20px;max-width:760px;color:var(--tb-ink-2)}.action{display:inline-block;background:var(--tb-primary);color:#fff;padding:12px 18px;border-radius:var(--tb-radius);margin-top:12px;text-decoration:none;font-weight:700}
 </style>

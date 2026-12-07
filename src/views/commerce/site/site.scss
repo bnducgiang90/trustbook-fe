@@ -1,0 +1,76 @@
+// TrustBook public site tokens, palette "Mực xanh, dấu son".
+// Scoped under .tb-site so the accounting app (Element UI theme) is untouched.
+// Source of truth: TrustBook_Nhan_dien_thuong_hieu.md, section 6.
+
+.tb-site {
+  --tb-primary: #1B2E6E;
+  --tb-primary-ink: #13235A;
+  --tb-seal: #EF5A24;
+  --tb-seal-hover: #FF7A47;
+  --tb-seal-text: #C9461C;
+  --tb-ink: #101828;
+  --tb-ink-2: #3D4659;
+  --tb-ink-on-dark: #D6DEF5;
+  --tb-bg: #FFFFFF;
+  --tb-bg-2: #F3F5FA;
+  --tb-line: #D5DAE5;
+  --tb-line-strong: #A9B1C2;
+  --tb-ok: #13643A;
+  --tb-ok-bg: #E7F6EE;
+  --tb-radius: 6px;
+  --tb-font: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --tb-mono: 'IBM Plex Mono', 'Consolas', 'Courier New', monospace;
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--tb-bg);
+  color: var(--tb-ink);
+  font-family: var(--tb-font);
+  font-size: 16px;
+  line-height: 1.6;
+
+  *, *::before, *::after { box-sizing: border-box; }
+  a { color: var(--tb-primary); }
+  a:hover { color: var(--tb-primary-ink); }
+  a:focus-visible, button:focus-visible, summary:focus-visible,
+  input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--tb-primary);
+    outline-offset: 2px;
+  }
+  .tb-container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+  .tb-mono { font-family: var(--tb-mono); }
+  .tb-num { font-variant-numeric: tabular-nums; }
+
+  // Nét chốt sổ: double rule under totals and main headings.
+  .tb-rule { border-top: 4px double var(--tb-ink); }
+  .tb-rule--seal { border-top: 6px double var(--tb-seal); }
+
+  .tb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 20px;
+    border-radius: var(--tb-radius);
+    border: 2px solid transparent;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .tb-btn--primary { background: var(--tb-primary); color: #fff; }
+  .tb-btn--primary:hover { background: var(--tb-primary-ink); color: #fff; }
+  .tb-btn--seal { background: var(--tb-seal); color: var(--tb-ink); font-weight: 800; }
+  .tb-btn--seal:hover { background: var(--tb-seal-hover); color: var(--tb-ink); }
+  .tb-btn--ghost { background: #fff; color: var(--tb-ink); border-color: var(--tb-line-strong); }
+  .tb-btn--ghost:hover { border-color: var(--tb-primary); color: var(--tb-primary); }
+  .tb-btn--on-dark { background: transparent; color: #fff; border-color: #fff; }
+  .tb-btn--on-dark:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .tb-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-site *, .tb-site *::before, .tb-site *::after { transition: none !important; }
+}

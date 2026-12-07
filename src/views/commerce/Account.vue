@@ -1,6 +1,6 @@
-<template><main class="account"><router-link to="/goi-dich-vu">Bảng giá TrustBook</router-link>
+<template><public-layout><div class="account">
   <h1>Tài khoản mua dịch vụ</h1>
-  <p v-if="$route.query.plan">{{ $route.query.plan }} · {{ $route.query.months }} tháng</p>
+  <p v-if="$route.query.plan">Gói {{ $route.query.plan }}, {{ $route.query.months }} tháng</p>
   <label>Email<input v-model.trim="email" type="email" autocomplete="email" required></label>
   <form @submit.prevent="login"><label>Mật khẩu<input v-model="password" type="password" required autocomplete="current-password"></label><button :disabled="busy">Đăng nhập để mua gói</button></form>
   <details v-if="available"><summary>Tạo tài khoản hoặc đặt lại mật khẩu</summary>
@@ -13,10 +13,12 @@
   </details>
   <p role="status">{{ feedback }}</p>
   <router-link :to="{path:'/login',query:{redirect:destination}}">Đăng nhập bằng tài khoản kế toán</router-link>
-</main></template>
+</div></public-layout></template>
 <script>
 import request from '@/utils/request'
+import PublicLayout from './site/PublicLayout'
 export default {
+  components: { PublicLayout },
   data:()=>({available:false,busy:false,email:'',password:'',nextPassword:'',code:'',name:'',feedback:''}),
   computed:{destination(){return this.$router.resolve({path:'/portal/service',query:{plan:this.$route.query.plan,months:this.$route.query.months,invite:this.$route.query.invite}}).route.fullPath}},
   async created(){try{this.available=(await request.get('/commerce/registration',{localErrors:true})).available}catch{this.feedback='Chưa tải được dịch vụ đăng ký.'}},
@@ -32,5 +34,5 @@ export default {
 }
 </script>
 <style scoped>
-.account{max-width:460px;margin:5vh auto;padding:24px}.account form,.account label{display:grid;gap:8px;margin:14px 0}.account input,.account button{padding:10px}.account button{background:#155bc4;color:white;border:0}.account summary{cursor:pointer;padding:12px 0}
+.account{max-width:460px;margin:6vh auto;padding:24px}.account h1{font-weight:800;letter-spacing:-0.02em}.account form,.account label{display:grid;gap:8px;margin:14px 0;font-weight:600}.account input{padding:10px 12px;border:1px solid var(--tb-line-strong);border-radius:var(--tb-radius);font:inherit;font-weight:400}.account button{min-height:44px;padding:10px 16px;background:var(--tb-primary);color:#fff;border:0;border-radius:var(--tb-radius);font:inherit;font-weight:700;cursor:pointer}.account summary{cursor:pointer;padding:12px 0;font-weight:600}
 </style>
