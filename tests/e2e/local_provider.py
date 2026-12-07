@@ -88,15 +88,20 @@ class Mailbox:
         body=msg.get_body(preferencelist=('plain',))
         if body is None:
             return '550 Expected text body'
+        html=msg.get_body(preferencelist=('html',))
+        inline=sum(1 for part in msg.walk() if part.get_content_maintype()=='image' and part.get('Content-ID'))
+        subject=str(msg.get('Subject',''))
         def save():
             with connect(cfg) as conn:
-                if str(msg.get('Subject','')).startswith('TrustBook · ') and conn.execute(
+                # Codes (E01, E02) are never failed on purpose; every other mail fails once for a listed address.
+                if not subject.startswith(('Mã xác thực','Đặt lại mật khẩu')) and conn.execute(
                     'delete from uat_provider.smtp_fail_once where recipient=any(%s) returning recipient',
                     ([addr.lower() for addr in envelope.rcpt_tos],)).fetchone():
                     return False
                 with conn.cursor() as cur:
-                    cur.executemany('insert into uat_provider.mail(recipient,body) values(%s,%s)',
-                                    [(addr.lower(),body.get_content()) for addr in envelope.rcpt_tos])
+                    cur.executemany('insert into uat_provider.mail(recipient,body,html,inline,subject) values(%s,%s,%s,%s,%s)',
+                                    [(addr.lower(),body.get_content(),html.get_content() if html else None,inline,subject)
+                                     for addr in envelope.rcpt_tos])
         if await asyncio.to_thread(save) is False:return '451 Simulated temporary service-mail failure'
         return '250 Stored locally'
 
@@ -134,6 +139,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.adapter()
         if self.path=='/uat' or self.path.startswith('/uat?') or self.path=='/uat/transfer':
             return self.tools()
+        shown=re.fullmatch(r'/uat/mail/([0-9]{1,12})',self.path)
+        if shown and self.command=='GET':
+            return self.mail_html(int(shown[1]))
         match=re.fullmatch(r'/(pay|invoice|replacement)/([0-9a-f-]{36})(\.xml)?',self.path)
         if not match:
             return self.reply(404)
@@ -169,6 +177,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.payment(oid)
         return self.reply(405)
 
+    # The HTML part of a stored mail, sandboxed: no script, no remote content. Inline cid images do not show here.
+    def mail_html(self,mid):
+        with connect(cfg) as conn:
+            row=conn.execute('select html from uat_provider.mail where id=%s',(mid,)).fetchone()
+        if not row or not row[0]:
+            return self.reply(404,'Thư không có phần HTML.')
+        data=row[0].encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type','text/html; charset=utf-8')
+        self.send_header('Content-Length',str(len(data)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Security-Policy',"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data: cid:")
+        self.end_headers()
+        self.wfile.write(data)
+
     # Manual UAT tools: read the local mailbox and send a simulated bank transfer, so testers need no terminal.
     def tools(self):
         note=''
@@ -196,11 +219,14 @@ class Handler(BaseHTTPRequestHandler):
         email=parse_qs(self.path.partition('?')[2]).get('email',[''])[0].strip().lower()
         with connect(cfg) as conn:
             if email:
-                rows=conn.execute('select recipient,received_at,body from uat_provider.mail where recipient=%s order by id desc limit 10',(email,)).fetchall()
+                rows=conn.execute('select id,recipient,received_at,body,subject,html is not null,inline from uat_provider.mail where recipient=%s order by id desc limit 10',(email,)).fetchall()
             else:
-                rows=conn.execute('select recipient,received_at,body from uat_provider.mail order by id desc limit 15').fetchall()
-        mails=''.join('<article><p><b>'+escape(r)+'</b> lúc '+escape(at.astimezone().strftime('%H:%M:%S %d/%m/%Y'))+'</p><pre>'+escape(b)+'</pre></article>'
-                      for r,at,b in rows) or '<p>Chưa có thư.</p>'
+                rows=conn.execute('select id,recipient,received_at,body,subject,html is not null,inline from uat_provider.mail order by id desc limit 15').fetchall()
+        mails=''.join('<article><p><b>'+escape(r)+'</b> lúc '+escape(at.astimezone().strftime('%H:%M:%S %d/%m/%Y'))+
+                      ('<br>Tiêu đề: '+escape(subj) if subj else '')+
+                      ('<br><a href="/uat/mail/'+str(mid)+'" target="_blank" rel="noopener">Xem HTML</a>, ảnh nội tuyến: '+str(n) if has_html else '')+
+                      '</p><pre>'+escape(b)+'</pre></article>'
+                      for mid,r,at,b,subj,has_html,n in rows) or '<p>Chưa có thư.</p>'
         html=('<style>pre{white-space:pre-wrap;background:#f3f5fa;padding:10px;font-size:14px}article{border-top:1px solid #d5dae5;padding-top:6px}'
               'label{display:block;margin:8px 0 2px}input{font:inherit;padding:6px;width:100%;box-sizing:border-box}.ok{color:#1b5e20}.err{color:#b00020}'
               'section{margin-bottom:32px}</style>'
@@ -331,7 +357,7 @@ if __name__=='__main__':
     private=ThreadingHTTPServer(('127.0.0.1',9539),Handler)
     public=ThreadingHTTPServer(('127.0.0.1',9541),Handler)
     public.socket=tls().wrap_socket(public.socket,server_side=True)
-    smtp=Controller(Mailbox(),hostname='127.0.0.1',port=9540,data_size_limit=65536)
+    smtp=Controller(Mailbox(),hostname='127.0.0.1',port=9540,data_size_limit=2*1024*1024)
     smtp.start()
     stop=Event()
     Thread(target=reconcile_gateway,args=(stop,),daemon=True).start()

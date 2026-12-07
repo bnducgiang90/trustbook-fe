@@ -13,7 +13,7 @@ def merge(root, runner, admin, role, cfg):
     env=dict(os.environ,PGHOST='127.0.0.1',PGPORT='5433',PGDATABASE=source_db,
              PGUSER=role,PGPASSWORD=cfg['db_password'],PGOPTIONS='-c default_transaction_read_only=on',PGCLIENTENCODING='UTF8')
     def migrate(dest):
-        for name in ('uat-workflow.sql', 'commerce-v2.sql'):
+        for name in ('uat-workflow.sql', 'commerce-v2.sql', 'commerce-v3.sql'):
             script=(runner['BE']/'src/main/resources/db'/name).read_text(encoding='utf-8')
             dest.execute('\n'.join(line for line in script.splitlines() if line.strip() not in ('BEGIN;','COMMIT;')))
         dest.execute("""insert into purchase.period(mst,month,is_open)
@@ -41,6 +41,18 @@ def merge(root, runner, admin, role, cfg):
         dest.execute(sql.SQL('grant select,insert,update on commerce.quote,commerce.operator,commerce.receipt_case,commerce.plan_copy to {}').format(app))
         dest.execute(sql.SQL('grant select,insert on commerce.ops_log to {}').format(app))
         dest.execute(sql.SQL('grant usage on sequence commerce.ops_log_id_seq to {}').format(app))
+        # commerce-v3.sql: signup limits, receiving accounts, transfer reports and entries, mail queue.
+        dest.execute(sql.SQL('grant select,insert,update on commerce.bank_account,commerce.payment_claim,commerce.payment_entry,commerce.refund,commerce.mail_outbox,commerce.mail_bounce,commerce.billing_profile,commerce.notice_read to {}').format(app))
+        dest.execute(sql.SQL('grant select,insert on commerce.payment_file,commerce.payment_entry_file to {}').format(app))
+        dest.execute(sql.SQL('grant select,insert,delete on commerce.rate_event to {}').format(app))
+        dest.execute(sql.SQL('grant usage on sequence commerce.mail_outbox_id_seq to {}').format(app))
+        # The local mailbox keeps the HTML part and the number of inline images of each mail.
+        dest.execute('alter table uat_provider.mail add column if not exists html text')
+        dest.execute('alter table uat_provider.mail add column if not exists inline integer not null default 0')
+        dest.execute('alter table uat_provider.mail add column if not exists subject text')
+        # UAT receives with a real NAPAS BIN so the QR can be scanned; the account number stays a test number.
+        dest.execute("update commerce.bank_account set bin='970436' where state='active' and bin is null")
+        dest.execute("update commerce.orders o set bank_bin=b.bin,bank_account_id=b.id from commerce.bank_account b where b.state='active' and o.bank_bin is null and o.state in ('pending','confirming')")
         dest.execute(sql.SQL('grant insert on public.tblchungtu_dtl_xuatvattu,public.tblchungtu_dtl_hoadon_banra,public.tblchungtu_dtl_tangtaisan,public.tblchungtu_dtl_giamtaisan,public.tblchungtu_dtl_khaohao to {}').format(app))
     def ident_list(names):
         return sql.SQL(',').join(map(sql.Identifier,names))

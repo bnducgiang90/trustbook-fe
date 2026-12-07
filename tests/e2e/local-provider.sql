@@ -14,7 +14,8 @@ INSERT INTO uat_provider.tax VALUES
     ('0000000001-001','Chi nhánh Minh An UAT','8 Phố Cảng, Hải Phòng','active');
 CREATE TABLE uat_provider.mail (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, recipient text NOT NULL,
-    body text NOT NULL, received_at timestamptz NOT NULL DEFAULT now());
+    body text NOT NULL, received_at timestamptz NOT NULL DEFAULT now(),
+    html text, inline integer NOT NULL DEFAULT 0, subject text);
 CREATE TABLE uat_provider.gateway (
     id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), order_id uuid NOT NULL REFERENCES commerce.orders,
     amount bigint NOT NULL CHECK(amount>0), reference text NOT NULL, expires timestamptz NOT NULL,

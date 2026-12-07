@@ -141,12 +141,12 @@ def main():
             invoice_key = secrets.token_urlsafe(32)
             hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
             run(psql + ['-v', 'app_hash=' + hashed], database, (HERE/'portal-fixture.sql').read_text(encoding='utf-8'))
-            for migration in ['purchase-workflow.sql', 'purchase-ledger.sql','uat-workflow.sql','commerce-v2.sql']:
+            for migration in ['purchase-workflow.sql', 'purchase-ledger.sql','uat-workflow.sql','commerce-v2.sql','commerce-v3.sql']:
                 run(psql, database, (BE/'src/main/resources/db'/migration).read_text(encoding='utf-8'))
             run(psql, database, (HERE/'commerce-fixture.sql').read_text(encoding='utf-8'))
             db.update(url=f'jdbc:postgresql://127.0.0.1:{pg}/postgres', username='qn_test', password=db_password)
             app['database']['connections'] = [db]
-            app.setdefault('trustbook',{}).update({'provisioning-delay-ms':400,'provisioning-initial-ms':1000})
+            app.setdefault('trustbook',{}).update({'provisioning-delay-ms':400,'provisioning-initial-ms':1000,'service-mail':True,'mail-code-poll-ms':500,'mail-poll-ms':2000,'code-ip-limit':500})
             app['spring'].pop('config', None)
             app['server'].update(address='127.0.0.1', port=int(api))
             app['app']['jwt']['secret'] = base64.b64encode(secrets.token_bytes(48)).decode()

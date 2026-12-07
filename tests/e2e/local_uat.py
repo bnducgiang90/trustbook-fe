@@ -44,14 +44,14 @@ def application():
     return app, db
 
 
-def init():
+def init(rewrite_login=False):
     from import_qn_uat import merge
     ROOT.mkdir(parents=True, exist_ok=True)
     _, db = application()
     merge(ROOT,runner,runner['clone_connection'](db),ROLE,settings())
     with connect(settings()) as conn:
         conn.execute('select imported_at from uat_provider.qn_import')
-    if not LOGIN.exists():
+    if not LOGIN.exists() or rewrite_login:
         write_login()
 
 
@@ -59,8 +59,8 @@ def write_login():
     password=(SEED/'login.txt').read_text(encoding='ascii').strip()
     LOGIN.write_text(f"""TrustBook UAT local · {WEB}/#/tai-khoan-dich-vu
 Đăng nhập kế toán qua liên kết trên màn hình mua gói. MST 9900000001, năm 2026.
-account_e2e · PO/chủ bốn gói, người lập phiếu
-commerce_reviewer · duyệt phiếu Basic, kế toán đại lý phụ trách khách A
+account_e2e · PO/chủ bốn gói, người lập phiếu, người vận hành ghi nhận chuyển khoản
+commerce_reviewer · duyệt phiếu Basic, kế toán đại lý phụ trách khách A, người duyệt thanh toán
 Đăng nhập theo email ở màn hình tài khoản mua dịch vụ:
 client-a@example.test · đại diện khách A (9900001014)
 client-b@example.test · đại diện khách B (9900001015)
@@ -81,7 +81,8 @@ def serve():
     app['database']['connections']=[db]
     app['spring'].pop('config',None)
     app['server'].update(address='127.0.0.1',port=8093)
-    app.setdefault('trustbook',{})['service-mail']=True
+    # Every local scenario calls from 127.0.0.1, so the per-IP code limit is raised; the per-email limit stays.
+    app.setdefault('trustbook',{}).update({'service-mail':True,'mail-poll-ms':3000,'mail-code-poll-ms':1000,'code-ip-limit':500})
     app.setdefault('logging',{})['level']={'root':'WARN'}
     app['app']['jwt']['secret']=base64.b64encode(cfg['jwt'].encode()).decode()
     config = ROOT/'local.yaml'
@@ -90,7 +91,11 @@ def serve():
                TRUSTBOOK_ENROLLMENT_KEY=cfg['enrollment'], TRUSTBOOK_INVOICE_KEY=cfg['invoice'],
                TRUSTBOOK_ADAPTER_URL='http://127.0.0.1:9539', TRUSTBOOK_ADAPTER_TOKEN=cfg['adapter'],
                TRUSTBOOK_GATEWAY_HOST='127.0.0.1', SPRING_MAIL_HOST='127.0.0.1', SPRING_MAIL_PORT='9540',
-               TRUSTBOOK_MAIL_FROM='trustbook@example.test', TRUSTBOOK_SERVICE_MAIL='true')
+               TRUSTBOOK_MAIL_FROM='trustbook@example.test', TRUSTBOOK_SERVICE_MAIL='true',
+               TRUSTBOOK_COMPANY_NAME='Công ty TNHH TrustBook (UAT)', TRUSTBOOK_COMPANY_TAX='0000000000',
+               TRUSTBOOK_COMPANY_ADDRESS='Địa chỉ thử nghiệm', TRUSTBOOK_COMPANY_HOTLINE='0900 000 000',
+               TRUSTBOOK_COMPANY_SUPPORT='hotro@example.test', TRUSTBOOK_OPS_MAIL='vanhanh@example.test',
+               TRUSTBOOK_MAIL_REPLY_TO='hotro@example.test')
     java = str(Path(env['JAVA_HOME'])/'bin/java') if env.get('JAVA_HOME') else 'java'
     children=[]
     def start(args, cwd, log):
@@ -131,22 +136,28 @@ def serve():
 if __name__=='__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=['init','serve','stop','inbox','transfer','approve-book','handover','replace-invoice','confirm-recovery'])
+    p.add_argument('action',choices=['init','serve','stop','inbox','mail','transfer','approve-book','handover','replace-invoice','confirm-recovery'])
     p.add_argument('values',nargs='*',help='inbox EMAIL | transfer REFERENCE AMOUNT MEMO | approve-book UUID EVIDENCE')
+    p.add_argument('--after',type=int,default=0,help='mail: only mail with a larger id')
+    p.add_argument('--template',help='mail: template code such as E05 (matched on the subject)')
+    p.add_argument('--rewrite-login',action='store_true',help='init: write the login file again (it is kept by default)')
     args=p.parse_args()
     if args.action=='init':
-        init()
+        init(args.rewrite_login)
         print(DB,'5433', LOGIN)
     elif args.action=='serve':
         serve()
     elif args.action=='stop':
         (ROOT/'stop').touch()
-    elif args.action=='inbox':
+    elif args.action in ('inbox','mail'):
         if len(args.values)!=1:
-            p.error('inbox requires a test email address')
-        with connect(settings()) as conn:
-            for at,body in conn.execute('select received_at,body from uat_provider.mail where recipient=%s order by id desc limit 1',(args.values[0].lower(),)):
-                print(at,body)
+            p.error(args.action+' requires a test email address')
+        from uat_mail import wait_mail
+        found=wait_mail(args.values[0],args.template,args.after or None)
+        if args.action=='mail':
+            print(json.dumps({k:found[k] for k in ('id','subject','body','inline')},ensure_ascii=False))
+        else:
+            print(found['at'],found['body'])
     else:
         from datetime import datetime,timezone
         from urllib.request import Request,urlopen

@@ -38,11 +38,12 @@ const styled = [
   'src/views/portal/OpeningWarning.vue',
   'src/layout/components/SubscriptionBanner.vue',
   'src/views/purchases/purchase.scss',
-  'src/views/danhmucchung/dm-taikhoan/index.vue'
+  'src/views/danhmucchung/dm-taikhoan/index.vue',
+  'src/views/commerce/ops/MailTemplates.vue'
 ]
 
 // Screens whose copy was rewritten in this pass; the remaining portal copy keeps its separators for now.
-const copy = ['src/layout/components/Sidebar/Logo.vue', 'src/views/login/index.vue', 'src/views/login/LedgerTrace.vue', 'src/views/error-page/404.vue', 'src/views/error-page/401.vue']
+const copy = ['src/views/commerce/ops/MailTemplates.vue', 'src/layout/components/Sidebar/Logo.vue', 'src/views/login/index.vue', 'src/views/login/LedgerTrace.vue', 'src/views/error-page/404.vue', 'src/views/error-page/401.vue']
 
 test('màu chủ đạo của portal là Mực xanh', () => {
   expect(read('src/styles/element-variables.scss')).toMatch(/\$--color-primary:\s*#1B2E6E/i)

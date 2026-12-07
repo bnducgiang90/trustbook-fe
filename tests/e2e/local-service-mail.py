@@ -25,10 +25,10 @@ with connect(settings()) as db:
 root='/commerce/workspaces/'+ws
 order=http('POST',root+'/orders',token,data=dict(requestId=str(uuid.uuid4()),plan='Basic',months=1,version='uat-1',termsVersion='uat-v1',consent=True,
     buyer='Công ty SMTP UAT',taxCode='0000000001',address='Địa chỉ thử',email=email,total=499000))
-key='order-'+order['id']
+key='order-'+order['id']+':'+email.lower()
 def status():
     with connect(settings()) as db:
-        return db.execute('select attempts,sent_at from commerce.notice_mail where workspace=%s and event_key=%s',(ws,key)).fetchone()
+        return db.execute('select attempts,sent_at from commerce.mail_outbox where event_key=%s',(key,)).fetchone()
 for _ in range(25):
     attempts,sent=status()
     if attempts:break
@@ -37,7 +37,7 @@ assert attempts==1 and sent is None
 read=http('GET',root,token)
 assert len(read['orders'])==1 and read['orders'][0]['state']=='pending'
 assert any(n['order_id']==order['id'] for n in read['notices'])
-for _ in range(80):
+for _ in range(100):
     attempts,sent=status()
     if sent:break
     time.sleep(1)
