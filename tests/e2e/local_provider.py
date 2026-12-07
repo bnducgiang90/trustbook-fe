@@ -132,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
             if not secrets.compare_digest(self.headers.get('Authorization',''),'Bearer '+cfg['adapter']):
                 return self.reply(403)
             return self.adapter()
+        if self.path=='/uat' or self.path.startswith('/uat?') or self.path=='/uat/transfer':
+            return self.tools()
         match=re.fullmatch(r'/(pay|invoice|replacement)/([0-9a-f-]{36})(\.xml)?',self.path)
         if not match:
             return self.reply(404)
@@ -166,6 +168,51 @@ class Handler(BaseHTTPRequestHandler):
         if kind=='pay':
             return self.payment(oid)
         return self.reply(405)
+
+    # Manual UAT tools: read the local mailbox and send a simulated bank transfer, so testers need no terminal.
+    def tools(self):
+        note=''
+        if self.command=='POST':
+            if self.path!='/uat/transfer' or self.headers.get('Origin')!=MOCK:
+                return self.reply(403)
+            size=int(self.headers.get('Content-Length',0))
+            if not 0<size<2000:
+                return self.reply(400)
+            form={k:v[0].strip() for k,v in parse_qs(self.rfile.read(size).decode('utf-8')).items()}
+            amount=int(form.get('amount','0').replace('.','').replace(',','') or 0)
+            memo=form.get('memo','')
+            ref=form.get('reference') or 'WEB-'+secrets.token_hex(4).upper()
+            if amount<=0 or not memo:
+                note='<p class="err">Nhập số tiền lớn hơn 0 và nội dung chuyển khoản.</p>'
+            else:
+                try:
+                    state=api('settlements','POST','X-Settlement-Key','settlement',{'source':'uat-bank-manual','reference':ref,
+                              'amount':amount,'memo':memo,'sourceAt':datetime.now(timezone.utc).isoformat()})['state']
+                    text={'allocated':'Đã ghi vào đơn. Dịch vụ kích hoạt trong khoảng 30 giây.',
+                          'review':'Giao dịch không khớp đơn, đã vào hàng chờ Đối soát của vận hành.'}.get(state,state)
+                    note='<p class="ok">Tham chiếu <b>'+escape(ref)+'</b>, '+f'{amount:,}'.replace(',','.')+' VND. '+escape(text)+'</p>'
+                except OSError as error:
+                    note='<p class="err">Không gửi được giao dịch: '+escape(str(error))+'</p>'
+        email=parse_qs(self.path.partition('?')[2]).get('email',[''])[0].strip().lower()
+        with connect(cfg) as conn:
+            if email:
+                rows=conn.execute('select recipient,received_at,body from uat_provider.mail where recipient=%s order by id desc limit 10',(email,)).fetchall()
+            else:
+                rows=conn.execute('select recipient,received_at,body from uat_provider.mail order by id desc limit 15').fetchall()
+        mails=''.join('<article><p><b>'+escape(r)+'</b> lúc '+escape(at.astimezone().strftime('%H:%M:%S %d/%m/%Y'))+'</p><pre>'+escape(b)+'</pre></article>'
+                      for r,at,b in rows) or '<p>Chưa có thư.</p>'
+        html=('<style>pre{white-space:pre-wrap;background:#f3f5fa;padding:10px;font-size:14px}article{border-top:1px solid #d5dae5;padding-top:6px}'
+              'label{display:block;margin:8px 0 2px}input{font:inherit;padding:6px;width:100%;box-sizing:border-box}.ok{color:#1b5e20}.err{color:#b00020}'
+              'section{margin-bottom:32px}</style>'
+              '<section><h2>Chuyển khoản ngân hàng giả lập</h2>'+note+
+              '<form method="post" action="/uat/transfer">'
+              '<label>Số tiền (VND)</label><input name="amount" required inputmode="numeric">'
+              '<label>Nội dung chuyển khoản (ghi mã đơn TB... để khớp đơn, ghi khác để vào hàng chờ đối soát)</label><input name="memo" required>'
+              '<label>Mã tham chiếu ngân hàng (bỏ trống để tự tạo)</label><input name="reference">'
+              '<p><button>Gửi giao dịch</button></p></form></section>'
+              '<section><h2>Hộp thư thử</h2><form method="get" action="/uat"><label>Lọc theo email</label>'
+              '<input name="email" value="'+escape(email)+'"><p><button>Xem thư</button> <a href="/uat">Tất cả thư mới nhất</a></p></form>'+mails+'</section>')
+        return self.page('Công cụ UAT',html)
 
     def adapter(self):
         if self.command=='GET' and re.fullmatch(r'/tax/[0-9-]{10,14}',self.path):
