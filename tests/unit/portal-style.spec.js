@@ -8,7 +8,9 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 
 const FORBIDDEN_HEX = ['#6366F1', '#7C3AED', '#8B5CF6', '#5B3FC4', '#2563EB', '#3B82F6', '#10B981', '#F8FAFC', '#F5F8FC', '#E2E8F0',
   // Old portal teal and the Element UI default blue, replaced by the brand ink.
-  '#0F766E', '#409EFF', '#304156', '#1F2D3D']
+  '#0F766E', '#409EFF', '#304156', '#1F2D3D',
+  // Tinted notice fills (PO feedback 07/12: read as AI-made).
+  '#FFF1E8', '#F7C9B0']
 
 function hueAndSaturation(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -32,7 +34,11 @@ const styled = [
   'src/views/error-page/401.vue',
   'src/views/error-page/error-page.scss',
   'src/views/nhapchungtu/index.vue',
-  'src/components/TablePopup/index.vue'
+  'src/components/TablePopup/index.vue',
+  'src/views/portal/OpeningWarning.vue',
+  'src/layout/components/SubscriptionBanner.vue',
+  'src/views/purchases/purchase.scss',
+  'src/views/danhmucchung/dm-taikhoan/index.vue'
 ]
 
 // Screens whose copy was rewritten in this pass; the remaining portal copy keeps its separators for now.

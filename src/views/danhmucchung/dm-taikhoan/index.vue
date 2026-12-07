@@ -921,9 +921,11 @@ export default {
 }
 /* Tùy chỉnh màu nền và màu chữ cho el-tag info plain nổi bật hơn */
 :deep(.el-tag--info.is-plain) {
-  background-color: #FFF1E8 !important; /* cam nhạt nổi bật */
-  color: var(--tb-seal-text) !important; /* cam đậm cho text */
-  border-color: #F7C9B0 !important;
+  /* Chữ thuần màu son, không nền, để không thành nhãn tô màu. */
+  background-color: transparent !important;
+  color: var(--tb-seal-text) !important;
+  border-color: transparent !important;
+  padding: 0 !important;
   font-weight: bold;
   font-size: 15px;
 }

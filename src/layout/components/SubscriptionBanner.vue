@@ -1,7 +1,7 @@
 <template>
   <div v-if="banner && !dismissed" class="tb-sub-banner" :class="'is-' + banner.tone" role="status">
     <span v-if="banner.tone === 'warn'">
-      Gói {{ status.plan }} của đơn vị này hết hạn lúc {{ when(banner.ends) }}, còn {{ banner.daysLeft }} ngày.
+      <strong class="tb-sub-banner__lede">Sắp hết hạn.</strong> Gói {{ status.plan }} của đơn vị này hết hạn lúc {{ when(banner.ends) }}, còn {{ banner.daysLeft }} ngày.
       Sau thời điểm đó sổ chuyển sang chỉ đọc.
     </span>
     <span v-else-if="banner.exportOpen">
@@ -50,7 +50,8 @@ export default {
 
 <style scoped>
 .tb-sub-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 16px; font-size: 14px; }
-.tb-sub-banner.is-warn { background: #FFF1E8; color: #7C2D12; border-bottom: 1px solid #F7C9B0; }
+.tb-sub-banner.is-warn { background: var(--tb-surface); color: var(--tb-ink); border-bottom: 1px solid var(--tb-line); }
+.tb-sub-banner__lede { color: var(--tb-seal-text); font-weight: 700; }
 .tb-sub-banner.is-expired { background: #13235A; color: #fff; border-bottom: 3px solid #EF5A24; }
 .tb-sub-banner__actions { display: inline-flex; align-items: center; gap: 12px; }
 .tb-sub-banner a { font-weight: 700; color: inherit; text-decoration: underline; }

@@ -17,7 +17,7 @@
         <dl>
           <div v-for="row in group.rows" :key="row.label">
             <dt>{{ row.label }}</dt>
-            <dd><span class="tb-pill" :class="row.cells[tab].kind">{{ row.cells[tab].t }}</span></dd>
+            <dd><span class="tb-mark" :class="row.cells[tab].kind">{{ row.cells[tab].t }}</span></dd>
           </div>
         </dl>
       </section>
@@ -34,7 +34,7 @@
           <tr><th scope="rowgroup" colspan="5" class="tb-compare__group">{{ group.name }}</th></tr>
           <tr v-for="row in group.rows" :key="row.label">
             <th scope="row">{{ row.label }}</th>
-            <td v-for="(cell, index) in row.cells" :key="index"><span class="tb-pill" :class="cell.kind">{{ cell.t }}</span></td>
+            <td v-for="(cell, index) in row.cells" :key="index"><span class="tb-mark" :class="cell.kind">{{ cell.t }}</span></td>
           </tr>
         </tbody>
       </table>
@@ -83,12 +83,12 @@ thead th { position: sticky; top: 0; z-index: 1; background: var(--tb-primary); 
 .tb-compare__dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; background: var(--tb-seal); }
 tbody th[scope="row"] { font-weight: 500; }
 .tb-compare__group { background: var(--tb-bg-2); padding: 8px 16px; font-size: 14px; font-weight: 800; }
-.tb-pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 13px; font-weight: 600; line-height: 20px; }
-.tb-pill.inc { background: var(--tb-ok-bg); color: var(--tb-ok); }
-.tb-pill.quote { background: #EEF2FB; color: var(--tb-primary); }
-.tb-pill.no { background: #F1F2F4; color: var(--tb-ink-2); }
-.tb-pill.pending { background: #FFF1E8; color: #9A3412; }
-.tb-pill.text { background: transparent; padding: 0; color: var(--tb-ink); font-weight: 400; font-size: 14px; }
+/* Cells read like a price list: plain text, no tinted chips. Weight and ink carry the meaning. */
+.tb-mark { font-size: 14px; line-height: 1.5; color: var(--tb-ink); }
+.tb-mark.inc { color: var(--tb-ok); font-weight: 600; }
+.tb-mark.quote { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tb-mark.no { color: var(--tb-ink-2); }
+.tb-mark.pending { color: var(--tb-seal-text, #C9461C); font-weight: 500; }
 .tb-compare__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 2px solid var(--tb-primary); border-radius: var(--tb-radius); overflow: hidden; }
 .tb-compare__tabs button { min-height: 44px; border: 0; border-right: 1px solid var(--tb-line); background: #fff; color: var(--tb-ink); font: inherit; font-weight: 700; cursor: pointer; }
 .tb-compare__tabs button:last-child { border-right: 0; }

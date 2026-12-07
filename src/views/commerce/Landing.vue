@@ -124,7 +124,7 @@ export default {
 .tb-pricing__rule { width: 280px; max-width: 70%; margin-top: 14px; }
 .tb-pricing__lead { margin: 14px 0 0; color: var(--tb-ink-2); font-size: 17px; }
 .tb-pricing__error { margin: 16px 0 0; color: #9A3412; font-weight: 700; }
-.tb-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding: 12px 16px; background: #FFF1E8; border: 1px solid #F7C9B0; border-radius: var(--tb-radius); color: #7C2D12; }
+.tb-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding: 12px 16px; background: #fff; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); color: var(--tb-ink); }
 .tb-pricing__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 16px; align-items: stretch; margin-top: 32px; }
 .tb-pricing__note { margin: 18px 0 0; font-size: 14px; color: var(--tb-ink-2); }
 .tb-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 32px; border-radius: var(--tb-radius); background: var(--tb-primary); color: #fff; }

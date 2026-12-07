@@ -245,10 +245,11 @@
   }
   .error {
     margin: 14px 0;
-    padding: 12px;
-    border-left: 3px solid #C9461C;
-    color: #7C2D12;
-    background: #FFF1E8;
+    padding: 12px 16px;
+    border: 1px solid var(--tb-line, #D5DAE5);
+    border-radius: var(--tb-radius, 6px);
+    color: #B42318;
+    background: var(--tb-surface, #fff);
     .back { color: inherit; text-decoration: underline; }
   }
   .receipt-fields {

@@ -1,6 +1,6 @@
 <template>
   <div v-if="difference" class="tb-opening-warning" role="alert">
-    Số dư đầu kỳ chưa cân: tổng Nợ trừ Có các tài khoản chi tiết lệch {{ difference }} đồng<span v-if="others">, thêm {{ others }} dòng ngoại lệ khác</span>.
+    <strong class="tb-opening-warning__lede">Số dư đầu kỳ chưa cân.</strong> Tổng Nợ trừ Có các tài khoản chi tiết lệch {{ difference }} đồng<span v-if="others">, thêm {{ others }} dòng ngoại lệ khác</span>.
     Số đầu kỳ trên bảng cân đối và báo cáo có thể sai cho tới khi sửa.
     <router-link to="/portal/openingcheck">Xem đối chiếu đầu kỳ</router-link>
   </div>
@@ -33,6 +33,7 @@ export default {
 </script>
 
 <style scoped>
-.tb-opening-warning { margin: 0 0 12px; padding: 10px 14px; background: #FFF1E8; border: 1px solid #F7C9B0; border-radius: 6px; color: #7C2D12; font-size: 14px; }
-.tb-opening-warning a { font-weight: 700; color: inherit; text-decoration: underline; }
+.tb-opening-warning { margin: 0 0 12px; padding: 12px 16px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-radius: var(--tb-radius); color: var(--tb-ink); font-size: 14px; line-height: 1.6; }
+.tb-opening-warning__lede { color: var(--tb-seal-text); font-weight: 700; }
+.tb-opening-warning a { font-weight: 600; color: var(--tb-link); text-decoration: underline; }
 </style>

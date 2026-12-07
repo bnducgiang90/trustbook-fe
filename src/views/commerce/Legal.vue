@@ -2,7 +2,7 @@
   <public-layout>
     <article class="tb-container tb-legal">
       <nav aria-label="Vị trí trang" class="tb-crumb"><router-link to="/trang-chu">Trang chủ</router-link> / {{ doc.title }}</nav>
-      <p class="tb-legal__draft" role="note">Bản dự thảo, đang chờ pháp chế duyệt. Nội dung có thể thay đổi trước khi áp dụng chính thức.</p>
+      <p class="tb-legal__draft" role="note"><strong class="tb-legal__lede">Bản dự thảo.</strong> Đang chờ pháp chế duyệt. Nội dung có thể thay đổi trước khi áp dụng chính thức.</p>
       <h1>{{ doc.title }}</h1>
       <p class="tb-legal__meta">Cập nhật {{ doc.updated }}</p>
       <div class="tb-rule tb-legal__rule" aria-hidden="true" />
@@ -34,7 +34,8 @@ export default {
 <style scoped>
 .tb-legal { max-width: 860px; padding-top: 40px; padding-bottom: 88px; }
 .tb-crumb { font-size: 14px; color: var(--tb-ink-2); }
-.tb-legal__draft { margin: 16px 0 0; padding: 10px 14px; background: #FFF1E8; border: 1px solid #F7C9B0; border-radius: var(--tb-radius); color: #7C2D12; font-weight: 600; font-size: 14px; }
+.tb-legal__draft { margin: 16px 0 0; padding: 10px 14px; background: #fff; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); color: var(--tb-ink); font-size: 14px; }
+.tb-legal__lede { color: var(--tb-seal-text); font-weight: 700; }
 h1 { margin: 20px 0 0; font-size: clamp(30px, 4vw, 44px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .tb-legal__meta { margin: 8px 0 0; color: var(--tb-ink-2); }
 .tb-legal__rule { width: 220px; margin-top: 14px; }

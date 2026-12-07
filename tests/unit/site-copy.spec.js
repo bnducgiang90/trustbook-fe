@@ -30,7 +30,9 @@ function hueAndSaturation(hex) {
   return { h, s }
 }
 
-const FORBIDDEN_HEX = ['#6366F1', '#7C3AED', '#8B5CF6', '#5B3FC4', '#2563EB', '#3B82F6', '#10B981', '#F8FAFC', '#F5F8FC', '#E2E8F0']
+const FORBIDDEN_HEX = ['#6366F1', '#7C3AED', '#8B5CF6', '#5B3FC4', '#2563EB', '#3B82F6', '#10B981', '#F8FAFC', '#F5F8FC', '#E2E8F0',
+  // Tinted notice and chip fills (PO feedback 07/12: read as AI-made). Notices use a ruled box and a run-in heading.
+  '#FFF1E8', '#F7C9B0', '#F1F2F4']
 
 // The portal app also uses the tb- prefix in global CSS (src/styles/portal.scss etc.).
 // A shared class name leaks portal layout into the public site, so names must not overlap.
