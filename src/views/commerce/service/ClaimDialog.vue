@@ -98,4 +98,5 @@ export default {
 .svc-btn { min-height: 44px; padding: 8px 18px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .svc-btn:disabled { opacity: .55; }
 .svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
 </style>

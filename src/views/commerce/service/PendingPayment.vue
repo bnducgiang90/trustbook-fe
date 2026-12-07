@@ -112,6 +112,7 @@ export default {
 .svc-btn:hover:not(:disabled) { background: var(--tb-action-hover); }
 .svc-btn:disabled { opacity: .55; cursor: default; }
 .svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
 .svc-link { padding: 0; border: 0; background: none; color: var(--tb-link); font: inherit; text-decoration: underline; cursor: pointer; }
 .mono { font-family: var(--tb-mono); }
 .num { font-variant-numeric: tabular-nums; }

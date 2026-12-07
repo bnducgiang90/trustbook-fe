@@ -170,7 +170,13 @@ export default {
     expired() { return Date.parse(this.space.ends) <= Date.now() },
     url() { return '/commerce/workspaces/' + this.selected }
   },
-  watch: { plan() { this.consent = false }, months() { this.consent = false } },
+  watch: {
+    plan() { this.consent = false },
+    months() { this.consent = false },
+    // A link to another workspace or order while this page is open (mail link in the same tab, notice bell).
+    '$route.query.workspace'(id) { if (id && id !== this.selected) this.pickSpace(id) },
+    '$route.query.order'(id) { if (id && this.details) this.goOrder(id) }
+  },
   created() { this.reload(); this.fitDrawer(); window.addEventListener('resize', this.fitDrawer) },
   beforeDestroy() { window.removeEventListener('resize', this.fitDrawer) },
   methods: {
@@ -342,5 +348,6 @@ export default {
 .svc-btn { min-height: 40px; padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .svc-btn:disabled { opacity: .55; cursor: default; }
 .svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
 @media (max-width: 640px) { .svc { padding: 14px; } }
 </style>

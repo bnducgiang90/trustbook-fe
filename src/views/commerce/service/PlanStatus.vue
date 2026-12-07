@@ -61,6 +61,7 @@ export default {
 .svc-btn:hover:not(:disabled) { background: var(--tb-action-hover); }
 .svc-btn:disabled { opacity: .55; cursor: default; }
 .svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
 .svc-plan--empty { grid-template-columns: minmax(0, 1fr) auto; }
 .svc-plan--empty p { max-width: 640px; }
 @media (max-width: 760px) { .svc-plan, .svc-plan--empty { grid-template-columns: 1fr; } }

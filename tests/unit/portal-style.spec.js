@@ -104,3 +104,12 @@ describe.each(copy)('%s', file => {
     expect(read(file).match(/[—–−→·“”]|(?![©®])\p{Extended_Pictographic}/gu)).toBeNull()
   })
 })
+
+// Outline buttons must keep readable text on hover: a filled hover rule of .svc-btn would otherwise paint
+// the dark background under the dark label (PO feedback 07/12 on "Thanh toán qua cổng").
+describe.each(styled.filter(f => /commerce\/(service|Service)/.test(f)))('%s', file => {
+  test('nút viền có kiểu riêng khi rê chuột', () => {
+    const text = read(file)
+    if (/\.svc-btn:hover/.test(text) && /\.svc-btn--ghost \{/.test(text)) expect(text).toMatch(/\.svc-btn--ghost:hover/)
+  })
+})

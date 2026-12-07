@@ -118,6 +118,7 @@ export default {
 .svc-detail__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .svc-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
 .svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
 .svc-link { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--tb-link); font: inherit; text-decoration: underline; cursor: pointer; }
 .mono { font-family: var(--tb-mono); }
 .num { font-variant-numeric: tabular-nums; }

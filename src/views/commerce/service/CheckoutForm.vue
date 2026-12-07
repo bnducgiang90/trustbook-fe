@@ -143,6 +143,7 @@ legend { padding: 0 6px; font-weight: 700; font-size: 16px; }
 .svc-btn:hover:not(:disabled) { background: var(--tb-action-hover); }
 .svc-btn:disabled { opacity: .55; cursor: default; }
 .svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
 .svc-btn--wide { width: 100%; }
 .svc-checkout__side { position: sticky; top: 16px; }
 @media (max-width: 860px) {
