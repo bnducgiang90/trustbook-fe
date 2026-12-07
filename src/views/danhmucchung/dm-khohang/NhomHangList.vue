@@ -117,12 +117,12 @@
           <el-table-column label="Thao tác" width="190" align="center" :fixed="$store.getters.device === 'mobile' ? false : 'right'">
             <template slot-scope="scope">
               <template v-if="isEditing(scope.row)">
-                <el-button type="success" icon="el-icon-check" aria-label="Lưu" title="Lưu" circle size="mini" @click="saveEdit(scope.row)" />
+                <el-button type="primary" icon="el-icon-check" aria-label="Lưu" title="Lưu" circle size="mini" @click="saveEdit(scope.row)" />
                 <el-button type="danger" icon="el-icon-close" aria-label="Hủy" title="Hủy" circle size="mini" @click="cancelEdit" />
               </template>
               <template v-else-if="scope.row._isAddRow">
                 <el-tooltip content="Thêm nhóm" placement="top">
-                  <el-button aria-label="Thêm nhóm" type="success" icon="el-icon-plus" circle size="mini" @click="startAdd" />
+                  <el-button aria-label="Thêm nhóm" type="primary" icon="el-icon-plus" circle size="mini" @click="startAdd" />
                 </el-tooltip>
               </template>
               <template v-else>
@@ -138,7 +138,7 @@
                   />
                 </el-tooltip>
                 <el-tooltip content="Thêm vật tư" placement="top">
-                  <el-button aria-label="Thêm vật tư" type="success" icon="el-icon-box" circle size="mini" @click="goToAddVatTu(scope.row)" />
+                  <el-button aria-label="Thêm vật tư" type="primary" plain icon="el-icon-box" circle size="mini" @click="goToAddVatTu(scope.row)" />
                 </el-tooltip>
                 <el-tooltip content="Thêm tài sản" placement="top">
                   <el-button aria-label="Thêm tài sản" type="warning" icon="el-icon-office-building" circle size="mini" @click="goToAddTaiSan(scope.row)" />
@@ -174,7 +174,7 @@
             />
             <el-button type="primary" icon="el-icon-search" @click="handleVatTuPageChange(1)">Tìm kiếm</el-button>
           </div>
-          <el-button type="success" icon="el-icon-plus" @click="openVatTuForm(false)">Thêm mới</el-button>
+          <el-button type="primary" icon="el-icon-plus" @click="openVatTuForm(false)">Thêm mới</el-button>
         </div>
         
         <el-table
@@ -347,7 +347,7 @@
             />
             <el-button type="primary" icon="el-icon-search" @click="handleTaiSanPageChange(1)">Tìm kiếm</el-button>
           </div>
-          <el-button type="success" icon="el-icon-plus" @click="openTaiSanForm(false)">Thêm mới</el-button>
+          <el-button type="primary" icon="el-icon-plus" @click="openTaiSanForm(false)">Thêm mới</el-button>
         </div>
         
         <el-table

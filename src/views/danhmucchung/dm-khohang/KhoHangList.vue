@@ -73,12 +73,12 @@
           <el-table-column label="Thao tác" width="104" align="center" :fixed="$store.getters.device === 'mobile' ? false : 'right'">
             <template slot-scope="scope">
               <template v-if="isEditing(scope.row)">
-                <el-button type="success" icon="el-icon-check" aria-label="Lưu" title="Lưu" circle size="mini" @click="saveEdit(scope.row)" />
+                <el-button type="primary" icon="el-icon-check" aria-label="Lưu" title="Lưu" circle size="mini" @click="saveEdit(scope.row)" />
                 <el-button type="danger" icon="el-icon-close" aria-label="Hủy" title="Hủy" circle size="mini" @click="cancelEdit" />
               </template>
               <template v-else-if="scope.row._isAddRow">
                 <el-tooltip content="Thêm kho" placement="top">
-                  <el-button aria-label="Thêm kho" type="success" icon="el-icon-plus" circle size="mini" @click="startAdd" />
+                  <el-button aria-label="Thêm kho" type="primary" icon="el-icon-plus" circle size="mini" @click="startAdd" />
                 </el-tooltip>
               </template>
               <template v-else>

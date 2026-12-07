@@ -432,3 +432,15 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
   .tb-grid .tb-print-value { display:block; white-space:pre-wrap; }
 }
 .tb-print-value { display:none; }
+
+/* UI spec 11.5: no blurred shadows. Element UI lifts cards, fixed table columns and floating layers with blur;
+   the brand separates them with a ruled line instead. Floating layers are appended to body, so these stay top level. */
+.el-card, .el-card.is-always-shadow, .el-card.is-hover-shadow:hover { box-shadow: none; border-color: var(--tb-line); border-radius: var(--tb-radius); }
+.el-table__fixed, .el-table__fixed-right { box-shadow: none; }
+.el-table__fixed-right { border-left: 1px solid var(--tb-line); }
+.el-table__fixed { border-right: 1px solid var(--tb-line); }
+.el-select-dropdown, .el-dropdown-menu, .el-popover, .el-picker-panel, .el-autocomplete-suggestion, .el-cascader__dropdown,
+.el-message, .el-notification, .el-message-box, .el-dialog {
+  box-shadow: none;
+  border: 1px solid var(--tb-line);
+}

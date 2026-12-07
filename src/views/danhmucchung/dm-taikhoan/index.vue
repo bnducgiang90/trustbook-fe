@@ -12,7 +12,7 @@
           />
           <el-button type="primary" icon="el-icon-search" @click="handleSearch">Tìm kiếm</el-button>
         </div>
-        <el-button type="success" icon="el-icon-plus" @click="openCreateDialog">Thêm mới</el-button>
+        <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">Thêm mới</el-button>
       </div>
       <el-table
         :data="accounts"
@@ -242,7 +242,7 @@
             />
             <el-button type="primary" icon="el-icon-search" @click="handleSubAccountPageChange(1)">Tìm kiếm</el-button>
           </div>
-          <el-button type="success" icon="el-icon-plus" @click="openSubAccountForm(false)">Thêm mới</el-button>
+          <el-button type="primary" icon="el-icon-plus" @click="openSubAccountForm(false)">Thêm mới</el-button>
         </div>
         <!-- Tổng dư nợ/có đầu kỳ -->
         <el-table

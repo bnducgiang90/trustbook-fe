@@ -1,14 +1,11 @@
 <template>
   <div class="dm-khohang-layout">
-    <div class="page-header">
-      <div class="breadcrumb-wrap">
-        <el-breadcrumb separator="/">
-          <el-breadcrumb-item>Danh mục chung</el-breadcrumb-item>
-          <el-breadcrumb-item>Kho & Nhóm hàng</el-breadcrumb-item>
-        </el-breadcrumb>
+    <header class="tb-heading kho-heading">
+      <div>
+        <h1>Danh mục kho hàng</h1>
+        <p>Chọn một kho ở bảng trên để xem và sửa nhóm hàng của kho đó ở bảng dưới.</p>
       </div>
-      
-    </div>
+    </header>
     <!-- Top pane: Kho list -->
     <div class="top-pane" :style="{ height: topHeightPercent + '%' }">
       <KhoHangList
@@ -100,6 +97,7 @@ export default {
 .dm-khohang-layout {
   display: flex;
   height: 100%;
+  padding: 24px 32px;
   gap: 10px;
   flex-direction: column;
   /* Brand tokens */
@@ -110,30 +108,7 @@ export default {
   --th-bg-start: var(--tb-head);
   --th-bg-end: var(--tb-tint);
 }
-.page-header {
-  background: var(--surface);
-  border-radius: 12px;
-  padding: 12px 16px 8px 16px;
-  box-shadow: none;
-  margin-bottom: 6px;
-}
-.breadcrumb-wrap {
-  color: var(--muted);
-}
-.title-wrap {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-.title-wrap h2 {
-  margin: 6px 0 0 0;
-  font-weight: 700;
-  color: var(--brand-primary);
-}
-.title-wrap p {
-  margin: 8px 0 0 0;
-  color: var(--muted);
-}
+.kho-heading { margin-bottom: 8px; }
 .top-pane,
 .bottom-pane {
   display: flex;

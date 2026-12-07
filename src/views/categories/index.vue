@@ -48,7 +48,7 @@
                   style="margin-right: 10px;"
                 >Tìm kiếm</el-button>
                 <el-button
-                  type="success"
+                  type="primary"
                   icon="el-icon-plus"
                   :disabled="!metadata.columns"
                   @click="openDialog('create')"
