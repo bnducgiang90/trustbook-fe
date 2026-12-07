@@ -11,6 +11,10 @@
         <period-toggle v-model="months" />
       </div>
       <p v-if="error" role="alert" class="tb-pricing__error">{{ error }}</p>
+      <div v-if="pendingOrder" role="status" class="tb-pending">
+        <span>Bạn có đơn <strong>{{ pendingOrder.plan }} {{ pendingOrder.months }} tháng</strong> của {{ pendingOrder.workspace_name }} chờ thanh toán đến {{ time(pendingOrder.expires) }}.</span>
+        <router-link class="tb-btn tb-btn--primary" :to="{ path: '/portal/service', query: { workspace: pendingOrder.workspace, order: pendingOrder.id }}">Tiếp tục thanh toán</router-link>
+      </div>
     </section>
 
     <section class="tb-container" aria-label="Các gói">
@@ -57,6 +61,7 @@
 </template>
 
 <script>
+import request from '@/utils/request'
 import PublicLayout from './site/PublicLayout'
 import PeriodToggle from './site/PeriodToggle'
 import PlanCard from './site/PlanCard'
@@ -72,7 +77,7 @@ export default {
   components: { PublicLayout, PeriodToggle, PlanCard, CompareTable, ConsultDialog, FaqList },
   data() {
     const asked = Number(this.$route.query.months)
-    return { plans, pricingFaqs, offers: {}, months: CYCLES.includes(asked) ? asked : 1, loading: true, error: '', dialogOpen: false, consultPlan: '' }
+    return { plans, pricingFaqs, offers: {}, months: CYCLES.includes(asked) ? asked : 1, loading: true, error: '', dialogOpen: false, consultPlan: '', pendingOrder: null }
   },
   computed: {
     signedIn() { return Boolean(this.$store.getters.token) }
@@ -93,9 +98,19 @@ export default {
     } finally {
       this.loading = false
     }
+    // G06: remind a signed-in buyer of an order still waiting for payment.
+    if (this.signedIn) {
+      try {
+        const pending = await request.get('/commerce/pending', { localErrors: true })
+        this.pendingOrder = pending[0] || null
+      } catch {
+        this.pendingOrder = null
+      }
+    }
   },
   methods: {
-    openConsult(plan) { this.consultPlan = plan; this.dialogOpen = true }
+    openConsult(plan) { this.consultPlan = plan; this.dialogOpen = true },
+    time(value) { return new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) }
   }
 }
 </script>
@@ -109,6 +124,7 @@ export default {
 .tb-pricing__rule { width: 280px; max-width: 70%; margin-top: 14px; }
 .tb-pricing__lead { margin: 14px 0 0; color: var(--tb-ink-2); font-size: 17px; }
 .tb-pricing__error { margin: 16px 0 0; color: #9A3412; font-weight: 700; }
+.tb-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding: 12px 16px; background: #FFF1E8; border: 1px solid #F7C9B0; border-radius: var(--tb-radius); color: #7C2D12; }
 .tb-pricing__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 16px; align-items: stretch; margin-top: 32px; }
 .tb-pricing__note { margin: 18px 0 0; font-size: 14px; color: var(--tb-ink-2); }
 .tb-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 32px; border-radius: var(--tb-radius); background: var(--tb-primary); color: #fff; }

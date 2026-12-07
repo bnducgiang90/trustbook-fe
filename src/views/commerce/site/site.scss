@@ -84,6 +84,11 @@
   .el-dialog__title { font-family: var(--tb-font); font-weight: 800; color: var(--tb-ink); }
 }
 
+// Printing a contract or policy page prints the document only.
+@media print {
+  .tb-site .tb-header, .tb-site .tb-footer, .tb-site .tb-pricenote, .tb-site .tb-skip { display: none !important; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tb-site *, .tb-site *::before, .tb-site *::after { transition: none !important; }
 }

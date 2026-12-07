@@ -13,8 +13,9 @@ def merge(root, runner, admin, role, cfg):
     env=dict(os.environ,PGHOST='127.0.0.1',PGPORT='5433',PGDATABASE=source_db,
              PGUSER=role,PGPASSWORD=cfg['db_password'],PGOPTIONS='-c default_transaction_read_only=on',PGCLIENTENCODING='UTF8')
     def migrate(dest):
-        script=(runner['BE']/'src/main/resources/db/uat-workflow.sql').read_text(encoding='utf-8')
-        dest.execute('\n'.join(line for line in script.splitlines() if line.strip() not in ('BEGIN;','COMMIT;')))
+        for name in ('uat-workflow.sql', 'commerce-v2.sql'):
+            script=(runner['BE']/'src/main/resources/db'/name).read_text(encoding='utf-8')
+            dest.execute('\n'.join(line for line in script.splitlines() if line.strip() not in ('BEGIN;','COMMIT;')))
         dest.execute("""insert into purchase.period(mst,month,is_open)
             select p.mst,date '2026-12-01',true from purchase.unit p join commerce.unit c using(mst)
             where p.mst in ('9900000001','9900001013','9900001014') on conflict do nothing""")

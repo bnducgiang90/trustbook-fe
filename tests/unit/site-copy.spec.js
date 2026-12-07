@@ -6,9 +6,13 @@ const path = require('path')
 const root = path.resolve(__dirname, '../..')
 const files = [
   ...fs.readdirSync(path.join(root, 'src/views/commerce/site')).map(name => 'src/views/commerce/site/' + name),
+  ...fs.readdirSync(path.join(root, 'src/views/commerce/billing')).map(name => 'src/views/commerce/billing/' + name),
   'src/views/commerce/Landing.vue',
   'src/views/commerce/Home.vue',
-  'src/views/commerce/Solutions.vue'
+  'src/views/commerce/Solutions.vue',
+  'src/views/commerce/Contact.vue',
+  'src/views/commerce/Contract.vue',
+  'src/views/commerce/Legal.vue'
 ].filter(file => /\.(vue|js|scss)$/.test(file))
 
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')

@@ -57,6 +57,10 @@ const workRoutes = [
 
 export const constantRoutes = [
   { path:'/trang-chu', component:()=>import('@/views/commerce/Home'), hidden:true, meta:{title:'TrustBook Cloud, phần mềm kế toán',publicCommerce:true} },
+  { path:'/lien-he', component:()=>import('@/views/commerce/Contact'), hidden:true, meta:{title:'Liên hệ TrustBook Cloud',publicCommerce:true} },
+  { path:'/dieu-khoan', component:()=>import('@/views/commerce/Legal'), hidden:true, meta:{title:'Điều khoản sử dụng',publicCommerce:true,doc:'terms'} },
+  { path:'/chinh-sach-du-lieu', component:()=>import('@/views/commerce/Legal'), hidden:true, meta:{title:'Chính sách dữ liệu',publicCommerce:true,doc:'data'} },
+  { path:'/hop-dong/:version', component:()=>import('@/views/commerce/Contract'), hidden:true, meta:{title:'Hợp đồng dịch vụ TrustBook',publicCommerce:true} },
   { path:'/giai-phap/:audience', component:()=>import('@/views/commerce/Solutions'), hidden:true, meta:{title:'Giải pháp TrustBook',publicCommerce:true} },
   { path: '/tai-khoan-dich-vu', component: () => import('@/views/commerce/Account'), hidden:true, meta:{title:'Tài khoản mua dịch vụ'} },
   { path: '/goi-dich-vu', component: () => import('@/views/commerce/Landing'), hidden: true, meta: { title: 'Gói kế toán TrustBook' } },

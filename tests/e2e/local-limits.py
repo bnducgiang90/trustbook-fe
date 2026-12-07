@@ -37,7 +37,9 @@ def main():
     def book(mst):
         r=http('POST',root+'/book-requests',owner,data={'mst':mst,'name':'Đơn vị hạn mức '+mst,'mode':'sme','opened':'2026-12-01','email':address,'authorized':True})
         return r['id']
-    mst=lambda i:'99000'+str(90100+i)
+    # Fresh synthetic tax codes on every run, so the script can be repeated on the same database.
+    seed=900000000+uuid.uuid4().int%90000000
+    mst=lambda i:'9'+str(seed+i)[-9:]
     for i in range(units):review(book(mst(i)))
     with connect(settings()) as db:
         assert db.execute('select count(*) from commerce.unit where workspace=%s',(space,)).fetchone()[0]==units

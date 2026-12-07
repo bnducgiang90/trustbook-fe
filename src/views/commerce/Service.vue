@@ -16,7 +16,7 @@
     <template v-if="space && details">
       <section><h2>{{ space.name }}</h2><p>{{ space.plan || 'Chưa có thuê bao' }} <span v-if="space.ends">· Hết hạn {{ date(space.ends) }}</span></p>
         <p v-if="!canBill">{{ space.role==='member' ? 'Kế toán đơn vị được giao' : 'Quyền xem thông tin dịch vụ' }}</p>
-        <form v-if="canBill && !pending && offers.length" class="order" @submit.prevent="place">
+        <form v-if="canBill && !pending && offers.length" ref="orderForm" class="order" @submit.prevent="place">
           <h3>{{ space.plan ? 'Gia hạn cùng gói' : 'Đăng ký gói' }}</h3>
           <label>Gói<select v-model="plan" :disabled="!!space.plan"><option v-for="o in offers" :key="o.plan">{{ o.plan }}</option></select></label>
           <label>Chu kỳ<select v-model.number="months"><option v-for="m in [1,6,12]" :key="m" :value="m">{{ m }}</option></select></label>
@@ -29,7 +29,8 @@
             <p>Giá gốc {{ money(price.gross) }} · Giảm {{ money(price.discount) }} · {{ offer.tax_label }} {{ money(price.tax) }}</p>
             <strong>Tổng thanh toán {{ money(price.total) }}</strong>
             <details><summary>Hợp đồng {{ offer.terms_version }}</summary><p class="terms">{{ offer.terms }}</p>
-              <button type="button" @click="$refs.termsDialog.showModal()">Đọc hợp đồng toàn màn hình</button></details>
+              <button type="button" @click="$refs.termsDialog.showModal()">Đọc hợp đồng toàn màn hình</button>
+              <router-link :to="'/hop-dong/'+encodeURIComponent(offer.terms_version)" target="_blank">Mở hợp đồng ở trang riêng để in hoặc lưu</router-link></details>
             <dialog ref="termsDialog" class="contract-dialog"><h2>Hợp đồng {{ offer.terms_version }}</h2>
               <p>{{ buyer }} · {{ taxCode }} · {{ address }}</p><p>{{ plan }} · {{ months }} tháng · {{ money(price.total) }}</p>
               <p class="terms">{{ offer.terms }}</p><button type="button" @click="$refs.termsDialog.close()">Quay lại đơn hàng</button></dialog>
@@ -45,8 +46,17 @@
           <p v-if="o.replaces">Thay thế đơn {{ o.replaces }}</p>
           <p>Bên mua {{ o.buyer_name }} · Đã phân bổ {{ money(o.allocated) }}</p>
           <p v-if="o.state!=='pending'">Mã chuyển khoản {{ o.transfer_code }}</p>
-          <template v-if="o.state==='pending'"><p>Chuyển {{ money(o.total-o.allocated) }} đến {{ o.beneficiary }} · {{ o.bank_name }} · {{ o.bank_account }}</p>
-            <p>Nội dung chuyển khoản <strong>{{ o.transfer_code }}</strong> · Hạn {{ date(o.expires) }}</p>
+          <button v-if="o.state==='expired' && canBill && !pending" type="button" @click="recreate(o)">Tạo lại đơn</button>
+          <template v-if="o.state==='pending'"><p>Chuyển {{ money(o.total-o.allocated) }} đến {{ o.beneficiary }}</p>
+            <dl class="pay">
+              <div><dt>Số tiền cần chuyển</dt><dd class="num">{{ money(o.total-o.allocated) }}<copy-button :value="o.total-o.allocated" label="số tiền" /></dd></div>
+              <div><dt>Ngân hàng</dt><dd>{{ o.bank_name }}</dd></div>
+              <div><dt>Chủ tài khoản</dt><dd>{{ o.beneficiary }}</dd></div>
+              <div><dt>Số tài khoản</dt><dd class="mono">{{ o.bank_account }}<copy-button :value="o.bank_account" label="số tài khoản" /></dd></div>
+              <div><dt>Nội dung chuyển khoản</dt><dd><strong class="mono">{{ o.transfer_code }}</strong><copy-button :value="o.transfer_code" label="nội dung chuyển khoản" /></dd></div>
+              <div><dt>Hạn thanh toán</dt><dd>{{ date(o.expires) }}. <pay-countdown :expires="o.expires" /></dd></div>
+            </dl>
+            <p class="hint">Chỉ ghi đúng mã {{ o.transfer_code }} trong nội dung. Hệ thống tự nhận tiền khi ngân hàng báo về; bấm "Tôi đã chuyển khoản" chỉ để kiểm tra lại trạng thái.</p>
             <button type="button" @click="reload">Tôi đã chuyển khoản</button>
             <button v-if="canBill && gatewayEnabled" :disabled="busy" @click="gateway(o)">Thanh toán qua cổng</button>
             <button v-if="canBill && !o.allocated" :disabled="busy" @click="cancel(o)">Hủy đơn</button>
@@ -57,13 +67,31 @@
             <a v-if="o.lookup_url" :href="o.lookup_url" target="_blank" rel="noopener noreferrer">Tra cứu hóa đơn</a></p>
           <p v-for="a in (details.amendments || []).filter(a=>a.order_id===o.id)" :key="a.case_id">
             <a :href="a.lookup_url" target="_blank" rel="noopener noreferrer">Hóa đơn thay thế {{ a.reference }}</a> · Hóa đơn gốc {{ o.invoice_reference }}</p>
-          <details><summary>Hợp đồng đã chấp thuận</summary><p>{{ o.terms_version }} · {{ date(o.accepted_at) }}</p><p class="terms">{{ o.terms }}</p><button type="button" @click="contract(o)">Tải hợp đồng đã chấp thuận</button></details>
+          <details><summary>Hợp đồng đã chấp thuận</summary><p>{{ o.terms_version }} · {{ date(o.accepted_at) }}</p><p class="terms">{{ o.terms }}</p><button type="button" @click="contract(o)">Tải hợp đồng đã chấp thuận</button>
+            <router-link :to="'/hop-dong/'+encodeURIComponent(o.terms_version)" target="_blank">Mở phiên bản {{ o.terms_version }} ở trang riêng</router-link></details>
         </article>
         <h3 v-if="details.payments.length">Giao dịch</h3>
         <details v-if="details.notices && details.notices.length"><summary>Thông báo dịch vụ</summary>
           <p v-for="n in details.notices" :key="n.title+'-'+n.created_at">{{ n.title }} · {{ date(n.created_at) }} <button v-if="n.order_id" type="button" @click="goOrder(n.order_id)">Xem đơn liên quan</button></p></details>
-        <p v-for="p in details.payments" :key="p.source + p.reference">{{ p.reference }} · {{ money(p.amount) }} · {{ p.reason || 'Đã phân bổ' }}</p>
-        <details v-if="canBill"><summary>Yêu cầu hỗ trợ dịch vụ</summary>
+        <div v-if="details.payments.length" class="payments">
+          <table>
+            <thead><tr><th scope="col">Mã nguồn</th><th scope="col">Số tiền</th><th scope="col">Giờ tại nguồn</th><th scope="col">Giờ nhận</th><th scope="col">Phương thức</th><th scope="col">Nội dung</th><th scope="col">Trạng thái</th><th scope="col">Đơn</th><th scope="col"><span class="sr-only">Tra soát</span></th></tr></thead>
+            <tbody>
+              <tr v-for="p in details.payments" :key="p.source + p.reference">
+                <td class="mono">{{ p.reference }}</td>
+                <td class="num">{{ money(p.amount) }}</td>
+                <td>{{ date(p.source_at) }}</td>
+                <td>{{ date(p.received_at) }}</td>
+                <td>{{ payMethods[p.source] || p.source }}</td>
+                <td>{{ p.memo }}</td>
+                <td>{{ p.state==='allocated' ? 'Đã phân bổ ' + money(p.allocated) : 'Cần đối soát' + (p.reason ? ': ' + p.reason : '') }}</td>
+                <td class="mono">{{ p.transfer_code }}</td>
+                <td><button v-if="canBill" type="button" @click="reconcile(p)">Tra soát</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <details v-if="canBill" ref="supportBox"><summary>Yêu cầu hỗ trợ dịch vụ</summary>
           <form class="order" @submit.prevent="support"><label>Loại yêu cầu<select v-model="caseType"><option value="reconcile">Đối soát</option><option value="change">Đổi gói</option><option value="refund">Hoàn tiền</option><option value="invoice">Điều chỉnh hóa đơn</option><option value="handover">Bàn giao khách</option><option v-if="space.role==='owner' && expired" value="retention">Yêu cầu xử lý dữ liệu sau hết hạn</option></select></label>
           <label v-if="caseType==='invoice'">Hóa đơn cần điều chỉnh<select v-model="invoiceOrder" required>
             <option v-for="o in details.orders.filter(o=>o.invoice_state==='issued')" :key="o.id" :value="o.id">{{ o.invoice_reference }} · {{ o.transfer_code }}</option></select></label>
@@ -74,8 +102,12 @@
               <button :disabled="busy">{{ {open:'Nhận xử lý',working:'Hoàn tất xử lý',resolved:'Mở lại'}[c.state] }}</button></form></article></details>
       </section>
       <section v-if="space.plan"><h2>Thiết lập đơn vị và vào sổ</h2>
-        <p>{{ details.units.length }} / {{ space.unit_limit }} đơn vị</p>
-        <p v-if="details.units.length>=space.unit_limit">Đã đạt hạn mức đơn vị. Có thể gửi yêu cầu đổi gói trong phần hỗ trợ dịch vụ.</p>
+        <template v-if="details.usage">
+          <usage-meter label="Đơn vị kế toán" :used="Number(details.usage.units)" :limit="Number(details.usage.unitLimit)" />
+          <usage-meter label="Người dùng và lời mời đang mở" :used="Number(details.usage.seats)" :limit="Number(details.usage.seatLimit)" />
+          <button v-if="canBill && nearLimit" type="button" @click="requestUpgrade">Yêu cầu nâng gói</button>
+        </template>
+        <p v-else>{{ details.units.length }} / {{ space.unit_limit }} đơn vị</p>
         <p v-if="space.plan==='Pro'">Tổng số phiếu mua đã ghi sổ tại {{ details.units.length }} đơn vị hiển thị · {{ postedCount }}</p>
         <p v-for="u in space.plan==='Pro'?details.units:[]" :key="'progress-'+u.mst">{{ u.name }} · {{ structures[u.structure] || 'Doanh nghiệp' }} <span v-if="u.parent_mst">· Cấp trên {{ u.parent_mst }}</span> · {{ u.posted }} phiếu mua hàng đã ghi sổ</p>
         <details v-if="space.role==='owner' && !expired && details.units.length<space.unit_limit"><summary>Mở sổ cho đơn vị mới</summary>
@@ -131,8 +163,13 @@
 import request from '@/utils/request'
 import { setUnit } from '@/utils/work-unit'
 import { money, quote, solutions } from './offers'
+import CopyButton from './billing/CopyButton'
+import PayCountdown from './billing/PayCountdown'
+import UsageMeter from './billing/UsageMeter'
+import { usageLevel } from './billing/rules'
 const local = { localErrors: true }
 export default {
+  components: { CopyButton, PayCountdown, UsageMeter },
   data() { return { busy:false, error:'', spaces:[], selected:this.$route.query.workspace || '', name:'', details:null, offers:[], books:[],
     plan:this.$route.query.plan || 'Basic', months:[1,6,12].includes(Number(this.$route.query.months))?Number(this.$route.query.months):1,
     buyer:'',taxCode:'',address:'',email:'',consent:false,requestId:null,mst:'',opened:'',mode:'',authority:false,
@@ -142,9 +179,12 @@ export default {
     invoiceOrder:'',caseType:'reconcile',caseEmail:'',caseNotes:{},caseText:'',
     taskUnit:'',taskMonth:'',taskEmail:'',reviewer:false,
     structure:'company',parent:'',structures:{company:'Doanh nghiệp lớn',group:'Công ty mẹ tập đoàn',subsidiary:'Công ty con',branch:'Chi nhánh'},
-    statuses:{ pending:'Chờ thanh toán',paid:'Đã thanh toán',expired:'Đơn hết hạn',cancelled:'Đã hủy' } } },
+    statuses:{ pending:'Chờ thanh toán',paid:'Đã thanh toán',expired:'Đơn hết hạn',cancelled:'Đã hủy' },
+    payMethods:{ bank:'Chuyển khoản', gateway:'Cổng thanh toán', 'uat-bank-manual':'Chuyển khoản (thử)', 'uat-gateway':'Cổng thanh toán (thử)' } } },
   computed:{
     postedCount(){return this.details.units.reduce((total,unit)=>total+Number(unit.posted),0)},
+    nearLimit(){const u=this.details && this.details.usage
+      return Boolean(u) && [usageLevel(Number(u.units),Number(u.unitLimit)),usageLevel(Number(u.seats),Number(u.seatLimit))].some(l=>l!=='is-ok')},
     space() { return this.spaces.find(s=>s.id===this.selected) },
     managedBooks(){return this.details?this.details.units.filter(u=>this.books.some(b=>b.mst===u.mst && b.role==='manager')):[]},
     canBill() { return this.space && ['owner','billing'].includes(this.space.role) },
@@ -159,6 +199,16 @@ export default {
   created() { this.reload() },
   methods:{
     goOrder(id){document.getElementById('order-'+id)?.scrollIntoView()},
+    // G06: an expired order is recreated through the normal form, so price and consent are confirmed again.
+    recreate(o){if(!this.space.plan)this.plan=o.plan;this.months=o.months;this.consent=false;this.requestId=null
+      this.$nextTick(()=>this.$refs.orderForm?.scrollIntoView())},
+    openSupport(kind,text){this.caseType=kind;this.caseText=text
+      this.$nextTick(()=>{const box=this.$refs.supportBox;if(box){box.open=true;box.scrollIntoView()}})},
+    // G11: start a reconciliation case pre-filled with the receipt reference.
+    reconcile(p){this.openSupport('reconcile','Tra soát giao dịch '+p.reference+', số tiền '+money(p.amount)+(p.transfer_code?', đơn '+p.transfer_code:''))},
+    // G03: limit reached or near; plan changes go through a quote (G02).
+    requestUpgrade(){const u=this.details.usage
+      this.openSupport('change','Yêu cầu nâng gói '+this.space.plan+': đang dùng '+u.units+'/'+u.unitLimit+' đơn vị, '+u.seats+'/'+u.seatLimit+' người dùng.')},
     contract(o){
       const text=[o.buyer_name,o.buyer_tax,o.address,o.transfer_code,o.plan+' · '+o.months+' tháng',
         money(o.total),o.terms_version,this.date(o.accepted_at),o.terms].join('\n')
@@ -240,5 +290,8 @@ export default {
 <style scoped>
 .contract-dialog{box-sizing:border-box;width:100vw;max-width:100vw;height:100vh;max-height:100vh;border:0;padding:clamp(20px,5vw,80px)}.service{max-width:920px;margin:auto;padding:24px;color:#203751}section{background:white;border:1px solid #d2dce7;border-radius:10px;padding:20px;margin:14px 0}
 h1{font-size:29px}h2{font-size:21px}article{border-top:1px solid #dce4ed;margin-top:12px}form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}.order{display:grid;max-width:620px}
+.pay{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0}.pay div{display:contents}.pay dt{color:#3D4659}.pay dd{margin:0}.mono{font-family:'IBM Plex Mono',Consolas,monospace}.num{font-variant-numeric:tabular-nums}.hint{font-size:13.5px;color:#3D4659}
+.payments{overflow-x:auto;margin:10px 0}.payments table{border-collapse:collapse;width:100%;font-size:13.5px}.payments th,.payments td{text-align:left;padding:6px 8px;border-bottom:1px solid #dce4ed;vertical-align:top}.payments button{padding:2px 8px;font-size:13px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 label{display:grid;gap:5px}.check{display:flex;align-items:center}.terms{white-space:pre-line}input,select,button{padding:8px;border:1px solid #aebfce;border-radius:5px;max-width:100%}button{background:#155bc4;color:white;cursor:pointer}button:disabled{opacity:.55}[role=alert]{color:#9a2727}
 </style>

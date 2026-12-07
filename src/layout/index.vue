@@ -9,6 +9,7 @@
     <div :class="{ hasTagsView: needTagsView }" class="main-container">
       <div :class="{ 'fixed-header': fixedHeader }">
         <navbar />
+        <subscription-banner />
         <tags-view v-if="needTagsView" />
       </div>
       <app-main />
@@ -23,6 +24,7 @@
 // import RightPanel from '@/components/RightPanel'
 // import { Settings } from './components'
 import { AppMain, Navbar, Sidebar, TagsView } from "./components";
+import SubscriptionBanner from "./components/SubscriptionBanner";
 import ResizeMixin from "./mixin/ResizeHandler";
 import { mapState } from "vuex";
 
@@ -31,6 +33,7 @@ export default {
   components: {
     AppMain,
     Navbar,
+    SubscriptionBanner,
     // RightPanel,
     // Settings,
     Sidebar,
