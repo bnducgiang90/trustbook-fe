@@ -3,7 +3,7 @@
   <p v-if="$route.query.plan">Gói {{ $route.query.plan }}, {{ $route.query.months }} tháng</p>
   <label>Email<input v-model.trim="email" type="email" autocomplete="email" required></label>
   <form @submit.prevent="login"><label>Mật khẩu<input v-model="password" type="password" required autocomplete="current-password"></label><button :disabled="busy">Đăng nhập để mua gói</button></form>
-  <details v-if="available"><summary>Tạo tài khoản hoặc đặt lại mật khẩu</summary>
+  <details v-if="available" :open="register" @toggle="register=$event.target.open"><summary>Tạo tài khoản hoặc đặt lại mật khẩu</summary>
     <p>Nhận mã xác thực qua email rồi đặt mật khẩu cho tài khoản mua dịch vụ.</p>
     <button :disabled="busy" @click="send">Gửi mã xác thực</button>
     <form @submit.prevent="confirm"><label>Mã từ email<input v-model.trim="code" required></label>
@@ -21,17 +21,34 @@ import request from '@/utils/request'
 import PublicLayout from './site/PublicLayout'
 export default {
   components: { PublicLayout },
-  data:()=>({available:false,busy:false,email:'',password:'',nextPassword:'',code:'',name:'',feedback:'',marketing:false}),
-  computed:{destination(){return this.$router.resolve({path:'/portal/service',query:{plan:this.$route.query.plan,months:this.$route.query.months,invite:this.$route.query.invite}}).route.fullPath}},
-  async created(){try{this.available=(await request.get('/commerce/registration',{localErrors:true})).available}catch{this.feedback='Chưa tải được dịch vụ đăng ký.'}},
-  methods:{
-    async action(work){if(this.busy)return;this.busy=true;this.feedback=''
-      try{await work()}catch(e){this.feedback=e.response?.data?.message || 'Không hoàn tất yêu cầu. Kiểm tra thông tin hoặc thử lại.'}finally{this.busy=false}},
-    authenticate(password){return this.$store.dispatch('user/login',{username:this.email,password,financialYear:new Date().getFullYear()})},
-    login(){return this.action(async()=>{await this.authenticate(this.password);await this.$router.push(this.destination)})},
-    send(){return this.action(async()=>{await request.post('/commerce/registration/code',{email:this.email},{localErrors:true});this.feedback='Kiểm tra hộp thư để nhận mã có hiệu lực 15 phút.'})},
-    confirm(){return this.action(async()=>{await request.post('/commerce/registration/confirm',{email:this.email,code:this.code,name:this.name,password:this.nextPassword,marketing:this.marketing},{localErrors:true})
-      await this.authenticate(this.nextPassword);await this.$router.push(this.destination)})}
+  data: () => ({ available: false, busy: false, email: '', password: '', nextPassword: '', code: '', name: '', feedback: '', marketing: false, register: false }),
+  computed: { destination() { return this.$router.resolve({ path: '/portal/service', query: { plan: this.$route.query.plan, months: this.$route.query.months, invite: this.$route.query.invite }}).route.fullPath } },
+  async created() { try { this.available = (await request.get('/commerce/registration', { localErrors: true })).available } catch { this.feedback = 'Chưa tải được dịch vụ đăng ký.' } },
+  methods: {
+    async action(work) {
+      if (this.busy) return; this.busy = true; this.feedback = ''
+      try { await work() } catch (e) { this.feedback = e.response?.data?.message || 'Không hoàn tất yêu cầu. Kiểm tra thông tin hoặc thử lại.' } finally { this.busy = false }
+    },
+    authenticate(password) { return this.$store.dispatch('user/login', { username: this.email, password, financialYear: new Date().getFullYear() }) },
+    login() {
+      return this.action(async() => {
+        try { await this.authenticate(this.password) } catch (e) {
+          // A wrong password and an unknown email look the same on purpose; point new buyers to sign-up.
+          if (![401, 403].includes(e.response?.status)) throw e
+          this.register = true
+          this.feedback = 'Email hoặc mật khẩu chưa đúng. Nếu chưa có tài khoản, dùng mục Tạo tài khoản bên dưới để nhận mã xác thực.'
+          return
+        }
+        await this.$router.push(this.destination)
+      })
+    },
+    send() { return this.action(async() => { await request.post('/commerce/registration/code', { email: this.email }, { localErrors: true }); this.feedback = 'Kiểm tra hộp thư để nhận mã có hiệu lực 15 phút.' }) },
+    confirm() {
+      return this.action(async() => {
+        await request.post('/commerce/registration/confirm', { email: this.email, code: this.code, name: this.name, password: this.nextPassword, marketing: this.marketing }, { localErrors: true })
+        await this.authenticate(this.nextPassword); await this.$router.push(this.destination)
+      })
+    }
   }
 }
 </script>

@@ -110,7 +110,7 @@ export default {
         }
       },
       immediate: true
-    },
+    }
   },
   created() {
     // window.addEventListener('storage', this.afterQRScan)
@@ -129,7 +129,8 @@ export default {
   },
   methods: {
     checkCapslock(e) {
-      this.capsTooltip = e.getModifierState('CapsLock')
+      // Chrome autofill sends a plain Event without getModifierState.
+      this.capsTooltip = typeof e.getModifierState === 'function' && e.getModifierState('CapsLock')
     },
     showPwd() {
       if (this.passwordType === 'password') {
@@ -199,7 +200,7 @@ export default {
         } else if (response && response.items) {
           years = response.items
         }
-        
+
         // Format dữ liệu năm tài chính theo format: [{namtc:2021, "ten_namtc":"Năm 2021"}]
         this.financialYears = years.map(year => {
           if (typeof year === 'object') {
@@ -215,7 +216,7 @@ export default {
             label: `Năm ${year}`
           }
         })
-        
+
         // Tự động chọn năm có giá trị lớn nhất nếu chưa có selection
         if (this.financialYears.length > 0) {
           if (!this.loginForm.financialYear || !this.financialYears.find(y => y.value === this.loginForm.financialYear)) {
