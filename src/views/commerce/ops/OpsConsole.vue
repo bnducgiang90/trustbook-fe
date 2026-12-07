@@ -133,6 +133,10 @@
           </el-table>
         </el-tab-pane>
 
+        <el-tab-pane label="Mô tả gói" name="plancopy" lazy>
+          <plan-copy-editor :me="me" />
+        </el-tab-pane>
+
         <el-tab-pane label="Nhật ký" name="log">
           <el-table :data="log" size="small" empty-text="Chưa có thao tác" data-testid="ops-log">
             <el-table-column label="Lúc" width="150"><template slot-scope="{row}">{{ time(row.at) }}</template></el-table-column>
@@ -194,6 +198,7 @@
 <script>
 import request from '@/utils/request'
 import { QUEUES, REQUEST_KINDS, ageText, isLate, minutesSince, targetText } from './queues'
+import PlanCopyEditor from './PlanCopyEditor'
 
 const local = { localErrors: true }
 const QUOTE_STATES = { draft: 'Nháp', sent: 'Đã gửi khách', accepted: 'Khách đã chấp thuận', expired: 'Hết hạn', withdrawn: 'Đã rút' }
@@ -204,6 +209,7 @@ const blank = () => ({ open: false, kind: '', title: '', submit: '', noteLabel: 
 
 export default {
   name: 'OpsConsole',
+  components: { PlanCopyEditor },
   data() {
     return { QUEUES, REQUEST_KINDS, QUOTE_STATES, PLANS, me: null, denied: false, error: '', busy: false, tab: 'receipts',
       overview: [], receipts: [], activations: [], invoices: [], requests: [], books: [], quotes: [], log: [],
@@ -233,6 +239,8 @@ export default {
     refresh() { return this.run(async() => { this.overview = await request.get('/commerce/ops/overview', local); await this.fetchTab() }) },
     loadTab() { return this.run(() => this.fetchTab()) },
     async fetchTab() {
+      // The plan copy tab loads its own data.
+      if (this.tab === 'plancopy') return
       const paths = { receipts: 'receipts', activations: 'activations', invoices: 'invoices', requests: 'requests', books: 'book-reviews', quotes: 'quotes', log: 'log' }
       this[this.tab] = await request.get('/commerce/ops/' + paths[this.tab], local)
     },

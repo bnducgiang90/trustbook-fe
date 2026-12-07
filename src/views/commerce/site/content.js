@@ -1,30 +1,27 @@
 // Copy for the public TrustBook pages. Written to UI spec section 11:
 // no em/en dashes, arrows or middle dots, no filler words. Checked by tests/unit/site-copy.spec.js.
 
+// Text fields (audience, desc, features) are version 1 of commerce.plan_copy; the live text comes from planCopy.js.
 export const plans = [
   {
     key: 'Mini', icon: 'household', audience: 'Hộ kinh doanh', slug: 'ho-kinh-doanh', unitNoun: 'hộ', consult: false,
     desc: 'Ghi thu chi, mua bán hằng ngày và biết hộ còn bao nhiêu tiền.',
-    features: ['Sổ thu chi, mua bán viết theo cách chủ hộ dùng', 'Không cần nhập Nợ, Có', 'Tự làm hoặc mời kế toán, đại lý'],
-    link: 'Xem giải pháp cho hộ kinh doanh'
+    features: ['Sổ thu chi, mua bán viết theo cách chủ hộ dùng', 'Không cần nhập Nợ, Có', 'Tự làm hoặc mời kế toán, đại lý']
   },
   {
     key: 'Basic', icon: 'document', audience: 'Doanh nghiệp nhỏ và vừa', slug: 'doanh-nghiep-nho-va-vua', unitNoun: 'đơn vị', consult: false,
     desc: 'Hóa đơn, chứng từ, sổ và báo cáo trong một quy trình có duyệt.',
-    features: ['Lập chứng từ từ hóa đơn, duyệt rồi mới ghi sổ', 'Công nợ, kho, tài sản và đối chiếu sổ', 'Từ báo cáo mở lại chứng từ gốc'],
-    link: 'Xem giải pháp cho doanh nghiệp nhỏ và vừa'
+    features: ['Lập chứng từ từ hóa đơn, duyệt rồi mới ghi sổ', 'Công nợ, kho, tài sản và đối chiếu sổ', 'Từ báo cáo mở lại chứng từ gốc']
   },
   {
     key: 'Pro', icon: 'structure', audience: 'Doanh nghiệp lớn và tập đoàn', slug: 'doanh-nghiep-lon', unitNoun: 'đơn vị', consult: true,
     desc: 'Nhiều pháp nhân, chi nhánh và phân quyền theo từng đơn vị.',
-    features: ['Công ty mẹ, công ty con và chi nhánh', 'Người lập, người duyệt riêng ở từng đơn vị', 'Xem tiến độ ghi sổ của từng đơn vị'],
-    link: 'Xem giải pháp cho doanh nghiệp lớn và tập đoàn'
+    features: ['Công ty mẹ, công ty con và chi nhánh', 'Người lập, người duyệt riêng ở từng đơn vị', 'Xem tiến độ ghi sổ của từng đơn vị']
   },
   {
     key: 'Partner', icon: 'people', audience: 'Đại lý kế toán và thuế', slug: 'dai-ly-ke-toan', unitNoun: 'khách hàng', consult: true,
     desc: 'Làm sổ cho nhiều khách hàng trong phạm vi được ủy quyền.',
-    features: ['Danh sách khách và người phụ trách từng khách', 'Thiết lập riêng theo loại hình của khách', 'Gửi hồ sơ cho đúng đại diện khách'],
-    link: 'Xem giải pháp cho đại lý kế toán và thuế'
+    features: ['Danh sách khách và người phụ trách từng khách', 'Thiết lập riêng theo loại hình của khách', 'Gửi hồ sơ cho đúng đại diện khách']
   }
 ]
 

@@ -69,7 +69,8 @@ import CompareTable from './site/CompareTable'
 import ConsultDialog from './site/ConsultDialog'
 import FaqList from './site/FaqList'
 import { loadCatalog } from './site/catalog'
-import { plans, pricingFaqs } from './site/content'
+import { pricingFaqs } from './site/content'
+import { planCopy, loadPlanCopy } from './site/planCopy'
 
 const CYCLES = [1, 6, 12]
 export default {
@@ -77,9 +78,10 @@ export default {
   components: { PublicLayout, PeriodToggle, PlanCard, CompareTable, ConsultDialog, FaqList },
   data() {
     const asked = Number(this.$route.query.months)
-    return { plans, pricingFaqs, offers: {}, months: CYCLES.includes(asked) ? asked : 1, loading: true, error: '', dialogOpen: false, consultPlan: '', pendingOrder: null }
+    return { pricingFaqs, offers: {}, months: CYCLES.includes(asked) ? asked : 1, loading: true, error: '', dialogOpen: false, consultPlan: '', pendingOrder: null }
   },
   computed: {
+    plans() { return planCopy.plans },
     signedIn() { return Boolean(this.$store.getters.token) }
   },
   watch: {
@@ -90,6 +92,7 @@ export default {
     }
   },
   async created() {
+    loadPlanCopy()
     try {
       const rows = await loadCatalog()
       this.offers = Object.fromEntries(rows.map(row => [row.plan, row]))

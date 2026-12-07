@@ -94,14 +94,15 @@ import FaqList from './site/FaqList'
 import ConsultDialog from './site/ConsultDialog'
 import { loadCatalog } from './site/catalog'
 import { audiences } from './site/nav'
-import { plans, homeFaqs, audiencePages } from './site/content'
+import { homeFaqs, audiencePages } from './site/content'
+import { planCopy, loadPlanCopy } from './site/planCopy'
 import { money } from './offers'
 
 export default {
   name: 'HomePage',
   components: { PublicLayout, LedgerPaper, ProductShot, PlanIcon, WorkflowStrip, FaqList, ConsultDialog },
   data: () => ({
-    audiences, plans, homeFaqs, pages: audiencePages, offers: {}, dialogOpen: false,
+    audiences, homeFaqs, pages: audiencePages, offers: {}, dialogOpen: false,
     benefits: [
       { t: 'Theo dõi từng chứng từ', d: 'Biết chứng từ đang ở bước nào, ai đang giữ và còn thiếu gì.' },
       { t: 'Phân công người làm', d: 'Giao việc lập, duyệt và ghi sổ theo vai trò ở từng đơn vị.' },
@@ -113,7 +114,11 @@ export default {
       { t: 'Mở sổ', d: 'Khi gói sẵn sàng, thiết lập đơn vị và làm giao dịch đầu tiên.' }
     ]
   }),
+  computed: {
+    plans() { return planCopy.plans }
+  },
   async created() {
+    loadPlanCopy()
     try {
       const rows = await loadCatalog()
       this.offers = Object.fromEntries(rows.map(row => [row.plan, row]))

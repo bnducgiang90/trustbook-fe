@@ -43,15 +43,22 @@
 </template>
 
 <script>
-import { plans, compareGroups } from './content'
+import { planCopy, mergePlans } from './planCopy'
 const QUERY = '(max-width: 767px)'
 export default {
   name: 'CompareTable',
-  props: { offers: { type: Object, default: () => ({}) }},
-  data: () => ({ plans, tab: 1, narrow: false, media: null }),
+  props: {
+    offers: { type: Object, default: () => ({}) },
+    // Optional draft { plans, groups } for the preview in the operations console; the page uses the published copy.
+    content: { type: Object, default: null }
+  },
+  data: () => ({ tab: 1, narrow: false, media: null }),
   computed: {
+    plans() { return this.content ? mergePlans(this.content.plans) : planCopy.plans },
+    groups() { return this.content ? this.content.groups : planCopy.groups },
     rows() {
-      return compareGroups.map(group => ({
+      const plans = this.plans
+      return this.groups.map(group => ({
         name: group.name,
         rows: group.rows.map(row => row.limit
           ? { label: row.label, cells: plans.map(plan => {

@@ -80,7 +80,8 @@ import FaqList from './site/FaqList'
 import ConsultDialog from './site/ConsultDialog'
 import { loadCatalog } from './site/catalog'
 import { audiences } from './site/nav'
-import { plans, audiencePages } from './site/content'
+import { audiencePages } from './site/content'
+import { planCopy, loadPlanCopy } from './site/planCopy'
 
 export default {
   name: 'SolutionPage',
@@ -88,11 +89,12 @@ export default {
   data: () => ({ audiences, offers: {}, loading: true, dialogOpen: false }),
   computed: {
     page() { return audiencePages[this.$route.params.audience] || null },
-    plan() { return this.page ? plans.find(item => item.key === this.page.plan) : null },
+    plan() { return this.page ? planCopy.plans.find(item => item.key === this.page.plan) : null },
     offer() { return this.plan ? this.offers[this.plan.key] || null : null },
     signedIn() { return Boolean(this.$store.getters.token) }
   },
   async created() {
+    loadPlanCopy()
     try {
       const rows = await loadCatalog()
       this.offers = Object.fromEntries(rows.map(row => [row.plan, row]))
