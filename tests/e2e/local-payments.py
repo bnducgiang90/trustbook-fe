@@ -20,6 +20,11 @@ books = runpy.run_path(str(HERE / 'local-books.py'))
 http, login = books['http'], books['login']
 PNG = bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000') + b'\x1f\x15\xc4\x89' + \
     bytes.fromhex('0000000a49444154789c6360000000020001e221bc330000000049454e44ae426082')
+def png():
+    # A new file each time: the same bytes on two transfers are refused as a duplicate (R4.5).
+    return PNG + uuid.uuid4().bytes
+
+
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
 
 
@@ -124,9 +129,9 @@ def main():
     # T4: E05 carries the QR; the QR image decodes to the VietQR payload of the amount and the order code.
     e05 = wait_mail(address, 'E05', before)
     assert e05['inline'] == 2 and code in e05['body'] and '2.844.300 đ' in e05['body'], e05['body']
-    status, png, headers = get_bytes(root + '/orders/' + order['id'] + '/qr.png', buyer)
+    status, image, headers = get_bytes(root + '/orders/' + order['id'] + '/qr.png', buyer)
     assert status == 200 and headers.get('content-type') == 'image/png' and 'private' in headers.get('cache-control', '')
-    assert decode_qr(png) == vietqr(bin_code, order['bank_account'].replace(' ', ''), 2844300, code)
+    assert decode_qr(image) == vietqr(bin_code, order['bank_account'].replace(' ', ''), 2844300, code)
     get_bytes(root + '/orders/' + order['id'] + '/qr.png', stranger, expect=404)
     printed = http('GET', root + '/orders/' + order['id'] + '/print?kind=confirm', buyer)
     assert printed['order']['transfer_code'] == code and printed['company']['name']
@@ -160,7 +165,7 @@ def main():
     statement = PNG + uuid.uuid4().bytes
     recorded = multipart('/commerce/ops/payments', recorder, entry, [('files', 'sao-ke.png', statement, 'image/png')])
     # T9: the same bank reference again is refused and names who recorded it.
-    dup = multipart('/commerce/ops/payments', recorder, entry, [('files', 'sao-ke-2.png', PNG + b'x', 'image/png')], expect=(409,))
+    dup = multipart('/commerce/ops/payments', recorder, entry, [('files', 'sao-ke-2.png', png(), 'image/png')], expect=(409,))
     assert 'đã được ghi nhận lúc' in dup['message'], dup
     # T7: the recorder cannot approve; a reviewer cannot approve an entry of their own.
     http('POST', '/commerce/ops/payments/' + recorded['id'] + '/decide', recorder, data={'approve': True}, expect=(403, 409))
@@ -182,7 +187,7 @@ def main():
         assert actions == ['payment.record', 'payment.approve'], actions
         assert db.execute('select state from commerce.payment_claim where id=%s', (claim['id'],)).fetchone()[0] == 'used'
     assert http('GET', root + '/orders/' + order['id'] + '/print?kind=receipt', buyer)['receipts'][0]['reference'] == ref
-    multipart('/commerce/ops/payments', recorder, entry, [('files', 'sao-ke-3.png', PNG + b'y', 'image/png')], expect=(409,))
+    multipart('/commerce/ops/payments', recorder, entry, [('files', 'sao-ke-3.png', png(), 'image/png')], expect=(409,))
     # Duplicate file: the same statement on another transfer needs confirmation.
     root2, base2 = place(1)
     order2 = http('POST', root2 + '/orders', buyer, data=base2)
@@ -199,13 +204,13 @@ def main():
     assert '300.000 đ' in e09['body'] and e09['inline'] == 2, e09['body']
     o2 = http('GET', root2, buyer)['orders'][0]
     assert o2['state'] == 'pending' and o2['allocated'] == 199000
-    status, png, _ = get_bytes(root2 + '/orders/' + order2['id'] + '/qr.png', buyer)
-    assert decode_qr(png) == vietqr(bin_code, order2['bank_account'].replace(' ', ''), 300000, order2['transfer_code'])
+    status, image, _ = get_bytes(root2 + '/orders/' + order2['id'] + '/qr.png', buyer)
+    assert decode_qr(image) == vietqr(bin_code, order2['bank_account'].replace(' ', ''), 300000, order2['transfer_code'])
 
     # T11: more than what is left needs the split choice; after approval there is one refund case.
     over = dict(short, reference='FT' + uuid.uuid4().hex[:10].upper(), amount=500000, memo='TT ' + order2['transfer_code'])
-    multipart('/commerce/ops/payments', recorder, over, [('files', 'a.png', PNG + b'1', 'image/png')], expect=(409,))
-    split = multipart('/commerce/ops/payments', recorder, dict(over, action='split'), [('files', 'a.png', PNG + b'1', 'image/png')])
+    multipart('/commerce/ops/payments', recorder, over, [('files', 'a.png', png(), 'image/png')], expect=(409,))
+    split = multipart('/commerce/ops/payments', recorder, dict(over, action='split'), [('files', 'a.png', png(), 'image/png')])
     done = http('POST', '/commerce/ops/payments/' + split['id'] + '/decide', reviewer, data={'approve': True})
     assert done['paid'] and done['applied'] == 300000 and done['refund'] == 200000, done
     refund = next(r for r in http('GET', '/commerce/ops/payments', recorder)['refunds'] if r['transfer_code'] == order2['transfer_code'])
@@ -219,7 +224,7 @@ def main():
     claim3 = multipart(root3 + '/orders/' + order3['id'] + '/claims', buyer, {'amount': 499000, 'paidAt': now(-3)})
     returned = multipart('/commerce/ops/payments', recorder, dict(orderCode=order3['transfer_code'], bankAccountId=account['id'],
                          reference='FT' + uuid.uuid4().hex[:10].upper(), amount=499000, paidAt=now(-2), memo='KHONG MA', memoOverride='Đã gọi khách xác nhận',
-                         claimId=claim3['id']), [('files', 'b.png', PNG + b'2', 'image/png')])
+                         claimId=claim3['id']), [('files', 'b.png', png(), 'image/png')])
     http('POST', '/commerce/ops/payments/' + returned['id'] + '/decide', reviewer, data={'approve': False, 'note': 'abc'}, expect=(400,))
     http('POST', '/commerce/ops/payments/' + returned['id'] + '/decide', reviewer, data={'approve': False, 'note': 'Ghi chú nội bộ XK-77: sai tài khoản'})
     before = last_id()
@@ -238,8 +243,8 @@ def main():
     wait_mail(address, 'E07', before)
     late = dict(orderCode=order3['transfer_code'], bankAccountId=account['id'], reference='FT' + uuid.uuid4().hex[:10].upper(),
                 amount=499000, paidAt=now(-1), memo=order3['transfer_code'])
-    multipart('/commerce/ops/payments', recorder, late, [('files', 'c.png', PNG + b'3', 'image/png')], expect=(409,))
-    reopen = multipart('/commerce/ops/payments', recorder, dict(late, action='reopen'), [('files', 'c.png', PNG + b'3', 'image/png')])
+    multipart('/commerce/ops/payments', recorder, late, [('files', 'c.png', png(), 'image/png')], expect=(409,))
+    reopen = multipart('/commerce/ops/payments', recorder, dict(late, action='reopen'), [('files', 'c.png', png(), 'image/png')])
     assert http('POST', '/commerce/ops/payments/' + reopen['id'] + '/decide', reviewer, data={'approve': True})['paid']
 
     # R4.14: CSV export of handled entries.
