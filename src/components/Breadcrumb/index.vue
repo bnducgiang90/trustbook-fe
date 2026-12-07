@@ -12,6 +12,7 @@
 <script>
 import { navTitle } from '@/layout/components/Sidebar/navigation'
 import pathToRegexp from 'path-to-regexp'
+import { unassigned } from '@/utils/work-unit'
 
 export default {
   data() {
@@ -38,7 +39,8 @@ export default {
       let matched = this.$route.matched.filter(item => item.meta && item.meta.title)
       const first = matched[0]
 
-      if (!this.isDashboard(first)) {
+      // Without an accounting unit the dashboard is closed, so the trail starts at the page itself.
+      if (!this.isDashboard(first) && !unassigned()) {
         matched = [{ path: '/dashboard', meta: { title: 'Tổng quan' }}].concat(matched)
       }
 

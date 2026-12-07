@@ -3,8 +3,9 @@
     <hamburger :is-active="sidebar.opened" class="hamburger-container" @toggleClick="toggleSideBar" />
     <breadcrumb class="breadcrumb-container" />
     <button class="identity" aria-label="Đổi giao diện sáng tối" @click="toggleTheme"><i :class="prefs.dark ? 'el-icon-sunny' : 'el-icon-moon'" /></button>
-    <router-link v-if="mst" class="unit" to="/portal/units"><strong class="tb-mst">MST {{ mst }}</strong></router-link>
-    <label v-if="mst" class="work-year">
+    <router-link v-if="noUnit" class="unit unit--none" to="/portal/units">Chưa có đơn vị kế toán</router-link>
+    <router-link v-else-if="mst" class="unit" to="/portal/units"><strong class="tb-mst">MST {{ mst }}</strong></router-link>
+    <label v-if="mst && !noUnit" class="work-year">
       <span class="year-label">Năm làm việc:</span><span class="short-year-label">Năm</span>
       <select aria-label="Năm làm việc" :value="year" :disabled="switching" @focus="retryYears" @click="retryYears" @change="changeYear">
         <option v-if="!years.includes(year)" :value="year">{{ year }}</option>
@@ -27,7 +28,7 @@ import { mayLeaveWork } from '@/views/portal/voucher-session'
 import request from '@/utils/request'
 import Hamburger from '@/components/Hamburger'
 import Breadcrumb from '@/components/Breadcrumb'
-import { selectedUnit, selectedYear, setUnit } from '@/utils/work-unit'
+import { selectedUnit, selectedYear, setUnit, unassigned } from '@/utils/work-unit'
 import { preferences } from './Sidebar/navigation'
 export default {
   components: { Hamburger, Breadcrumb },
@@ -37,9 +38,10 @@ export default {
     session() { return (this.$store.state.user.user || {}).user || {} },
     unit() { return this.session.user || {} },
     mst() { return selectedUnit() },
+    noUnit() { return unassigned() },
     year() { return String(selectedYear() || this.session.financialYear || '') }
   },
-  created() { if (this.mst) this.loadYears(); this.checkOperator() },
+  created() { if (this.mst && !this.noUnit) this.loadYears(); this.checkOperator() },
   methods: {
     retryYears() { if (this.yearsFailed) this.loadYears() },
     // BA spec G12: only operators see the console link. The answer is kept for the browser session.
@@ -97,6 +99,7 @@ export default {
 .navbar { height: 50px; display: flex; align-items: center; gap: 12px; padding-right: 18px; background: var(--tb-surface); border-bottom: 1px solid var(--tb-line); }
 .breadcrumb-container { flex: 1; overflow: hidden; }
 .unit, .identity { color: var(--tb-brand); white-space: nowrap; }
+.unit.unit--none { padding: 5px 10px; color: var(--tb-ink); font-weight: 600; }
 .unit { display: inline-flex; align-items: center; gap: 6px; padding: 3px; border: 1px solid var(--tb-line); background: var(--tb-surface); border-radius: var(--tb-radius); font-size: 13px; }
 .unit:hover { border-color: var(--tb-brand); }
 .unit .tb-mst { color: white; background: var(--tb-action); }

@@ -13,6 +13,17 @@ export function delegatedUnit() {
   const user = identity()
   return user && selectedUnit() !== user.taxCode ? selectedUnit() : ''
 }
+// A buyer who signed up on the public site gets a private placeholder organization (TBUSR-...) so the
+// legacy login works. It is not a tax code and opens no books. Until the buyer is granted a real unit
+// and picks it, only the service and unit pages are useful; the server rejects every accounting API.
+export function holdingAccount() {
+  const user = identity()
+  return Boolean(user && String(user.taxCode || '').startsWith('TBUSR-'))
+}
+export function unassigned() {
+  return holdingAccount() && !delegatedUnit()
+}
+export const UNASSIGNED_PATHS = ['/portal/service', '/portal/units', '/van-hanh', '/login', '/404', '/401']
 export function selectedYear() {
   const user = identity()
   return user && sessionStorage.getItem('tb-year-' + user.uId + '-' + selectedUnit())

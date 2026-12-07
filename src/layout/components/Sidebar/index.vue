@@ -2,7 +2,7 @@
   <div :class="{'has-logo':showLogo}">
     <logo v-if="showLogo" :collapse="isCollapse" />
     <el-scrollbar wrap-class="scrollbar-wrapper">
-      <router-link v-if="!isCollapse" to="/portal/units" class="tb-sidebar-unit"><i class="el-icon-office-building" /><span>{{ unitName || navTitle('Đơn vị kế toán') }}<strong v-if="mst">MST {{ mst }}</strong></span><i class="el-icon-arrow-right" /></router-link>
+      <router-link v-if="!isCollapse" to="/portal/units" class="tb-sidebar-unit"><i class="el-icon-office-building" /><span v-if="noUnit">Đơn vị kế toán<strong class="tb-sidebar-unit__none">Chưa có đơn vị</strong></span><span v-else>{{ unitName || navTitle('Đơn vị kế toán') }}<strong v-if="mst">MST {{ mst }}</strong></span><i class="el-icon-arrow-right" /></router-link>
       <el-menu
         :default-active="activeMenu"
         :collapse="isCollapse"
@@ -24,7 +24,7 @@ import { mapGetters } from 'vuex'
 import Logo from './Logo'
 import SidebarItem from './SidebarItem'
 import variables from '@/styles/variables.scss'
-import { selectedUnit, delegatedUnit } from '@/utils/work-unit'
+import { selectedUnit, delegatedUnit, unassigned } from '@/utils/work-unit'
 import { navigation,navTitle } from './navigation'
 import request from '@/utils/request'
 
@@ -32,6 +32,7 @@ export default {
   components: { SidebarItem, Logo },
   data() { return { unitName:'' } },
   async created() {
+    if (unassigned()) return
     try { const data=await request.get('/portal/units',{localErrors:true}); this.unitName=data.rows.length ? data.rows[0].name : '' } catch { this.unitName='' }
   },
   methods: { navTitle },
@@ -50,7 +51,8 @@ export default {
       return path
     },
     mst() { return selectedUnit() },
-    menu() { return navigation(delegatedUnit()) },
+    noUnit() { return unassigned() },
+    menu() { return navigation(delegatedUnit(), unassigned()) },
     showLogo() {
       return this.$store.state.settings.sidebarLogo
     },

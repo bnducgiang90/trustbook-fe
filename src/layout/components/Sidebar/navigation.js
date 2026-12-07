@@ -29,7 +29,8 @@ function link(path, title, icon) {
 }
 function table(key,icon) { return link('/portal/'+key,views[key].title,icon) }
 function group(path,title,icon,children) { return { ...link(path,title,icon), alwaysShow:true, children } }
-export function navigation(delegated) {
+export function navigation(delegated, unassigned = false) {
+  if (unassigned) return [link('/portal/service','Gói dịch vụ','el-icon-shopping-cart-2'), table('units','el-icon-office-building')]
   return [
     link('/dashboard','Tổng quan','el-icon-s-grid'), table('units','el-icon-office-building'),
     table('documents','el-icon-document-copy'), table('invoices','el-icon-tickets'),

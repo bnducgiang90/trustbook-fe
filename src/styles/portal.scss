@@ -124,6 +124,7 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
 #app .sidebar-container .tb-sidebar-unit { width:calc(100% - 24px); margin:14px 12px; padding:12px; display:flex; align-items:center; gap:12px; border:1px solid var(--tb-line); border-radius:var(--tb-radius); background:var(--tb-tint); color:var(--tb-brand); font-size:12px; }
 .tb-sidebar-unit span { flex:1; }
 .tb-sidebar-unit strong { display:block; margin-top:3px; font-size:14px; }
+#app .sidebar-container .tb-sidebar-unit strong.tb-sidebar-unit__none { font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif; font-weight: 600; }
 #app .sidebar-container .el-menu-item, #app .sidebar-container .el-submenu__title { height:43px; line-height:43px; font-size:14px; }
 .tb-page .tb-panel:has(.tb-grid) { overflow:auto; }
 .catalog-actions, .catalog-search {

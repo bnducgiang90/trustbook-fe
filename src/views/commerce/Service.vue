@@ -3,6 +3,23 @@
     <nav><router-link to="/goi-dich-vu">Bảng giá TrustBook</router-link></nav>
     <h1>Gói dịch vụ và thanh toán</h1>
     <p v-if="error" role="alert">{{ error }}</p>
+    <section v-if="noUnit && books.length" class="steps"><h2>Chọn đơn vị để bắt đầu</h2>
+      <p>Bạn đã được cấp quyền vào {{ books.length }} đơn vị kế toán. Chọn một đơn vị để mở sổ và dùng các chức năng kế toán.</p>
+      <router-link to="/portal/units" class="steps__go">Đến Đơn vị kế toán</router-link>
+    </section>
+    <section v-else-if="noUnit && loaded" class="steps" aria-labelledby="steps-title"><h2 id="steps-title">Ba bước để bắt đầu ghi sổ</h2>
+      <p class="hint">Tài khoản chưa có đơn vị kế toán, nên các chức năng kế toán chưa mở. Làm lần lượt các bước sau.</p>
+      <ol>
+        <li v-for="(s, i) in steps" :key="s.key" :class="{ 'is-done': s.done, 'is-now': i === stepNow }" :aria-current="i === stepNow ? 'step' : null">
+          <span class="steps__no">{{ i + 1 }}</span>
+          <div><strong>{{ s.title }}</strong><span v-if="s.done" class="steps__done">Đã xong</span>
+            <p v-if="i === stepNow">{{ s.hint }}</p>
+            <button v-if="i === stepNow && s.action" type="button" class="steps__action" @click="s.action.run">{{ s.action.label }}</button>
+          </div>
+        </li>
+      </ol>
+      <p class="hint">Đơn vị đã dùng TrustBook? Nhờ quản trị đơn vị cấp quyền cho email này, hoặc mở liên kết trong thư mời.</p>
+    </section>
     <section v-if="$route.query.invite"><h2>Lời mời tham gia không gian</h2>
       <button :disabled="busy" @click="accept">Nhận lời mời bằng tài khoản hiện tại</button>
     </section>
@@ -114,7 +131,7 @@
         <p v-else>{{ details.units.length }} / {{ space.unit_limit }} đơn vị</p>
         <p v-if="space.plan==='Pro'">Tổng số phiếu mua đã ghi sổ tại {{ details.units.length }} đơn vị hiển thị · {{ postedCount }}</p>
         <p v-for="u in space.plan==='Pro'?details.units:[]" :key="'progress-'+u.mst">{{ u.name }} · {{ structures[u.structure] || 'Doanh nghiệp' }} <span v-if="u.parent_mst">· Cấp trên {{ u.parent_mst }}</span> · {{ u.posted }} phiếu mua hàng đã ghi sổ</p>
-        <details v-if="space.role==='owner' && !expired && details.units.length<space.unit_limit"><summary>Mở sổ cho đơn vị mới</summary>
+        <details v-if="space.role==='owner' && !expired && details.units.length<space.unit_limit" ref="newBookBox"><summary>Mở sổ cho đơn vị mới</summary>
           <form class="order" @submit.prevent="applyBook">
             <label>Tên đơn vị mới<input v-model.trim="newBook.name" required maxlength="150"></label>
             <label>MST đơn vị mới<input v-model.trim="newBook.mst" required pattern="[0-9]{10}(-?[0-9]{3})?"></label>
@@ -165,7 +182,7 @@
 </template>
 <script>
 import request from '@/utils/request'
-import { setUnit } from '@/utils/work-unit'
+import { setUnit, unassigned } from '@/utils/work-unit'
 import { money, quote, solutions } from './offers'
 import CopyButton from './billing/CopyButton'
 import PayCountdown from './billing/PayCountdown'
@@ -175,7 +192,7 @@ import { usageLevel } from './billing/rules'
 const local = { localErrors: true }
 export default {
   components: { CopyButton, PayCountdown, UsageMeter, QuoteCard },
-  data() { return { busy:false, error:'', spaces:[], selected:this.$route.query.workspace || '', name:'', details:null, offers:[], books:[],
+  data() { return { busy:false, error:'', loaded:false, noUnit:unassigned(), spaces:[], selected:this.$route.query.workspace || '', name:'', details:null, offers:[], books:[],
     plan:this.$route.query.plan || 'Basic', months:[1,6,12].includes(Number(this.$route.query.months))?Number(this.$route.query.months):1,
     buyer:'',taxCode:'',address:'',email:'',consent:false,requestId:null,mst:'',opened:'',mode:'',authority:false,
     inviteRole:'member',inviteUnit:'',inviteEmail:'',inviteLink:'',
@@ -191,6 +208,28 @@ export default {
     nearLimit(){const u=this.details && this.details.usage
       return Boolean(u) && [usageLevel(Number(u.units),Number(u.unitLimit)),usageLevel(Number(u.seats),Number(u.seatLimit))].some(l=>l!=='is-ok')},
     space() { return this.spaces.find(s=>s.id===this.selected) },
+    // Shown only to a buyer without any accounting unit; the first unfinished step is the current one.
+    steps() {
+      const s=this.space, d=this.details
+      const active=Boolean(s && s.plan && !this.expired)
+      const order=d && d.orders.find(o=>o.state==='pending')
+      const pendingBook=d && (d.requests || []).find(r=>r.status==='pending')
+      const declined=d && (d.requests || []).find(r=>r.status==='declined')
+      return [
+        { key:'space', title:'Tạo không gian làm việc', done:this.spaces.length>0,
+          hint:'Đặt tên cho không gian ở mục Không gian làm việc bên dưới. Gói dịch vụ và các đơn vị kế toán thuộc về không gian này.' },
+        { key:'plan', title:'Đăng ký gói và thanh toán', done:active,
+          hint:order ? 'Đơn '+order.transfer_code+' đang chờ thanh toán. Chuyển khoản đúng số tiền và nội dung ở mục Đơn hàng. Gói có hiệu lực khi TrustBook nhận đủ tiền.'
+            : s && s.role!=='owner' && s.role!=='billing' ? 'Chủ không gian cần đăng ký gói.' : 'Chọn gói, chu kỳ, điền thông tin bên mua rồi tạo đơn.',
+          action:order ? { label:'Xem thông tin chuyển khoản', run:()=>this.goOrder(order.id) } : null },
+        { key:'book', title:'Mở sổ cho đơn vị kế toán', done:false,
+          hint:pendingBook ? 'Yêu cầu mở sổ cho '+pendingBook.name+' ('+pendingBook.mst+') đang chờ TrustBook xác minh. Khi được duyệt, đơn vị hiện ở trang Đơn vị kế toán.'
+            : declined ? 'Yêu cầu trước chưa được duyệt. Kiểm tra lại thông tin rồi gửi yêu cầu mới.'
+            : 'Điền tên và mã số thuế thật của đơn vị ở mục Mở sổ cho đơn vị mới. TrustBook xác minh rồi mở sổ, bạn là quản trị đơn vị.',
+          action:!pendingBook && s && s.role==='owner' && active ? { label:'Mở biểu mẫu mở sổ', run:this.openNewBook } : null }
+      ]
+    },
+    stepNow() { const i=this.steps.findIndex(s=>!s.done); return i<0 ? this.steps.length-1 : i },
     managedBooks(){return this.details?this.details.units.filter(u=>this.books.some(b=>b.mst===u.mst && b.role==='manager')):[]},
     canBill() { return this.space && ['owner','billing'].includes(this.space.role) },
     pending() { return this.details && this.details.orders.some(o=>o.state==='pending') },
@@ -204,6 +243,7 @@ export default {
   created() { this.reload() },
   methods:{
     goOrder(id){document.getElementById('order-'+id)?.scrollIntoView()},
+    openNewBook(){const box=this.$refs.newBookBox;if(box){box.open=true;box.scrollIntoView()}},
     orderTitle(o){const kind={change:'Đổi sang gói ',addon:'Mua thêm cho gói ',renew:'Gia hạn gói ',new:'Gói '}[o.kind]||'Gói '
       return kind+o.plan+(o.months?', '+o.months+' tháng':'')},
     // G02: accept a quote; the server creates the change order at the quoted price.
@@ -253,7 +293,7 @@ export default {
       }
     },
     reload(){return this.run(async()=>{const [offers,books,channels]=await Promise.all([request.get('/commerce/catalog',local),request.get('/portal/access/units',local),request.get('/commerce/channels',local)])
-      this.offers=offers;this.books=books;this.gatewayEnabled=channels.gateway;await this.load()})},
+      this.offers=offers;this.books=books;this.gatewayEnabled=channels.gateway;await this.load();this.loaded=true})},
     gateway(o){return this.run(async()=>{const result=await request.post(this.url+'/orders/'+o.id+'/gateway',{},local);window.location.assign(result.url)})},
     lookup(unit){return this.run(async()=>{const code=unit?this.newBook.mst:this.taxCode
       const r=await request.get('/commerce/tax/'+encodeURIComponent(code),local)
@@ -302,6 +342,13 @@ export default {
 h1{font-size:29px;font-weight:700;letter-spacing:-0.02em;color:var(--tb-brand)}h2{font-size:21px;font-weight:700}article{border-top:1px solid var(--tb-line);margin-top:12px}form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}.order{display:grid;max-width:620px}
 .pay{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0}.pay div{display:contents}.pay dt{color:#3D4659}.pay dd{margin:0}.mono{font-family:'IBM Plex Mono',Consolas,monospace}.num{font-variant-numeric:tabular-nums}.hint{font-size:13.5px;color:#3D4659}
 .payments{overflow-x:auto;margin:10px 0}.payments table{border-collapse:collapse;width:100%;font-size:13.5px}.payments th,.payments td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--tb-line);vertical-align:top}.payments button{padding:2px 8px;font-size:13px}
+.steps ol{list-style:none;margin:14px 0;padding:0;border-top:1px solid var(--tb-line)}
+.steps li{display:flex;gap:14px;padding:12px 0 12px 12px;border-bottom:1px solid var(--tb-line);border-left:3px solid transparent;color:var(--tb-muted)}
+.steps li.is-now{border-left-color:var(--tb-seal);color:var(--tb-ink)}.steps li.is-done{color:var(--tb-ink)}
+.steps__no{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--tb-line-strong,#A9B1C2);border-radius:50%;font-weight:700;font-variant-numeric:tabular-nums}
+.steps li.is-now .steps__no{background:var(--tb-brand);border-color:var(--tb-brand);color:#fff}
+.steps strong{font-weight:700}.steps__done{margin-left:10px;color:var(--tb-ok);font-weight:600;font-size:14px}.steps li p{margin:6px 0 0;line-height:1.55}
+.steps__action{margin-top:10px}.steps__go{display:inline-block;margin-top:4px;font-weight:600}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 label{display:grid;gap:5px}.check{display:flex;align-items:center}.terms{white-space:pre-line}input,select,button{padding:8px;border:1px solid #C3C9D6;border-radius:var(--tb-radius);max-width:100%;font:inherit}button{background:var(--tb-action);border-color:var(--tb-action);color:white;cursor:pointer;font-weight:600}button:hover:not(:disabled){background:var(--tb-action-hover)}button:disabled{opacity:.55}[role=alert]{color:#B42318}
 </style>

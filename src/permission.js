@@ -4,7 +4,7 @@ import { Message } from 'element-ui'
 import NProgress from 'nprogress' // progress bar
 import 'nprogress/nprogress.css' // progress bar style
 import { getToken } from '@/utils/auth' // get token from cookie
-import { delegatedUnit } from '@/utils/work-unit'
+import { delegatedUnit, unassigned, UNASSIGNED_PATHS } from '@/utils/work-unit'
 import getPageTitle from '@/utils/get-page-title'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
@@ -30,6 +30,11 @@ router.beforeEach(async(to, from, next) => {
   }
 
   if (hasToken) {
+    if (unassigned() && !to.meta.publicCommerce && !UNASSIGNED_PATHS.includes(to.path)) {
+      next({ path: '/portal/service', query: to.path === '/portal/service' ? to.query : {}})
+      NProgress.done()
+      return
+    }
     if (delegatedUnit() && to.path.startsWith('/nhap/') && to.matched.some(record => record.name && record.name.startsWith('nhap'))) {
       next({ path: '/portal/drafts', query: { kind: to.path.split('/').pop() }})
       return
