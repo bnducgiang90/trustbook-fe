@@ -63,7 +63,7 @@
     <p>Phiên bản {{ order.terms_version }}, chấp thuận lúc {{ time(order.accepted_at) }}.
       <router-link :to="'/hop-dong/' + encodeURIComponent(order.terms_version)" target="_blank">Mở phiên bản {{ order.terms_version }} ở trang riêng</router-link></p>
     <div class="svc-detail__actions">
-      <button type="button" class="svc-btn svc-btn--ghost" @click="$emit('contract', order)">Tải hợp đồng đã chấp thuận</button>
+      <router-link :to="print('contract')" target="_blank" class="svc-btn svc-btn--ghost">Xem và lưu hợp đồng (PDF)</router-link>
       <router-link :to="print('confirm')" target="_blank" class="svc-btn svc-btn--ghost">In xác nhận đặt hàng</router-link>
       <router-link v-if="order.state === 'paid'" :to="print('receipt')" target="_blank" class="svc-btn svc-btn--ghost">In biên nhận</router-link>
       <button v-if="order.state === 'expired' && canRecreate" type="button" class="svc-btn" @click="$emit('recreate', order)">Tạo lại đơn</button>

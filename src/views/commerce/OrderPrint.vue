@@ -1,7 +1,8 @@
 <template>
   <main class="prn">
     <div class="prn__tools">
-      <button type="button" class="prn__btn" :disabled="!data" @click="print">In</button>
+      <button type="button" class="prn__btn" :disabled="!data" @click="print">In hoặc lưu PDF</button>
+      <span class="prn__tip">Muốn lưu PDF: bấm nút này, ở mục Máy in chọn "Lưu dưới dạng PDF".</span>
       <router-link :to="{ path: '/portal/service', query: { workspace: $route.params.workspace, order: $route.params.order, tab: 'orders' }}">Trở về Gói dịch vụ</router-link>
     </div>
     <p v-if="error" class="prn__error" role="alert"><strong>Chưa in được.</strong> {{ error }}</p>
@@ -15,10 +16,18 @@
           <span>{{ [data.company.supportEmail, data.company.hotline].filter(Boolean).join(', ') }}</span>
         </div>
       </header>
-      <h1>{{ receipt ? 'Biên nhận thanh toán' : 'Xác nhận đặt hàng' }}</h1>
+      <h1>{{ heading }}</h1>
       <p class="prn__meta">Đơn <span class="mono">{{ o.transfer_code }}</span>, lập lúc {{ time(data.printedAt) }}</p>
       <seal-stamp v-if="receipt" class="prn__seal" text="ĐÃ THANH TOÁN" :date="date(o.paid_at)" :code="o.transfer_code" />
 
+      <template v-if="contract">
+        <h2>Bên cung cấp dịch vụ</h2>
+        <dl class="prn__dl">
+          <dt>Tên</dt><dd>{{ data.company.name }}</dd>
+          <dt v-if="data.company.taxCode">MST</dt><dd v-if="data.company.taxCode" class="mono">{{ data.company.taxCode }}</dd>
+          <dt v-if="data.company.address">Địa chỉ</dt><dd v-if="data.company.address">{{ data.company.address }}</dd>
+        </dl>
+      </template>
       <h2>Bên mua</h2>
       <dl class="prn__dl">
         <dt>Tên</dt><dd>{{ o.buyer_name }}</dd>
@@ -39,9 +48,15 @@
         </tbody>
         <tfoot><tr><th scope="row">Tổng thanh toán</th><td class="num"><strong>{{ money(o.total) }}</strong></td></tr></tfoot>
       </table>
-      <p>Hợp đồng phiên bản {{ o.terms_version }}, chấp thuận lúc {{ time(o.accepted_at) }}.</p>
+      <p v-if="!contract">Hợp đồng phiên bản {{ o.terms_version }}, chấp thuận lúc {{ time(o.accepted_at) }}.</p>
 
-      <template v-if="receipt">
+      <template v-if="contract">
+        <h2>Điều khoản hợp đồng, phiên bản {{ o.terms_version }}</h2>
+        <div class="prn__terms">{{ o.terms }}</div>
+        <h2>Xác nhận chấp thuận</h2>
+        <p>Bên mua chấp thuận hợp đồng này bằng thao tác điện tử lúc {{ time(o.accepted_at) }}, khi tạo đơn {{ o.transfer_code }}<span v-if="o.accepted_by">, tài khoản {{ o.accepted_by }}<span v-if="o.accepted_email && o.accepted_email !== o.accepted_by"> ({{ o.accepted_email }})</span></span>.</p>
+      </template>
+      <template v-else-if="receipt">
         <h2>Các khoản đã nhận</h2>
         <table class="prn__table">
           <thead><tr><th scope="col">Thời điểm</th><th scope="col">Mã giao dịch</th><th scope="col" class="num">Số tiền</th></tr></thead>
@@ -59,7 +74,8 @@
           <dt>Hạn thanh toán</dt><dd>{{ time(o.expires) }}</dd>
         </dl>
       </template>
-      <p class="prn__foot">Chứng từ này không thay hóa đơn giá trị gia tăng. Hóa đơn điện tử được gửi riêng sau khi đơn đã thanh toán.</p>
+      <p v-if="contract" class="prn__foot">Bản in từ hệ thống TrustBook, nội dung đúng với phiên bản hợp đồng bên mua đã chấp thuận.</p>
+      <p v-else class="prn__foot">Chứng từ này không thay hóa đơn giá trị gia tăng. Hóa đơn điện tử được gửi riêng sau khi đơn đã thanh toán.</p>
     </article>
   </main>
 </template>
@@ -76,14 +92,17 @@ export default {
   components: { BrandMark, SealStamp },
   data: () => ({ data: null, error: '' }),
   computed: {
-    receipt() { return this.$route.query.kind === 'receipt' },
+    kind() { return ['receipt', 'contract'].includes(this.$route.query.kind) ? this.$route.query.kind : 'confirm' },
+    receipt() { return this.kind === 'receipt' },
+    contract() { return this.kind === 'contract' },
+    heading() { return { receipt: 'Biên nhận thanh toán', contract: 'Hợp đồng dịch vụ TrustBook', confirm: 'Xác nhận đặt hàng' }[this.kind] },
     o() { return this.data ? this.data.order : {} }
   },
   async created() {
     const { workspace, order } = this.$route.params
     try {
-      this.data = await request.get('/commerce/workspaces/' + workspace + '/orders/' + order + '/print', { params: { kind: this.receipt ? 'receipt' : 'confirm' }, localErrors: true })
-      document.title = (this.receipt ? 'Biên nhận ' : 'Xác nhận đặt hàng ') + this.data.order.transfer_code
+      this.data = await request.get('/commerce/workspaces/' + workspace + '/orders/' + order + '/print', { params: { kind: this.kind }, localErrors: true })
+      document.title = this.heading + ' ' + this.data.order.transfer_code
     } catch (e) {
       this.error = (e.response && e.response.data && e.response.data.message) || 'Không tải được đơn hàng.'
     }
@@ -94,9 +113,11 @@ export default {
 
 <style scoped>
 .prn { max-width: 210mm; margin: 0 auto; padding: 20px; color: #101828; background: #fff; }
-.prn__tools { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
-.prn__btn { min-height: 40px; padding: 8px 20px; background: #1B2E6E; border: 1px solid #1B2E6E; border-radius: 6px; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.prn__tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 16px; }
+.prn__btn { min-height: 40px; padding: 8px 20px; background: #1B2E6E; border: 1px solid #1B2E6E; border-radius: 6px; color: #fff; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .prn__error strong { color: #C9461C; }
+.prn__tip { font-size: 13px; color: #3D4659; }
+.prn__terms { white-space: pre-line; line-height: 1.6; }
 .prn__page { position: relative; padding: 18mm 16mm; border: 1px solid #D5DAE5; }
 .prn__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 12px; border-bottom: 3px double #1B2E6E; }
 .prn__company { display: grid; gap: 2px; text-align: right; font-size: 13px; }
@@ -114,7 +135,7 @@ export default {
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .mono { font-family: 'IBM Plex Mono', Consolas, monospace; }
 @media print {
-  .prn__tools, .prn__error { display: none; }
+  .prn__tools, .prn__error, .prn__tip { display: none; }
   .prn { padding: 0; max-width: none; }
   .prn__page { border: 0; padding: 0; }
   @page { size: A4; margin: 16mm; }

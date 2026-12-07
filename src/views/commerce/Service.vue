@@ -63,7 +63,6 @@
                 :order="latestClosed"
                 :details="details"
                 :can-recreate="canBill && !openOrder"
-                @contract="contract"
                 @recreate="recreate"
                 @reconcile="reconcile"
               />
@@ -86,7 +85,6 @@
           :order="drawerOrder"
           :details="details"
           :can-recreate="canBill && !openOrder"
-          @contract="contract"
           @recreate="recreate"
           @reconcile="reconcile"
         />
@@ -223,12 +221,6 @@ export default {
     requestUpgrade() {
       const u = this.details.usage
       this.openSupport('change', 'Yêu cầu nâng gói ' + this.space.plan + ': đang dùng ' + u.units + '/' + u.unitLimit + ' đơn vị, ' + u.seats + '/' + u.seatLimit + ' người dùng.')
-    },
-    contract(o) {
-      const text = [o.buyer_name, o.buyer_tax, o.address, o.transfer_code, o.plan + ', ' + o.months + ' tháng',
-        money(o.total), o.terms_version, this.date(o.accepted_at), o.terms].join('\n')
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-      const a = document.createElement('a'); a.href = url; a.download = o.transfer_code + '-hop-dong.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
     },
     money, date(v) { return clock(v) || day(v) },
     async run(work) {

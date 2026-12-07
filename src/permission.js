@@ -30,7 +30,8 @@ router.beforeEach(async(to, from, next) => {
   }
 
   if (hasToken) {
-    if (unassigned() && !to.meta.publicCommerce && !UNASSIGNED_PATHS.includes(to.path)) {
+    // Print pages of an order belong to the buyer area and open whatever unit is selected (spec R2.8).
+    if (unassigned() && !to.meta.publicCommerce && !to.meta.buyerArea && !UNASSIGNED_PATHS.includes(to.path)) {
       next({ path: '/portal/service', query: to.path === '/portal/service' ? to.query : {}})
       NProgress.done()
       return
@@ -39,7 +40,7 @@ router.beforeEach(async(to, from, next) => {
       next({ path: '/portal/drafts', query: { kind: to.path.split('/').pop() }})
       return
     }
-    if (delegatedUnit() && !to.meta.publicCommerce && !['/', '/login', '/dashboard', '/dm-tai-khoan', '/goi-dich-vu', '/mua-hang/nhap-kho', '/van-hanh'].includes(to.path) && !to.path.startsWith('/portal/')) {
+    if (delegatedUnit() && !to.meta.publicCommerce && !to.meta.buyerArea && !['/', '/login', '/dashboard', '/dm-tai-khoan', '/goi-dich-vu', '/mua-hang/nhap-kho', '/van-hanh'].includes(to.path) && !to.path.startsWith('/portal/')) {
       Message.info('Màn quản lý này dùng đơn vị gốc. Chọn lại đơn vị để tiếp tục.')
       next('/portal/units')
       return

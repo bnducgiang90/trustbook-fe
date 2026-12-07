@@ -64,7 +64,7 @@ export const constantRoutes = [
   { path: '/giai-phap/:audience', component: () => import('@/views/commerce/Solutions'), hidden: true, meta: { title: 'Giải pháp TrustBook', publicCommerce: true }},
   { path: '/tai-khoan-dich-vu', component: () => import('@/views/commerce/Account'), hidden: true, meta: { title: 'Tài khoản mua dịch vụ' }},
   { path: '/goi-dich-vu', component: () => import('@/views/commerce/Landing'), hidden: true, meta: { title: 'Gói kế toán TrustBook' }},
-  { path: '/don-hang/:workspace/:order/in', component: () => import('@/views/commerce/OrderPrint'), hidden: true, meta: { title: 'In chứng từ đơn hàng' }},
+  { path: '/don-hang/:workspace/:order/in', component: () => import('@/views/commerce/OrderPrint'), hidden: true, meta: { title: 'In chứng từ đơn hàng', buyerArea: true }},
   { path: '/dich-vu', component: Layout, children: [
     { path: '/portal/thu-chi/:mst', component: () => import('@/views/commerce/CashBook'), hidden: true, meta: { title: 'Sổ thu chi của hộ', noCache: true }},
     { path: '/portal/service', component: () => import('@/views/commerce/Service'), name: 'ServiceBilling', meta: { title: 'Gói dịch vụ và thanh toán', icon: 'shopping', noCache: true }},

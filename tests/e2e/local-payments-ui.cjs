@@ -123,6 +123,13 @@ const shot = async(page, name, selector = '.app-main') => { if (shots) await pag
     const done = await buyer.locator('.svc-latest .svc-time li.is-done').allInnerTexts()
     assert.ok(done.some(t => t.includes('Gói có hiệu lực')), 'timeline reaches active plan: ' + done.join(' | '))
     await shot(buyer, '7-da-thanh-toan.png', '.svc-latest')
+    // R2.8: a buyer without an accounting unit opens the print pages (receipt and accepted contract), not the service page.
+    for (const [name, heading] of [['In biên nhận', 'Biên nhận thanh toán'], ['Xem và lưu hợp đồng (PDF)', 'Hợp đồng dịch vụ TrustBook']]) {
+      const [doc] = await Promise.all([buyer.context().waitForEvent('page'), buyer.locator('.svc-latest').getByRole('link', { name }).click()])
+      await doc.getByRole('heading', { name: heading }).waitFor()
+      if (heading.startsWith('Hợp đồng')) await doc.getByText('Xác nhận chấp thuận').waitFor()
+      await doc.close()
+    }
     await buyer.setViewportSize({ width: 390, height: 844 })
     assert.ok(await noScroll(buyer), 'no horizontal scroll at 390 px after payment')
     console.log('PASS T5 T8 T17: QR shown, transfer reported with receipt, recorded from the report, image reviewed and approved, paid seal and timeline, 390 px', transfer)
