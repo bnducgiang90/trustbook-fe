@@ -3,6 +3,7 @@
     <div class="login-shell">
       <ledger-paper dark class="login-brand">
         <brand-mark :size="34" reverse wordmark />
+        <ledger-trace class="login-trace" />
         <div class="login-promise">
           <h2>Số nào cũng có chứng từ.</h2>
           <p>Mỗi con số trong báo cáo mở ngược được về hóa đơn, người lập và người duyệt.</p>
@@ -47,11 +48,12 @@
 import settings from '@/settings'
 import BrandMark from '@/views/commerce/site/BrandMark'
 import LedgerPaper from '@/views/commerce/site/LedgerPaper'
+import LedgerTrace from './LedgerTrace'
 import { getFinancialYears } from '@/api/user'
 
 export default {
   name: 'Login',
-  components: { BrandMark, LedgerPaper },
+  components: { BrandMark, LedgerPaper, LedgerTrace },
   data() {
     const validatePassword = (rule, value, callback) => {
       if (value.length < 6) {
@@ -289,10 +291,10 @@ export default {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 48px;
+    gap: 28px;
     border-bottom: 6px double #EF5A24;
   }
-  .login-promise h2 { margin: 0 0 12px; font-size: 28px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; color: #fff; }
+  .login-promise h2 { margin: 0 0 12px; font-size: 28px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; color: #fff; text-wrap: balance; }
   .login-promise p { margin: 0; font-size: 15px; line-height: 1.6; color: #D6DEF5; max-width: 30ch; }
   .login-form { min-width: 0; padding: 44px clamp(24px, 4vw, 48px) 28px; }
   h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; color: var(--tb-brand); }
@@ -326,7 +328,7 @@ export default {
     .login-shell { grid-template-columns: 1fr; max-width: 460px; }
     .login-brand { padding: 20px 24px; gap: 16px; }
     .login-promise h2 { font-size: 20px; margin-bottom: 4px; }
-    .login-promise p { display: none; }
+    .login-promise p, .login-trace { display: none; }
     .login-form { padding: 26px 24px; }
   }
   @media (max-width: 400px) {
