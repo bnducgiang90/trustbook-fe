@@ -23,7 +23,7 @@ def main():
     owner=login(address)
     space=http('POST','/commerce/workspaces',owner,data={'name':'UAT · hạn mức đơn vị'})['id']
     root='/commerce/workspaces/'+space
-    base=dict(requestId=uid(),plan='Basic',months=1,version='uat-1',termsVersion='uat-v1',consent=True,buyer='Bên mua hạn mức',
+    base=dict(requestId=uid(),plan='Basic',months=1,version='uat-1',termsVersion='uat-v1',consent=True,buyerKind='company',phone='0900000000',buyer='Bên mua hạn mức',
         taxCode='0000000001',address='Phố UAT',email=address,total=499000)
     o=http('POST',root+'/orders',owner,data=base)
     ref='LIM-'+uid()

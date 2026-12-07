@@ -82,7 +82,7 @@ def main():
     space = http('POST', '/commerce/workspaces', buyer, data={'name': 'UAT · báo giá đổi gói'})['id']
     root = '/commerce/workspaces/' + space
     order = http('POST', root + '/orders', buyer, data=dict(requestId=uid(), plan='Basic', months=1, version='uat-1', termsVersion='uat-v1',
-                 consent=True, buyer='Bên mua báo giá', taxCode='0000000001', address='Phố UAT', email=address, total=499000))
+                 consent=True, buyerKind='company',phone='0900000000',buyer='Bên mua báo giá', taxCode='0000000001', address='Phố UAT', email=address, total=499000))
     assert order['kind'] == 'new'
     transfer(499000, order['transfer_code'])
     wait(lambda: http('GET', root, buyer)['orders'][0]['period_end'])

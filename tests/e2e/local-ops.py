@@ -43,7 +43,7 @@ def main():
     space = http('POST', '/commerce/workspaces', buyer, data={'name': 'UAT vận hành'})['id']
     root = '/commerce/workspaces/' + space
     order = http('POST', root + '/orders', buyer, data=dict(requestId=uid(), plan='Basic', months=1, version='uat-1', termsVersion='uat-v1',
-                 consent=True, buyer='Bên mua vận hành', taxCode='0000000001', address='Phố UAT', email=address, total=499000))
+                 consent=True, buyerKind='company',phone='0900000000',buyer='Bên mua vận hành', taxCode='0000000001', address='Phố UAT', email=address, total=499000))
 
     # Reconciliation: the buyer forgot the transfer code, so the receipt is held.
     held, extra, own = 'OPS-' + uid(), 'OPS-' + uid(), 'OPS-' + uid()
@@ -113,7 +113,7 @@ def main():
     assert mst in {u['mst'] for u in http('GET', root, buyer)['units']}
 
     overview = {q['key']: q for q in http('GET', '/commerce/ops/overview', operator)}
-    assert set(overview) == {'receipts', 'activations', 'invoices', 'requests', 'books'}, overview
+    assert set(overview) == {'payments', 'receipts', 'activations', 'invoices', 'requests', 'books'}, overview
     actions = {(entry['action'], entry['ref']) for entry in http('GET', '/commerce/ops/log', operator)}
     for expected in [('receipt.propose', 'uat-bank-manual/' + held), ('receipt.approve', 'uat-bank-manual/' + held),
                      ('receipt.approve', 'uat-bank-manual/' + extra), ('activation.retry', paid['id']), ('invoice.requeue', paid['id']),

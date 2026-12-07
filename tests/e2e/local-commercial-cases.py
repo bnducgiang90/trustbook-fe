@@ -33,7 +33,7 @@ def main():
         assert db.execute('select count(*) from k_users where username=%s',(address,)).fetchone()[0]==1
     space=http('POST','/commerce/workspaces',owner,data={'name':'UAT · đối soát ngoại lệ'})['id']
     root='/commerce/workspaces/'+space
-    base=dict(requestId=uid(),plan='Basic',months=6,version='uat-1',termsVersion='uat-v1',consent=True,buyer='Bên mua UAT',taxCode='0000000001',address='Phố UAT',email=address,total=2844300)
+    base=dict(requestId=uid(),plan='Basic',months=6,version='uat-1',termsVersion='uat-v1',consent=True,buyerKind='company',phone='0900000000',buyer='Bên mua UAT',taxCode='0000000001',address='Phố UAT',email=address,total=2844300)
     def order(data,expect=(200,),who=owner):return http('POST',root+'/orders',who,data=data,expect=expect)
     for plan in ['Pro','Partner']:
         assert http('POST','/commerce/consultation',data=dict(plan=plan,email=address,description='Tư vấn UAT'))['id']

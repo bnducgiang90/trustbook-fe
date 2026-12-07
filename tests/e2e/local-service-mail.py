@@ -24,7 +24,7 @@ with connect(settings()) as db:
     db.execute('insert into uat_provider.smtp_fail_once values(%s) on conflict do nothing',(email,))
 root='/commerce/workspaces/'+ws
 order=http('POST',root+'/orders',token,data=dict(requestId=str(uuid.uuid4()),plan='Basic',months=1,version='uat-1',termsVersion='uat-v1',consent=True,
-    buyer='Công ty SMTP UAT',taxCode='0000000001',address='Địa chỉ thử',email=email,total=499000))
+    buyerKind='company',phone='0900000000',buyer='Công ty SMTP UAT',taxCode='0000000001',address='Địa chỉ thử',email=email,total=499000))
 key='order-'+order['id']+':'+email.lower()
 def status():
     with connect(settings()) as db:

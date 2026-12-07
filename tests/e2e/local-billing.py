@@ -52,7 +52,7 @@ def main():
     space = http('POST', '/commerce/workspaces', owner, data={'name': 'UAT · Billing đợt 2'})['id']
     root = '/commerce/workspaces/' + space
     order = http('POST', root + '/orders', owner, data=dict(requestId=uid(), plan='Basic', months=1, version='uat-1', termsVersion='uat-v1',
-                 consent=True, buyer='Bên mua billing', taxCode='0000000001', address='Phố UAT', email=address, total=499000))
+                 consent=True, buyerKind='company',phone='0900000000',buyer='Bên mua billing', taxCode='0000000001', address='Phố UAT', email=address, total=499000))
 
     # G06: the open order is listed for the buyer.
     assert any(o['id'] == order['id'] for o in http('GET', '/commerce/pending', owner))

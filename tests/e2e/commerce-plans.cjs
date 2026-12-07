@@ -14,7 +14,7 @@ module.exports=async function plans(page,base,env) {
   async function activate(plan,total){
     const wid=(await request('post','/commerce/workspaces',{name:'UAT '+plan},owner)).id
     const root='/commerce/workspaces/'+wid
-    const order=await request('post',root+'/orders',{requestId:randomUUID(),plan,months:1,version:'uat-1',termsVersion:'uat-v1',consent:true,
+    const order=await request('post',root+'/orders',{requestId:randomUUID(),plan,months:1,version:'uat-1',termsVersion:'uat-v1',consent:true,phone:'0900000000',buyerKind:'person',
       buyer:'Bên mua '+plan,address:'UAT',taxCode:'',email:'qa@example.test',total},owner)
     await request('post','/commerce/settlements',{source:'uat-bank',reference:randomUUID(),amount:total,memo:order.transfer_code,sourceAt:new Date().toISOString()},
       null,{'X-Settlement-Key':env.TRUSTBOOK_SETTLEMENT_KEY})
@@ -80,7 +80,7 @@ module.exports=async function plans(page,base,env) {
   await request('get','/commerce/cash/'+home+'?month=2026-11',null,owner,{},403)
   assert.ok((await request('get',mini,null,owner)).orders.length)
   const retention=await request('post',mini+'/requests',{kind:'retention',email:'qa@example.test',description:'Yêu cầu xử lý dữ liệu khi hết hạn'},owner)
-  const renewal={requestId:randomUUID(),plan:'Mini',months:1,version:'uat-1',termsVersion:'uat-v1',consent:true,buyer:'Hộ UAT',address:'UAT',taxCode:'',email:'qa@example.test',total:149000}
+  const renewal={requestId:randomUUID(),plan:'Mini',months:1,version:'uat-1',termsVersion:'uat-v1',consent:true,phone:'0900000000',buyerKind:'person',buyer:'Hộ UAT',address:'UAT',taxCode:'',email:'qa@example.test',total:149000}
   await request('post',mini+'/orders',renewal,owner,{},409)
   await request('post','/commerce/book-reviews/'+retention.id+'?action=confirm-recovery',{approve:true,evidence:'Khôi phục đã xác minh trên cơ sở dữ liệu thử'},null,{'X-Enrollment-Key':env.TRUSTBOOK_ENROLLMENT_KEY})
   const newOrder=await request('post',mini+'/orders',renewal,owner)
