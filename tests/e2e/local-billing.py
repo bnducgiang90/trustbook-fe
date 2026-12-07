@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 from urllib.request import urlopen
 import json
+from uat_mail import register, request_code, wait_mail, otp, last_id
 from local_uat import LOGIN, WEB, connect, settings
 
 lib = runpy.run_path(str(Path(__file__).with_name('local-books.py')))
@@ -37,11 +38,7 @@ def wait(check, seconds=40):
 def main():
     address = 'billing-' + uid()[:8] + '@example.test'
     pwd = LOGIN.read_text('utf-8-sig').split('Mật khẩu thử chung: ')[1].strip()
-    http('POST', '/commerce/registration/code', data={'email': address})
-    with connect(settings()) as db:
-        body = db.execute('select body from uat_provider.mail where recipient=%s order by id desc limit 1', (address,)).fetchone()[0]
-    http('POST', '/commerce/registration/confirm', data=dict(email=address, code=body.strip().splitlines()[-1],
-                                                             name='UAT billing', password=pwd, marketing=True))
+    register(http, address, name='UAT billing', password=pwd, marketing=True)
     with connect(settings()) as db:
         assert db.execute('select marketing from commerce.identity where email=%s', (address,)).fetchone()[0] is True
     owner = login(address)
@@ -74,16 +71,17 @@ def main():
 
     def merged():
         with connect(settings()) as db:
-            row = db.execute("select sent_at is not null from commerce.notice_mail where workspace=%s and event_key=%s",
-                             (space, 'paid-' + order['id'])).fetchone()
-            ready = db.execute("select count(*) from uat_provider.mail where recipient=%s and position(%s in body)>0",
-                               (address, 'Đã xác nhận đủ tiền cho đơn này.')).fetchone()[0]
-        return row and row[0] and ready >= 1
+            row = db.execute("select state from commerce.mail_outbox where event_key=%s",
+                             ('paid-' + order['id'] + ':' + address,)).fetchone()
+            ready = db.execute("select count(*) from uat_provider.mail where recipient=%s and position('Thanh toán thành công' in subject)>0 and position(%s in body)>0",
+                               (address, order['transfer_code'])).fetchone()[0]
+        return row and row[0] == 'skipped' and ready >= 1
     wait(merged)
+    time.sleep(4)
     with connect(settings()) as db:
-        sent_paid = db.execute("select count(*) from uat_provider.mail where recipient=%s and position('Đã xác nhận đủ tiền' in body)>0 and position('Dịch vụ sẵn sàng' in body)=0",
-                               (address,)).fetchone()[0]
-    assert sent_paid == 0, 'paid mail must not be sent separately'
+        sent = db.execute("select count(*) from uat_provider.mail where recipient=%s and position('Thanh toán thành công' in subject)>0 and position(%s in body)>0",
+                          (address, order['transfer_code'])).fetchone()[0]
+    assert sent == 1, 'paid and ready must arrive as one E10 mail'
 
     # G06: a paid order leaves the pending list.
     assert not any(o['id'] == order['id'] for o in http('GET', '/commerce/pending', owner))

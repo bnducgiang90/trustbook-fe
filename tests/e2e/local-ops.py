@@ -6,6 +6,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from uat_mail import register, request_code, wait_mail, otp, last_id
 from local_uat import LOGIN, connect, settings
 
 quotes = runpy.run_path(str(Path(__file__).with_name('local-quotes.py')))
@@ -31,10 +32,7 @@ def main():
     # Fresh buyer with a Basic order waiting for money.
     address = 'ops-' + uid()[:8] + '@example.test'
     pwd = LOGIN.read_text('utf-8-sig').split('Mật khẩu thử chung: ')[1].strip()
-    http('POST', '/commerce/registration/code', data={'email': address})
-    with connect(settings()) as db:
-        body = db.execute('select body from uat_provider.mail where recipient=%s order by id desc limit 1', (address,)).fetchone()[0]
-    http('POST', '/commerce/registration/confirm', data=dict(email=address, code=body.strip().splitlines()[-1], name='UAT vận hành', password=pwd))
+    register(http, address, name='UAT vận hành', password=pwd)
     buyer = login(address)
     http('GET', '/commerce/ops/me', buyer, expect=(403,))
     http('GET', '/commerce/ops/overview', buyer, expect=(403,))

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
+from uat_mail import register, request_code, wait_mail, otp, last_id
 from local_uat import LOGIN, API, application, connect, settings
 
 lib = runpy.run_path(str(Path(__file__).with_name('local-books.py')))
@@ -76,10 +77,7 @@ def main():
     # Fresh buyer on Basic with one unit.
     address = 'quote-' + uid()[:8] + '@example.test'
     pwd = LOGIN.read_text('utf-8-sig').split('Mật khẩu thử chung: ')[1].strip()
-    http('POST', '/commerce/registration/code', data={'email': address})
-    with connect(settings()) as db:
-        body = db.execute('select body from uat_provider.mail where recipient=%s order by id desc limit 1', (address,)).fetchone()[0]
-    http('POST', '/commerce/registration/confirm', data=dict(email=address, code=body.strip().splitlines()[-1], name='UAT báo giá', password=pwd))
+    register(http, address, name='UAT báo giá', password=pwd)
     buyer = login(address)
     space = http('POST', '/commerce/workspaces', buyer, data={'name': 'UAT · báo giá đổi gói'})['id']
     root = '/commerce/workspaces/' + space

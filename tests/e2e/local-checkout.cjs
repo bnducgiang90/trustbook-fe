@@ -6,6 +6,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const os = require('node:os')
 const { chromium } = require('playwright-core')
+const { waitMail, otp } = require('./uat-mail.cjs')
 
 async function run() {
   const base = 'http://127.0.0.1:9538'
@@ -35,13 +36,12 @@ async function run() {
     await page.getByRole('tab', { name: 'Tạo tài khoản' }).click()
     await page.getByLabel('Email', { exact: true }).fill(email)
     await page.getByRole('button', { name: 'Gửi mã xác thực' }).click()
-    await page.getByText(/Kiểm tra hộp thư/).waitFor()
-    const mail = execFileSync('python', [path.join(__dirname, 'local_uat.py'), 'inbox', email], {
-      encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
-    })
-    await page.getByLabel('Mã từ email').fill(mail.match(/[a-f0-9]{8}-[a-f0-9-]{27}/)[0])
+    await page.getByText(/mã đã được gửi/).waitFor()
+    const mail = waitMail(email, { template: 'E01' })
+    await page.getByLabel('Mã từ email').fill(otp(mail.body))
     await page.getByLabel('Họ tên').fill('PO kiểm tra cổng thử')
     await page.getByLabel('Mật khẩu mới').fill(password)
+    await page.getByRole('checkbox', { name: /Tôi đồng ý Điều khoản sử dụng/ }).check()
     await page.getByRole('button', { name: 'Xác thực và tiếp tục' }).click()
     await page.getByLabel('Tên không gian mới').fill('UAT · thanh toán qua cổng')
     await page.getByRole('button', { name: 'Tạo không gian' }).click()

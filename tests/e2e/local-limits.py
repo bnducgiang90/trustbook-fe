@@ -3,6 +3,7 @@ import json,runpy,subprocess,sys,uuid
 from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
+from uat_mail import register, request_code, wait_mail, otp, last_id
 from local_uat import API,LOGIN,connect,settings
 lib=runpy.run_path(str(Path(__file__).with_name('local-books.py')))
 http,login=lib['http'],lib['login']
@@ -18,10 +19,7 @@ def review(case,approve=True,expect=(200,)):
 def main():
     address='limits-'+uid()[:8]+'@example.test'
     pwd=LOGIN.read_text('utf-8-sig').split('Mật khẩu thử chung: ')[1].strip()
-    http('POST','/commerce/registration/code',data={'email':address})
-    with connect(settings()) as db:
-        body=db.execute('select body from uat_provider.mail where recipient=%s order by id desc limit 1',(address,)).fetchone()[0]
-    http('POST','/commerce/registration/confirm',data=dict(email=address,code=body.strip().splitlines()[-1],name='UAT hạn mức',password=pwd))
+    register(http, address, name='UAT hạn mức',password=pwd)
     owner=login(address)
     space=http('POST','/commerce/workspaces',owner,data={'name':'UAT · hạn mức đơn vị'})['id']
     root='/commerce/workspaces/'+space

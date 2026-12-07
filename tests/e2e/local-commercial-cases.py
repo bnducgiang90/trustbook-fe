@@ -2,6 +2,7 @@
 import runpy,subprocess,sys,uuid
 from pathlib import Path
 from local_uat import LOGIN,connect,settings
+from uat_mail import request_code
 lib=runpy.run_path(str(Path(__file__).with_name('local-books.py')))
 http,login=lib['http'],lib['login']
 def main():
@@ -9,16 +10,22 @@ def main():
     address='exceptions-'+uid()[:8]+'@example.test'
     pwd=LOGIN.read_text('utf-8-sig').split('Mật khẩu thử chung: ')[1].strip()
     def code():
-        http('POST','/commerce/registration/code',data={'email':address})
         with connect(settings()) as db:
-            body=db.execute('select body from uat_provider.mail where recipient=%s order by id desc limit 1',(address,)).fetchone()[0]
-        return body.strip().splitlines()[-1]
+            # Codes may be replaced once a minute; move the last send back so the scenario needs no waiting.
+            db.execute("update commerce.email_challenge set sent_at=now()-interval '2 minutes' where email=%s",(address,))
+        return request_code(http,address)
     def confirm(otp,expect=(200,)):
-        http('POST','/commerce/registration/confirm',data=dict(email=address,code=otp,name='UAT ngoại lệ',password=pwd),expect=expect)
+        http('POST','/commerce/registration/confirm',data=dict(email=address,code=otp,name='UAT ngoại lệ',password=pwd,terms=True),expect=expect)
     old=code()
     with connect(settings()) as db:
         db.execute("update commerce.email_challenge set expires=now()-interval '1 minute',sent_at=now()-interval '2 minutes' where email=%s",(address,))
     confirm(old,(400,))
+    # T2: five wrong codes end the code; the right one is refused afterwards.
+    right=code()
+    wrong='000000' if right!='000000' else '111111'
+    for _ in range(5):
+        confirm(wrong,(400,))
+    confirm(right,(400,))
     confirm(code());before=login(address)
     confirm(code())
     owner=login(address)
