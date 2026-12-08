@@ -103,12 +103,22 @@ const shots = process.env.SHOTS || ''
     await first.waitFor()
     const chosen = (await first.locator('span').innerText()).trim()
     await first.click()
-    assert.equal(await page.getByLabel('Khách hàng', { exact: true }).inputValue(), chosen)
+    // Customer keeps the partner's catalog id (ma_dv), the name goes to Tên đối tác.
+    assert.match(await page.getByLabel('Khách hàng', { exact: true }).inputValue(), /\S/)
+    assert.equal(await page.getByLabel('Nhà cung cấp', { exact: true }).inputValue(), '')
     assert.equal(await page.getByLabel('Tên đối tác', { exact: true }).inputValue(), chosen)
     await page.getByText('Đã điền theo đối tác ' + chosen).waitFor()
-    assert.deepEqual(await page.getByLabel('Hình thức thanh toán', { exact: true }).locator('option').allTextContents(), ['Chưa chọn', 'Tiền mặt', 'Chuyển khoản'])
-    await page.getByLabel('Hình thức thanh toán', { exact: true }).selectOption('ck')
+    const methods = await page.getByLabel('Hình thức thanh toán', { exact: true }).locator('option').allTextContents()
+    assert.deepEqual(methods.slice(0, 3), ['Chưa chọn', 'Tiền mặt', 'Chuyển khoản'])
+    await page.getByLabel('Hình thức thanh toán', { exact: true }).selectOption('CK')
     for (const name of ['Tra cứu Nhà cung cấp', 'Tra cứu MST đối tác', 'Tra cứu Tên đối tác']) assert.equal(await page.getByRole('button', { name }).count(), 1)
+    // Bank: chosen from the list of banks by short name, the full name is kept and can be edited to add a branch.
+    await page.getByLabel('Ngân hàng', { exact: true }).fill('')
+    await page.getByRole('button', { name: 'Tra cứu Ngân hàng' }).click()
+    const bankDialog = page.getByRole('dialog', { name: 'Tra cứu ngân hàng' })
+    await bankDialog.getByLabel('Tìm theo mã hoặc tên').fill('vietin')
+    await bankDialog.getByRole('option', { name: /VietinBank/ }).click()
+    assert.equal(await page.getByLabel('Ngân hàng', { exact: true }).inputValue(), 'Ngân hàng TMCP Công Thương Việt Nam')
     if (shots) await page.locator('.transaction-info').screenshot({ path: path.join(shots, 'thong-tin-giao-dich.png') })
 
     // Lookup pager.
@@ -124,6 +134,6 @@ const shots = process.env.SHOTS || ''
     }
     await page.keyboard.press('Escape')
     assert.deepEqual(errors, [])
-    console.log('PASS voucher helpers: 2tr and =expression, suggestions applied on first edit, Ctrl+D, derived stock and invoice columns, totals row, frozen remove column, undo strip, partner lookup fills transaction details, payment method list, lookup pager')
+    console.log('PASS voucher helpers: 2tr and =expression, suggestions applied on first edit, Ctrl+D, derived stock and invoice columns, totals row, frozen remove column, undo strip, partner lookup fills transaction details, payment method list, bank list, lookup pager')
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exit(1) })

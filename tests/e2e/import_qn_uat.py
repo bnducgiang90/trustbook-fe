@@ -124,7 +124,7 @@ def merge(root, runner, admin, role, cfg):
             dest.execute(sql.SQL('grant usage, select on all sequences in schema {} to {}').format(ns,app))
         dest.execute(sql.SQL('grant select on all tables in schema public to {}').format(app))
         writable=['k_orgs','k_users','tbldmnamtaichinh','tblchungtu_hdr','tblchungtu_dtl_hachtoan',
-                  'tblchungtu_dtl_nhapvattu','tblchungtu_dtl_hoadon','tblgiaodich_taikhoan','tblgiaodich_vattu']
+                  'tblchungtu_dtl_nhapvattu','tblchungtu_dtl_hoadon','tblgiaodich_taikhoan','tblgiaodich_vattu','tblgiaodich_ngoaite']
         dest.execute(sql.SQL('grant insert, update on {} to {}').format(ident_list(writable),app))
         dest.execute(sql.SQL('grant usage on sequence k_orgs_id_seq1,k_users_id_seq1 to {}').format(app))
         dest.execute('create table uat_provider.qn_import(imported_at timestamptz default now(),source_database text not null)')

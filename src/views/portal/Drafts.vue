@@ -55,12 +55,30 @@
               <i class="el-icon-search" aria-hidden="true" />
             </button>
           </div>
-          <label>Tiền tệ<input
-            v-model.trim="data.currency"
-            maxlength="3"
-            @blur="data.currency = data.currency.toUpperCase()"
+          <div class="lookup-field">
+            <label>Tiền tệ<input
+              v-model.trim="data.currency"
+              maxlength="3"
+              @blur="data.currency = data.currency.toUpperCase()"
+              @keydown="lookupKey($event, data, 'currency', 'currencies')"
+            ></label>
+            <button
+              type="button"
+              aria-label="Tra cứu Tiền tệ"
+              title="Tra cứu tiền tệ (F2)"
+              @click="showLookup(data, 'currency', 'currencies', $event.currentTarget.previousElementSibling.querySelector('input'))"
+            >
+              <i class="el-icon-search" aria-hidden="true" />
+            </button>
+          </div>
+          <label v-if="foreign">Tỷ giá (VND/{{ currencyCode }})<input
+            :value="data.rateInput || ''"
+            inputmode="decimal"
+            placeholder="Ví dụ 25.450"
+            @input="$set(data, 'rateInput', $event.target.value.trim())"
           ></label>
         </div>
+        <p v-if="foreign && !rateValue" class="issue">Nhập tỷ giá quy đổi {{ currencyCode }} sang VND. Số tiền nhập theo {{ currencyCode }}, sổ ghi theo VND.</p>
         <p v-if="context.year && validDate && validDate.slice(0, 4) !== context.year" class="issue">
           Ngày chứng từ thuộc năm khác năm đang làm việc.
         </p>
@@ -74,7 +92,7 @@
                 {{ f[1] }}
               </label>
               <label v-else-if="f[2] === 'payment'" :key="f[0]">{{ f[1] }}
-                <select v-model="data.header[f[0]]" :aria-label="f[1]">
+                <select :value="data.header[f[0]] || ''" :aria-label="f[1]" @change="$set(data.header, f[0], $event.target.value)">
                   <option value="">Chưa chọn</option>
                   <option v-for="m in paymentChoices" :key="m[0]" :value="m[0]">{{ m[1] }}</option>
                 </select>
@@ -209,7 +227,7 @@
         </div>
         <footer class="save-bar">
           <div>
-            Tổng hạch toán<span v-if="data.currency"> ({{ data.currency.toUpperCase() }})</span> <strong>{{ totals.total }}</strong> · {{ entryCount }} dòng
+            Tổng hạch toán<span v-if="data.currency"> ({{ data.currency.toUpperCase() }})</span> <strong>{{ totals.total }}</strong><span v-if="vndTotal">, quy đổi <strong>{{ vndTotal }}</strong> VND</span> · {{ entryCount }} dòng
             <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small><small v-if="gap" class="gap-note"> Hạch toán {{ gap.startsWith('-') ? 'thiếu' : 'thừa' }} {{ gap.replace('-', '') }} so với vật tư và thuế đầu vào.</small><span role="status">{{ status }}</span>
           </div>
           <button type="button" class="tb-secondary" :disabled="busy" @click="submitReview">Gửi duyệt</button>
@@ -282,7 +300,7 @@
     <voucher-lookup
       v-if="lookup"
       :label="lookupLabels[lookup.source]"
-      :items="catalogs[lookup.source] || []"
+      :items="lookupItems"
       :busy="lookupBusy"
       :error="lookupError"
       @retry="fetchCatalog(lookup.source)"
@@ -293,11 +311,12 @@
 </template>
 <script>
 import { vouchers } from './catalog'
+import { banks } from './banks'
 import { readWork, saveWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap } from './voucher-assist'
-import { paymentMethods } from './voucher-fields'
+import { paymentMethods, legacyPayments } from './voucher-fields'
 import {
   blankLine,
   sections,
@@ -343,7 +362,10 @@ export default {
       lookup: null,
       lookupBusy: false,
       lookupError: '',
-      lookupLabels: { accounts: 'tài khoản', partners: 'đối tác', items: 'vật tư', warehouses: 'kho' },
+      lookupLabels: {
+        accounts: 'tài khoản', partners: 'đối tác', customers: 'khách hàng', suppliers: 'nhà cung cấp', items: 'vật tư',
+        warehouses: 'kho', bankNames: 'ngân hàng', contacts: 'người giao dịch', currencies: 'tiền tệ'
+      },
       leaveDecision: null,
       expired: false,
       username: '',
@@ -388,10 +410,30 @@ export default {
     lines() {
       return this.data[this.tab]
     },
-    // The two methods of the posting procedures, plus a value an older draft already holds.
+    // The shared payment method list, plus a value an older draft already holds.
     paymentChoices() {
+      const list = this.catalogs.payment_methods
+      const base = list && list.length ? list.map(m => [m.code, m.name]) : paymentMethods
       const current = this.data.header.hinhThucTT
-      return current && !paymentMethods.some(m => m[0] === current) ? [...paymentMethods, [current, current]] : paymentMethods
+      return current && !base.some(m => m[0] === current) ? [...base, [current, legacyPayments[current] || current]] : base
+    },
+    // Vouchers with a purchase invoice are paid to a supplier; the others are with a customer.
+    supplierSide() {
+      return this.tabs.includes('invoiceIn')
+    },
+    lookupItems() {
+      if (!this.lookup) return []
+      const { source } = this.lookup
+      const all = this.catalogs[this.catalogKey(source)] || []
+      if (source === 'customers') return all.filter(p => p.customer_id)
+      if (source === 'suppliers') return all.filter(p => p.supplier_id)
+      if (source === 'contacts') {
+        // People of the partner on this voucher first; everyone when the partner has none on file.
+        const mst = (this.data.header.maSoThue || '').trim()
+        const own = mst ? all.filter(c => c.partner === mst) : []
+        return own.length ? own : all
+      }
+      return all
     },
     filledLines() {
       return this.lines.filter(populated).length
@@ -421,6 +463,26 @@ export default {
     scale() {
       return this.data.currency === 'VND' ? 0 : 2
     },
+    currencyCode() {
+      return (this.data.currency || '').trim().toUpperCase() || 'VND'
+    },
+    foreign() {
+      return this.currencyCode !== 'VND'
+    },
+    // Rate to VND as typed (25.450 or 25.450,5), as a plain decimal string; null until valid.
+    rateValue() {
+      const rate = parseAmount(this.data.rateInput, 4)
+      return rate !== null && Number(rate) > 0 ? rate : null
+    },
+    vndTotal() {
+      if (!this.foreign || !this.rateValue || this.totals.invalid) return ''
+      let sum = 0
+      for (const row of this.data.entries) {
+        if (!populated(row)) continue
+        sum += Math.round(Number(lineAmount(row, 2)) * Number(this.rateValue))
+      }
+      return moneyText(String(sum))
+    },
     validDate() {
       return isoDate(this.draft.date)
     },
@@ -449,6 +511,7 @@ export default {
     if (this._isDestroyed) return
     this.applyRoute()
     this.fetchCatalog('accounts')
+    this.fetchCatalog('payment_methods', true)
   },
   mounted() {
     window.addEventListener('beforeunload', this.beforeUnload)
@@ -587,6 +650,10 @@ export default {
         this.error = 'Kiểm tra ngày chứng từ và số tiền các dòng hạch toán.'
         return
       }
+      if (this.foreign && !this.rateValue) {
+        this.error = 'Nhập tỷ giá quy đổi ' + this.currencyCode + ' sang VND.'
+        return
+      }
       const kind = vouchers.find(v => v[0] === this.data.kind)
       if (!kind || !(await this.save())) return
       const snapshot = storedDraft(this.draft, this.context.year)
@@ -608,6 +675,9 @@ export default {
           })
         }
         delete payload.savedAt
+        payload.currency = this.currencyCode
+        if (this.foreign) payload.rate = this.rateValue
+        else delete payload.rate
         await request.post('/portal/voucher-reviews', {
           id: snapshot.id, kind: kind[1].split('/').pop(), day: snapshot.date, title: snapshot.title, payload
         }, { localErrors: true })
@@ -872,17 +942,28 @@ export default {
       this.lookup = { row, key, source, el }
       this.fetchCatalog(source)
     },
-    async fetchCatalog(source) {
+    // Customers and suppliers are views of the one partner list.
+    catalogKey(source) {
+      return source === 'customers' || source === 'suppliers' ? 'partners' : source
+    },
+    async fetchCatalog(lookupSource, quiet) {
+      const source = this.catalogKey(lookupSource)
       if (this.catalogs[source]) {
-        this.lookupBusy = false
-        this.lookupError = ''
+        if (!quiet) {
+          this.lookupBusy = false
+          this.lookupError = ''
+        }
         return
       }
-      this.lookupBusy = true
-      this.lookupError = ''
+      if (!quiet) {
+        this.lookupBusy = true
+        this.lookupError = ''
+      }
       try {
         let items = []
-        if (source === 'accounts') {
+        if (source === 'bankNames') {
+          items = banks.map(([code, name]) => ({ code, name }))
+        } else if (source === 'accounts') {
           const r = await request.get('/dm/accounts', { localErrors: true, preserveEditor: true })
           items = r.items.map((a) => ({ code: a.sohieutk, name: a.ten_tk }))
         } else {
@@ -904,26 +985,32 @@ export default {
           this.catalogs,
           source,
           Object.freeze(
-            items.map((a) => ({
+            (source === 'currencies' && !items.some(c => c.code === 'VND') ? [{ code: 'VND', name: 'Đồng Việt Nam' }, ...items] : items).map((a) => ({
               ...a,
-              hint: a.unit || a.kind || a.warehouse || '',
+              hint: a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
               matchCode: fold(a.code),
-              match: fold([a.code, a.name, a.unit, a.kind].join(' '))
+              match: fold([a.code, a.name, a.unit, a.kind, a.partner].join(' '))
             }))
           )
         )
       } catch {
-        if (this.lookup && this.lookup.source === source) this.lookupError = 'Chưa tải được danh mục.'
+        if (!quiet && this.lookup && this.catalogKey(this.lookup.source) === source) this.lookupError = 'Chưa tải được danh mục.'
       } finally {
-        if (!this.lookup || this.lookup.source === source) this.lookupBusy = false
+        if (!quiet && (!this.lookup || this.catalogKey(this.lookup.source) === source)) this.lookupBusy = false
       }
     },
     // Choosing a partner for the voucher (recipient, customer, supplier, MST or name) fills the transaction
     // details from the partner record. It is an explicit choice, so the previous partner's details are replaced.
-    fillPartner(item) {
+    // side is 'customer' or 'supplier' when the person chose from that field; otherwise it follows the partner and the voucher.
+    fillPartner(item, side) {
       const h = this.data.header
+      if (!side) {
+        side = item.customer_id && item.supplier_id ? (this.supplierSide ? 'supplier' : 'customer')
+          : item.supplier_id ? 'supplier' : 'customer'
+      }
       const values = { maSoThue: item.code, tenDonVi: item.name, diaChi: item.address, dienThoai: item.phone,
-        soTaiKhoan: item.bank_account, nganHang: item.bank }
+        soTaiKhoan: item.bank_account, nganHang: item.bank,
+        khachHang: side === 'customer' ? item.customer_id : '', nhaCungCap: side === 'supplier' ? item.supplier_id : '' }
       for (const [key, value] of Object.entries(values)) this.$set(h, key, value || '')
       this.partnerFilled = item.name || item.code || ''
       if (this.$refs.transaction) this.$refs.transaction.open = true
@@ -932,9 +1019,19 @@ export default {
       if (!this.lookup) return
       const { row, key, source, el } = this.lookup
       if (item) {
-        const value = source !== 'partners' ? item.code : key === 'maSoThue' ? item.code || item.name : item.name || item.code
-        this.$set(row, key, value)
-        if (source === 'partners' && (row === this.data || row === this.data.header)) this.fillPartner(item)
+        const partner = source === 'partners' || source === 'customers' || source === 'suppliers'
+        if (partner && (row === this.data || row === this.data.header)) {
+          if (row === this.data) this.$set(row, key, item.name || item.code)
+          this.fillPartner(item, { customers: 'customer', suppliers: 'supplier' }[source])
+        } else if (source === 'contacts') {
+          this.$set(row, 'maNguoiGiaoDich', item.code || '')
+          this.$set(row, 'tenNguoiGiaoDich', item.name || '')
+        } else if (partner) {
+          this.$set(row, key, key === 'maSoThue' ? item.code || item.name : item.name || item.code)
+        } else {
+          // Banks keep the full name, which is what invoices and bank statements print.
+          this.$set(row, key, source === 'bankNames' ? item.name : item.code)
+        }
         if (source === 'items') {
           this.$set(row, 'tenVatTu', item.name)
           this.$set(row, 'dvt', item.unit || '')

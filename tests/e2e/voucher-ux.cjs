@@ -80,7 +80,7 @@ async function main() {
         .filter({ hasText: titles[types.indexOf(kind)] })
         .waitFor()
       if (kind === 'phieuthutienmat') {
-        const summary = page.getByText('Thông tin giao dịch', { exact: true })
+        const summary = page.locator('.transaction-info > summary')
         await summary.click()
         for (const width of [1920, 1600, 1366, 1280, 1024, 768, 390]) {
           await page.setViewportSize({ width, height: 768 })
@@ -89,6 +89,44 @@ async function main() {
           assert.deepEqual(result.issues, [], 'Transaction fields crossing their column at ' + width)
         }
         await page.setViewportSize({ width: 1366, height: 768 })
+        // The bank field looks up the list of banks; the full name is kept.
+        await page.getByRole('button', { name: 'Tra cứu Ngân hàng' }).click()
+        await field('Tìm theo mã hoặc tên').fill('vietin')
+        await page.keyboard.press('Enter')
+        assert.equal(await page.getByLabel('Ngân hàng', { exact: true }).inputValue(), 'Ngân hàng TMCP Công Thương Việt Nam')
+        await page.getByLabel('Ngân hàng', { exact: true }).fill('')
+        // Supplier: only suppliers are listed; the field keeps the catalog id (ma_dv) and the partner fills the rest.
+        await page.getByRole('button', { name: 'Tra cứu Nhà cung cấp' }).click()
+        const suppliers = page.getByRole('dialog', { name: 'Tra cứu nhà cung cấp' })
+        await field('Tìm theo mã hoặc tên').fill('kiểm thử dịch vụ')
+        await suppliers.getByRole('option').first().waitFor()
+        assert.equal(await suppliers.getByRole('option').count(), 1)
+        await page.keyboard.press('Enter')
+        assert.equal(await field('Nhà cung cấp').inputValue(), 'NCC-UI')
+        assert.equal(await field('Khách hàng').inputValue(), '')
+        assert.equal(await field('MST đối tác').inputValue(), '9900000099')
+        assert.equal(await field('Tên đối tác').inputValue(), 'Công ty kiểm thử dịch vụ kế toán Quảng Ninh')
+        // Payment methods come from the shared list; an empty value reads Chưa chọn.
+        const payment = field('Hình thức thanh toán')
+        assert.equal(await payment.inputValue(), '')
+        assert.deepEqual(await payment.locator('option').allTextContents(), ['Chưa chọn', 'Thanh toán thử'])
+        // Currency: VND and this unit's own currencies only.
+        await page.getByRole('button', { name: 'Tra cứu Tiền tệ' }).click()
+        const currencies = page.getByRole('dialog', { name: 'Tra cứu tiền tệ' })
+        await currencies.getByRole('option').first().waitFor()
+        assert.equal(await currencies.getByRole('option').count(), 1)
+        await currencies.getByRole('option').first().click()
+        assert.equal(await field('Tiền tệ').inputValue(), 'VND')
+        // A name longer than its box shows in full on hover, ahead of the field's own hint.
+        await field('Tên đối tác').hover()
+        assert.match(await field('Tên đối tác').getAttribute('title'), /^Công ty kiểm thử dịch vụ kế toán Quảng Ninh\n/)
+        // A foreign currency asks for the rate to VND.
+        await field('Tiền tệ').fill('USD')
+        await page.getByText('Nhập tỷ giá quy đổi USD sang VND.', { exact: false }).waitFor()
+        await field('Tỷ giá (VND/USD)').fill('25.450')
+        await page.getByText('Nhập tỷ giá quy đổi USD sang VND.', { exact: false }).waitFor({ state: 'detached' })
+        await field('Tiền tệ').fill('VND')
+        assert.equal(await page.getByLabel('Tỷ giá (VND/USD)').count(), 0)
         await summary.click()
       }
       await field('Nội dung').fill('UX ' + kind)
@@ -223,9 +261,12 @@ async function main() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
     step = 'batch and performance'
     await require('./voucher-benchmark.cjs')(page, base)
+    step = 'posting in a foreign currency'
+    if (process.env.PSQL) postsForeignCurrency()
     assert.deepEqual(errors, [])
     console.log(
-      'PASS UX: 7 voucher types and detail tabs, keyboard lookup and focus, incomplete draft, navigation guard, lost response, concurrent tabs, mobile'
+      'PASS UX: 7 voucher types and detail tabs, keyboard lookup and focus, incomplete draft, navigation guard, lost response, concurrent tabs, mobile, ' +
+        'supplier, payment method, currency and bank lookups, full value on hover, USD voucher booked in VND with rate'
     )
   } catch (e) {
     console.error(
@@ -248,6 +289,24 @@ async function main() {
   } finally {
     await browser.close()
   }
+}
+// Posts an approved USD voucher and a VND voucher inside a transaction that is rolled back, and reads what the books got.
+function postsForeignCurrency() {
+  const { execFileSync } = require('node:child_process')
+  const review = (id, payload) => `INSERT INTO portal_v2.voucher_review(mst,id,author,day,kind,title,payload,state,version,history)
+    VALUES ('9900000001','${id}','qa','2026-02-01','phieuchitienmat','QA ${id.slice(-3)}','${JSON.stringify(payload)}','approved',1,'[]');`
+  const sql = `BEGIN;
+    ${review('00000000-0000-4000-8000-0000000000f1', { currency: 'USD', rate: '25000', header: { maNguoiGiaoDich: 'NGD1', tenNguoiGiaoDich: 'Người thử' }, entries: [{ debit: '101', credit: '102', amount: '10.5' }] })}
+    ${review('00000000-0000-4000-8000-0000000000f2', { currency: 'VND', header: {}, entries: [{ debit: '101', credit: '102', amount: '1000' }] })}
+    CREATE TEMP TABLE posted AS SELECT r.id, portal_v2.post_voucher(r,'qa') header FROM portal_v2.voucher_review r WHERE r.author='qa' AND r.mst='9900000001';
+    SELECT concat_ws('|', h.ngoai_te, coalesce(h.ma_nguoi_giao_dich,'-'), d.so_tien, coalesce(d.nguyen_te::text,'-'), coalesce(d.ma_ngoaite,'-'),
+      coalesce(d.ty_gia::text,'-'), (SELECT count(*) FROM public.tblgiaodich_ngoaite g WHERE g.hdr_id=h.id),
+      (SELECT sum(so_tien_no) FROM public.tblgiaodich_taikhoan t WHERE t.hdr_id=h.id))
+    FROM posted p JOIN public.tblchungtu_hdr h ON h.id=p.header JOIN public.tblchungtu_dtl_hachtoan d ON d.hdr_id=h.id ORDER BY p.id;
+    ROLLBACK;`
+  const rows = execFileSync(process.env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=1', '-c', sql], { env: process.env, encoding: 'utf8' })
+    .trim().split(/\s*\n\s*/)
+  assert.deepEqual(rows, ['t|NGD1|262500|10.5|USD|25000|2|262500', 'f|-|1000|-|-|-|0|1000'])
 }
 main().catch((e) => {
   console.error(e)

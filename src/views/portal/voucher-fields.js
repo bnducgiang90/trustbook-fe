@@ -58,20 +58,23 @@ export const sections = {
   invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice]],
   invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice]]
 }
-// Payment methods as the posting procedures and the older entry screen store them.
-export const paymentMethods = [['tienmat', 'Tiền mặt'], ['ck', 'Chuyển khoản']]
+// Codes of the shared payment method list (tbldmhinhthuctt), used until that list has loaded.
+export const paymentMethods = [['TM', 'Tiền mặt'], ['CK', 'Chuyển khoản']]
+// Values an older version of the entry screens saved.
+export const legacyPayments = { tienmat: 'Tiền mặt', ck: 'Chuyển khoản' }
 export const headerFields = [
-  ['khachHang', 'Khách hàng', 'partners'],
-  ['nhaCungCap', 'Nhà cung cấp', 'partners'],
+  // Customer and supplier hold the partner's catalog id, as the older screens and the purchase workflow do.
+  ['khachHang', 'Khách hàng', 'customers'],
+  ['nhaCungCap', 'Nhà cung cấp', 'suppliers'],
   ['maSoThue', 'MST đối tác', 'partners'],
   ['tenDonVi', 'Tên đối tác', 'partners'],
   ['diaChi', 'Địa chỉ'],
   ['dienThoai', 'Điện thoại'],
   ['soTaiKhoan', 'Số tài khoản'],
-  ['nganHang', 'Ngân hàng'],
+  ['nganHang', 'Ngân hàng', 'bankNames'],
   ['hinhThucTT', 'Hình thức thanh toán', 'payment'],
-  ['maNguoiGiaoDich', 'Mã người giao dịch'],
-  ['tenNguoiGiaoDich', 'Người giao dịch'],
+  ['maNguoiGiaoDich', 'Mã người giao dịch', 'contacts'],
+  ['tenNguoiGiaoDich', 'Người giao dịch', 'contacts'],
   ['hienSoChungTu', 'Hiện số chứng từ', 'flag']
 ]
 const layouts = {
