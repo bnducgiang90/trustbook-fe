@@ -149,6 +149,10 @@
           <bank-accounts :me="me" />
         </el-tab-pane>
 
+        <el-tab-pane label="Quản trị đơn vị" name="unitadmins" lazy>
+          <unit-admins />
+        </el-tab-pane>
+
         <el-tab-pane label="Nhật ký" name="log">
           <el-table :data="log" size="small" empty-text="Chưa có thao tác" data-testid="ops-log">
             <el-table-column label="Lúc" width="150"><template slot-scope="{row}">{{ time(row.at) }}</template></el-table-column>
@@ -214,12 +218,13 @@ import PlanCopyEditor from './PlanCopyEditor'
 import MailTemplates from './MailTemplates'
 import PaymentsTab from './PaymentsTab'
 import BankAccounts from './BankAccounts'
+import UnitAdmins from './UnitAdmins'
 
 const local = { localErrors: true }
 const QUOTE_STATES = { draft: 'Nháp', sent: 'Đã gửi khách', accepted: 'Khách đã chấp thuận', expired: 'Hết hạn', withdrawn: 'Đã rút' }
 const PLANS = ['Mini', 'Basic', 'Pro', 'Partner']
 // Overview cards and old links name queues; reconciliation now lives in the Payments tab (spec R4.1).
-const TABS = ['payments', 'activations', 'invoices', 'requests', 'books', 'quotes', 'plancopy', 'mail', 'bank', 'log']
+const TABS = ['payments', 'activations', 'invoices', 'requests', 'books', 'quotes', 'plancopy', 'mail', 'bank', 'unitadmins', 'log']
 function tabFor(name) { return name === 'receipts' ? 'payments' : TABS.includes(name) ? name : 'payments' }
 const blank = () => ({ open: false, kind: '', title: '', submit: '', noteLabel: 'Căn cứ xử lý', note: '', row: null, approve: true,
   action: 'allocate', transferCode: '', receivingCase: '', mst: '', workspace: '', requestId: null, quoteKind: 'change',
@@ -227,7 +232,7 @@ const blank = () => ({ open: false, kind: '', title: '', submit: '', noteLabel: 
 
 export default {
   name: 'OpsConsole',
-  components: { PlanCopyEditor, MailTemplates, PaymentsTab, BankAccounts },
+  components: { PlanCopyEditor, MailTemplates, PaymentsTab, BankAccounts, UnitAdmins },
   data() {
     return { QUEUES, REQUEST_KINDS, QUOTE_STATES, PLANS, me: null, denied: false, error: '', busy: false, tab: tabFor(this.$route.query.tab), paymentsCount: 0,
       overview: [], receipts: [], activations: [], invoices: [], requests: [], books: [], quotes: [], log: [],
@@ -258,7 +263,7 @@ export default {
     loadTab() { return this.run(() => this.fetchTab()) },
     async fetchTab() {
       // These tabs load their own data; the Payments tab also shows the reconciliation queue.
-      if (['plancopy', 'mail', 'bank'].includes(this.tab)) return
+      if (['plancopy', 'mail', 'bank', 'unitadmins'].includes(this.tab)) return
       if (this.tab === 'payments') {
         this.receipts = await request.get('/commerce/ops/receipts', local)
         if (this.$refs.payments) await this.$refs.payments.load()

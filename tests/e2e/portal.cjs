@@ -414,6 +414,21 @@ async function main() {
     await modal.getByLabel(/Mật khẩu/).fill(memberPassword)
     await modal.getByRole('button',{name:'Lưu',exact:true}).click()
     await page.getByText('portal_member_e2e',{exact:true}).waitFor()
+    // The fixture unit has no voucher workflow row, like a unit from the older system: the first assignment enrolls it.
+    const memberRow=page.locator('.el-table__body-wrapper tr').filter({hasText:'portal_member_e2e'})
+    await memberRow.getByText('Chưa phân công',{exact:true}).waitFor()
+    const assign=page.getByTestId('people-assign')
+    await assign.getByLabel('Người dùng').selectOption('portal_member_e2e')
+    await assign.getByLabel('Phân công').selectOption({label:'Người lập'})
+    await assign.getByRole('button',{name:'Lưu phân công'}).click()
+    await memberRow.getByText('Người lập',{exact:true}).waitFor()
+    const may=page.getByTestId('people-periods').locator('li[data-month="2026-05"]')
+    await may.getByText('Chưa mở',{exact:true}).waitFor()
+    await may.getByRole('button',{name:'Mở kỳ'}).click()
+    await may.getByText('Đang mở',{exact:true}).waitFor()
+    await may.getByRole('button',{name:'Khóa kỳ'}).click()
+    await page.locator('.el-message-box').getByRole('button',{name:'Khóa kỳ'}).click()
+    await may.getByText('Đã khóa',{exact:true}).waitFor()
     await visit('/portal/units')
     await page.getByRole('button',{name:'Tạo đơn vị'}).click()
     await modal.getByLabel('Tên đơn vị').fill('Đơn vị mới E2E')
@@ -452,6 +467,22 @@ async function main() {
     assert.deepEqual((await board(member)).map(r=>r.mst),[mst])
     assert.equal((await page.request.get(base+'/api/portal/documents',{headers:delegated})).status(),403)
     assert.equal((await board(headers)).find(r=>r.mst===mst).unlisted,2)
+    // Operators give a unit its first manager: only to the unit's own users or people already granted, with evidence in the log.
+    require('node:child_process').execFileSync(process.env.PSQL,['-Xqw','-v','ON_ERROR_STOP=1','-c',
+      "insert into commerce.operator(user_id,name) select u_id,'QA' from public.k_users where username='account_e2e' on conflict do nothing"])
+    const ops=base+'/api/commerce/ops/unit-admins'
+    assert.equal((await page.request.get(ops,{headers,params:{mst:'9900000077'}})).status(),404)
+    const before=await (await page.request.get(ops,{headers,params:{mst}})).json()
+    assert.equal(before.users.find(u=>u.username===memberName).role,null)
+    assert.equal((await page.request.post(ops,{headers,data:{mst,username:memberName,evidence:'ngắn'}})).status(),400)
+    assert.equal((await page.request.post(ops,{headers,data:{mst:'9900000002',username:memberName,evidence:'Yêu cầu của đơn vị qua email'}})).status(),400)
+    assert.equal((await page.request.post(ops,{headers,data:{mst,username:memberName,evidence:'Yêu cầu của đơn vị qua email'}})).status(),200)
+    assert.equal((await (await page.request.get(ops,{headers,params:{mst}})).json()).users.find(u=>u.username===memberName).role,'manager')
+    const logged=await (await page.request.get(base+'/api/commerce/ops/log',{headers})).json()
+    assert.ok(logged.some(r=>r.action==='unit.manager' && r.ref===mst))
+    // Revoking the role a home user was given leaves them an accountant of their own unit.
+    assert.equal((await page.request.delete(base+'/api/portal/access/people',{headers,params:{username:memberName}})).status(),200)
+    assert.equal((await (await page.request.get(ops,{headers,params:{mst}})).json()).users.find(u=>u.username===memberName).role,null)
     // Match one invoice and leave a same-number invoice with a different form pending.
     const pushFixture = require('node:child_process').execFileSync
     pushFixture(process.env.PSQL,['-Xqw','-v','ON_ERROR_STOP=1','-c',`insert into public.tblchungtu_dtl_hoadon
