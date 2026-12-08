@@ -146,7 +146,7 @@ def main():
             run(psql, database, (HERE/'commerce-fixture.sql').read_text(encoding='utf-8'))
             db.update(url=f'jdbc:postgresql://127.0.0.1:{pg}/postgres', username='qn_test', password=db_password)
             app['database']['connections'] = [db]
-            app.setdefault('trustbook',{}).update({'provisioning-delay-ms':400,'provisioning-initial-ms':1000,'service-mail':True,'mail-code-poll-ms':500,'mail-poll-ms':2000,'code-ip-limit':500})
+            app.setdefault('trustbook',{}).update({'provisioning-delay-ms':400,'provisioning-initial-ms':1000,'service-mail':True,'mail-code-poll-ms':500,'mail-poll-ms':2000,'code-ip-limit':500,'code-global-limit':100000})
             app['spring'].pop('config', None)
             app['server'].update(address='127.0.0.1', port=int(api))
             app['app']['jwt']['secret'] = base64.b64encode(secrets.token_bytes(48)).decode()

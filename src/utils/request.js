@@ -20,7 +20,9 @@ service.interceptors.request.use(
     }
     if (store.getters.token) {
         const discoversUnits = config.method === 'get' && ['/portal/access/units','/portal/access/workload'].includes(config.url)
-      const scoped = !discoversUnits && /^\/(?:portal\/|dm\/accounts(?:$|\/))/.test(config.url)
+      // Catalog screens call `${VUE_APP_KLKT_APP_BASE_API}/dm/...` with the API prefix or a full address included.
+      const path = config.url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/api(?=\/)/, '')
+      const scoped = !discoversUnits && /^\/(?:portal|dm)\//.test(path)
       if (scoped && delegatedUnit()) config.headers['X-Portal-Unit'] = delegatedUnit()
       if (scoped && selectedYear()) config.headers['X-Portal-Year'] = selectedYear()
       // The browser attaches the HttpOnly session cookie.

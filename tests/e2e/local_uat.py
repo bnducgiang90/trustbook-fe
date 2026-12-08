@@ -110,7 +110,7 @@ def serve():
     app['spring'].pop('config',None)
     app['server'].update(address='127.0.0.1',port=8093)
     # Every local scenario calls from 127.0.0.1, so the per-IP code limit is raised; the per-email limit stays.
-    app.setdefault('trustbook',{}).update({'service-mail':True,'mail-poll-ms':3000,'mail-code-poll-ms':1000,'code-ip-limit':500})
+    app.setdefault('trustbook',{}).update({'service-mail':True,'mail-poll-ms':3000,'mail-code-poll-ms':1000,'code-ip-limit':500,'code-global-limit':100000})
     app.setdefault('logging',{})['level']={'root':'WARN'}
     app['app']['jwt']['secret']=base64.b64encode(cfg['jwt'].encode()).decode()
     config = ROOT/'local.yaml'

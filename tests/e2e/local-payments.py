@@ -206,6 +206,10 @@ def main():
     assert o2['state'] == 'pending' and o2['allocated'] == 199000
     status, image, _ = get_bytes(root2 + '/orders/' + order2['id'] + '/qr.png', buyer)
     assert decode_qr(image) == vietqr(bin_code, order2['bank_account'].replace(' ', ''), 300000, order2['transfer_code'])
+    # An order that received part of the money does not expire on its own: the money would be held without a refund case.
+    with connect(settings()) as db:
+        db.execute("update commerce.orders set expires=now()-interval '1 minute' where id=%s", (order2['id'],))
+    assert http('GET', root2, buyer)['orders'][0]['state'] == 'pending'
 
     # T11: more than what is left needs the split choice; after approval there is one refund case.
     over = dict(short, reference='FT' + uuid.uuid4().hex[:10].upper(), amount=500000, memo='TT ' + order2['transfer_code'])
