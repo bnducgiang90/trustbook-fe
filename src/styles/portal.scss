@@ -446,3 +446,5 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
   box-shadow: none;
   border: 1px solid var(--tb-line);
 }
+.el-input-number.catalog-number { width: 100%; }
+.el-input-number.catalog-number .el-input__inner { text-align: right; font-variant-numeric: tabular-nums; }

@@ -9,9 +9,10 @@
           class="search-input"
           @keyup.enter.native="handleSearch"
           :disabled="!selectedKho"
-          size="mini"
+         
         />
-        <el-button type="primary" icon="el-icon-search" @click="handleSearch" :disabled="!selectedKho" size="mini">Tìm kiếm</el-button>
+        <el-button type="primary" icon="el-icon-search" @click="handleSearch" :disabled="!selectedKho">Tìm kiếm</el-button>
+        <button type="button" class="tb-primary toolbar-add" :disabled="!selectedKho || isAdding" @click="startAdd"><i class="el-icon-plus" aria-hidden="true" /> Thêm nhóm</button>
       </div>
       <div v-if="!selectedKho" class="empty">Chọn kho hàng để xem nhóm hàng</div>
       <div v-else class="catalog-grid">
@@ -22,7 +23,6 @@
           v-loading="loading"
           empty-text="Không có dữ liệu"
           highlight-current-row
-          size="mini"
           @current-change="row => $emit('select', row)"
           :row-class-name="rowClassName"
         >
@@ -50,7 +50,7 @@
           <el-table-column prop="sohieutk" label="Số hiệu TK" width="100" align="center">
             <template slot-scope="scope">
               <template v-if="isEditing(scope.row)">
-                <el-input v-model="editForm.sohieutk" maxlength="10" size="mini" />
+                <account-select v-model="editForm.sohieutk" placeholder="Chọn tài khoản" />
               </template>
               <template v-else>
                 {{ scope.row.sohieutk }}
@@ -76,9 +76,7 @@
                 <!-- Empty for add row -->
               </template>
               <template v-else>
-                <el-tag :type="scope.row.trang_thai === 1 ? 'success' : 'danger'" size="mini">
-                  {{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}
-                </el-tag>
+                <span :class="['catalog-state', { 'catalog-state--off': scope.row.trang_thai !== 1 }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}</span>
               </template>
             </template>
           </el-table-column>
@@ -200,9 +198,7 @@
           </el-table-column>
           <el-table-column prop="trang_thai" label="Trạng thái" width="100" align="center">
             <template slot-scope="scope">
-              <el-tag :type="scope.row.trang_thai === 1 ? 'success' : 'danger'">
-                {{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}
-              </el-tag>
+              <span :class="['catalog-state', { 'catalog-state--off': scope.row.trang_thai !== 1 }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}</span>
             </template>
           </el-table-column>
           <el-table-column align="center" label="Thao tác" width="90">
@@ -390,9 +386,7 @@
           </el-table-column>
           <el-table-column prop="trang_thai" label="Trạng thái" width="100" align="center">
             <template slot-scope="scope">
-              <el-tag :type="scope.row.trang_thai === 1 ? 'success' : 'danger'">
-                {{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}
-              </el-tag>
+              <span :class="['catalog-state', { 'catalog-state--off': scope.row.trang_thai !== 1 }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}</span>
             </template>
           </el-table-column>
           <el-table-column align="center" label="Thao tác" width="90">
@@ -589,12 +583,13 @@
 <script>
 import { formatVndAmount } from '@/utils/amount'
 import TablePager from '@/components/TablePager'
+import AccountSelect from '@/components/AccountSelect'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
-  components: { TablePager, CatalogRowActions },
+  components: { AccountSelect, TablePager, CatalogRowActions },
   name: 'NhomHangList',
   props: {
     selectedKho: Object,
@@ -727,11 +722,10 @@ export default {
   },
   computed: {
     tableDataWithAddRow() {
-      const addRow = { _isAddRow: true }
-      if (this.isAdding) {
+            if (this.isAdding) {
         return [...this.nhomList, this.editForm]
       }
-      return [...this.nhomList, addRow]
+      return this.nhomList
     }
   },
   watch: {
@@ -1522,3 +1516,16 @@ export default {
   padding-top: 0 !important;
 }
 </style> 
+<style scoped>
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.toolbar .search-input { flex: 1 1 320px; max-width: 520px; }
+.toolbar-add {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-height: 36px; padding: 8px 14px;
+  border: 1px solid var(--tb-action); border-radius: 7px; background: var(--tb-action); color: #fff;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.toolbar-add:hover:not(:disabled) { background: var(--tb-action-hover); }
+.toolbar-add:disabled { opacity: .5; cursor: default; }
+.catalog-state { font-weight: 600; }
+.catalog-state--off { color: var(--tb-muted); font-weight: 400; }
+</style>

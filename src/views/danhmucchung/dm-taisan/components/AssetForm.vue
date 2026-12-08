@@ -15,13 +15,13 @@
     >
       <el-row :gutter="20">
         <el-col :span="12">
-          <el-form-item label="MST" prop="mst">
-            <el-input v-model="formData.mst" placeholder="Nhập MST" clearable :disabled="isEdit" />
+          <el-form-item label="MST đơn vị" prop="mst">
+            <el-input v-model="formData.mst" disabled />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item label="Số hiệu TK" prop="sohieutk">
-            <el-input v-model="formData.sohieutk" placeholder="Nhập số hiệu tài khoản" clearable :disabled="isEdit" />
+            <account-select v-model="formData.sohieutk" :disabled="isEdit" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -88,7 +88,9 @@
         </el-col>
         <el-col :span="12">
           <el-form-item label="Năm sản xuất" prop="nam_sanxuat">
-            <el-input-number v-model="formData.nam_sanxuat" :min="1900" :max="2100" style="width: 100%" placeholder="Năm sản xuất" />
+            <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.nam_sanxuat" :min="1900" :max="2100" style="width: 100%" placeholder="Năm sản xuất" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -141,28 +143,40 @@
         </el-col>
       </el-row>
       <el-form-item label="Số lượng đầu kỳ" prop="soluong_dauky">
-        <el-input-number v-model="formData.soluong_dauky" :min="0" style="width: 100%" placeholder="0" />
+        <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.soluong_dauky" :min="0" style="width: 100%" placeholder="0" />
       </el-form-item>
       <el-form-item label="Nguyên giá (VND)" prop="nguyengia">
-        <el-input-number v-model="formData.nguyengia" :min="0" style="width: 100%" placeholder="0" />
+        <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.nguyengia" :min="0" style="width: 100%" placeholder="0" />
       </el-form-item>
       <el-form-item label="Hao mòn lũy kế (VND)" prop="haomon_luyke">
-        <el-input-number v-model="formData.haomon_luyke" :min="0" style="width: 100%" placeholder="0" />
+        <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.haomon_luyke" :min="0" style="width: 100%" placeholder="0" />
       </el-form-item>
       <el-form-item label="Giá trị còn lại (VND)" prop="giatri_conlai">
-        <el-input-number v-model="formData.giatri_conlai" :min="0" style="width: 100%" placeholder="0" />
+        <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.giatri_conlai" :min="0" style="width: 100%" placeholder="0" />
       </el-form-item>
       <el-form-item label="Số năm phân bổ" prop="so_nam_phanbo">
-        <el-input-number v-model="formData.so_nam_phanbo" :min="0" style="width: 100%" placeholder="0" />
+        <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.so_nam_phanbo" :min="0" style="width: 100%" placeholder="0" />
       </el-form-item>
       <el-form-item label="Kỳ phân bổ" prop="ky_phanbo">
         <el-input v-model="formData.ky_phanbo" placeholder="Nhập kỳ phân bổ" clearable />
       </el-form-item>
       <el-form-item label="Số tháng phân bổ" prop="sothang_phanbo">
-        <el-input-number v-model="formData.sothang_phanbo" :min="0" style="width: 100%" placeholder="0" />
+        <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.sothang_phanbo" :min="0" style="width: 100%" placeholder="0" />
       </el-form-item>
       <el-form-item label="TK phân bổ" prop="taikhoan_phanbo">
-        <el-input v-model="formData.taikhoan_phanbo" placeholder="Nhập TK phân bổ" clearable />
+        <account-select v-model="formData.taikhoan_phanbo" />
       </el-form-item>
       <el-form-item label="Chi tiết TK phân bổ" prop="chitiet_taikhoan_phanbo">
         <el-input v-model="formData.chitiet_taikhoan_phanbo" placeholder="Nhập chi tiết TK phân bổ" clearable />
@@ -181,10 +195,13 @@
 </template>
 
 <script>
+import { selectedUnit } from '@/utils/work-unit'
+import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
+  components: { AccountSelect },
   name: 'AssetForm',
   props: {
     visible: {
@@ -204,7 +221,7 @@ export default {
     return {
       loading: false,
       formData: {
-        mst: '',
+        mst: selectedUnit(),
         sohieutk: '',
         ma_taisan: '',
         ten_taisan: '',
@@ -292,7 +309,7 @@ export default {
     },
     resetForm() {
       this.formData = {
-        mst: '',
+        mst: selectedUnit(),
         sohieutk: '',
         ma_taisan: '',
         ten_taisan: '',

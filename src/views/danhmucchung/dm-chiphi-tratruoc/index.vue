@@ -1,19 +1,16 @@
 <template>
-  <div class="chiphi-tratruoc-container">
-    <el-card>
-      <div class="catalog-actions">
-        <div class="catalog-search">
-          <el-input
-            v-model="searchQuery"
-            placeholder="Nhập MST, số hiệu TK, mã kho hoặc tên tài sản để tìm kiếm"
-            clearable
-            style="width: 400px;"
-            @keyup.enter.native="handleSearch"
-          />
-          <el-button type="primary" icon="el-icon-search" @click="handleSearch">Tìm kiếm</el-button>
-        </div>
-        <el-button type="success" icon="el-icon-plus" @click="openCreateDialog">Thêm mới</el-button>
-      </div>
+  <catalog-page
+    class="chiphi-tratruoc-container"
+    title="Chi phí trả trước"
+    back="/portal/assets"
+    back-label="Danh sách tài sản và chi phí trả trước"
+    add-label="Thêm chi phí trả trước"
+    placeholder="Nhập số hiệu TK, mã kho, mã hoặc tên"
+    :query.sync="searchQuery"
+    :total="pagination.total"
+    @search="handleSearch"
+    @add="openCreateDialog"
+  >
       <el-table
         :data="chiphiTratruocList"
         border
@@ -96,14 +93,11 @@
         <el-table-column prop="congdoan_sanxuat" label="Công đoạn sản xuất" width="150" />
         <el-table-column prop="trang_thai" label="Trạng thái" width="100" align="center">
           <template slot-scope="scope">
-            <el-tag :type="scope.row.trang_thai === 1 ? 'success' : 'danger'">
-              {{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Vô hiệu' }}
-            </el-tag>
+            <span :class="['catalog-state', { 'catalog-state--off': !(scope.row.trang_thai === 1) }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Ngừng sử dụng' }}</span>
           </template>
         </el-table-column>
       </el-table>
       <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
-    </el-card>
 
     <!-- Chiphi Tratruoc Form Dialog -->
     <ChiphiTratruocForm
@@ -120,12 +114,13 @@
       :chiphi-tratruoc-data="detailDialog.chiphiTratruocData"
       @close="handleDetailClose"
     />
-  </div>
+  </catalog-page>
 </template>
 
 <script>
 import { formatVndAmount } from '@/utils/amount'
 import TablePager from '@/components/TablePager'
+import CatalogPage from '@/components/CatalogPage'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import ChiphiTratruocForm from './components/ChiphiTratruocForm.vue';
@@ -135,6 +130,7 @@ const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 export default {
   name: 'DmChiphiTratruocList',
   components: {
+    CatalogPage,
     TablePager,
     CatalogRowActions,
     ChiphiTratruocForm,
@@ -344,8 +340,5 @@ export default {
 </script>
 
 <style scoped>
-.chiphi-tratruoc-container {
-  padding: 24px;
-}
 
 </style> 

@@ -15,21 +15,21 @@
     >
       <el-row :gutter="20">
         <el-col :span="12">
-          <el-form-item label="MST" prop="mst">
-            <el-input v-model="form.mst" placeholder="Nhập MST" />
+          <el-form-item label="MST đơn vị" prop="mst">
+            <el-input v-model="form.mst" disabled />
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="MST KH NCC" prop="mst_kh_ncc">
-            <el-input v-model="form.mst_kh_ncc" placeholder="Nhập MST KH NCC" />
+          <el-form-item label="MST đối tác" prop="mst_kh_ncc">
+            <el-input v-model="form.mst_kh_ncc" placeholder="Mã số thuế của khách hàng, nhà cung cấp" />
           </el-form-item>
         </el-col>
       </el-row>
 
       <el-row :gutter="20">
         <el-col :span="24">
-          <el-form-item label="Tên công ty" prop="ten_congty">
-            <el-input v-model="form.ten_congty" placeholder="Nhập tên công ty" />
+          <el-form-item label="Tên đối tác" prop="ten_congty">
+            <el-input v-model="form.ten_congty" placeholder="Tên công ty, hộ kinh doanh hoặc cá nhân" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -38,6 +38,8 @@
         <el-col :span="12">
           <el-form-item label="Dư nợ (VND)" prop="du_no">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="form.du_no"
               :precision="0"
               :step="1000"
@@ -49,6 +51,8 @@
         <el-col :span="12">
           <el-form-item label="Dư có (VND)" prop="du_co">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="form.du_co"
               :precision="0"
               :step="1000"
@@ -100,7 +104,7 @@
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="Lĩnh vực KD" prop="linh_vuc_kd">
+          <el-form-item label="Lĩnh vực kinh doanh" prop="linh_vuc_kd">
             <el-input v-model="form.linh_vuc_kd" placeholder="Nhập lĩnh vực kinh doanh" />
           </el-form-item>
         </el-col>
@@ -144,6 +148,8 @@
         <el-col :span="12">
           <el-form-item label="Cấp" prop="cap">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="form.cap"
               :min="1"
               :max="10"
@@ -165,6 +171,7 @@
 </template>
 
 <script>
+import { selectedUnit } from '@/utils/work-unit'
 import service from '@/utils/request';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
@@ -188,7 +195,7 @@ export default {
     return {
       loading: false,
       form: {
-        mst: '',
+        mst: selectedUnit(),
         mst_kh_ncc: '',
         ten_congty: '',
         du_no: 0,
@@ -253,7 +260,7 @@ export default {
     },
     resetForm() {
       this.form = {
-        mst: '',
+        mst: selectedUnit(),
         mst_kh_ncc: '',
         ten_congty: '',
         du_no: 0,

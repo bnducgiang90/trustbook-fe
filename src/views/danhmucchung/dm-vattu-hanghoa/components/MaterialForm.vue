@@ -19,13 +19,13 @@
     >
       <el-row :gutter="20">
         <el-col :span="12">
-          <el-form-item label="MST" prop="mst">
-            <el-input v-model="formData.mst" placeholder="Nhập MST" clearable />
+          <el-form-item label="MST đơn vị" prop="mst">
+            <el-input v-model="formData.mst" disabled />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item label="Số hiệu TK" prop="sohieutk">
-            <el-input v-model="formData.sohieutk" placeholder="Nhập số hiệu TK" clearable />
+            <account-select v-model="formData.sohieutk" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -89,26 +89,34 @@
         </el-col>
         <el-col :span="12">
           <el-form-item label="Năm" prop="nam">
-            <el-input-number v-model="formData.nam" :min="2000" :max="2100" style="width: 100%" placeholder="Năm" />
+            <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.nam" :min="2000" :max="2100" style="width: 100%" placeholder="Năm" />
           </el-form-item>
         </el-col>
       </el-row>
       <el-row :gutter="20">
         <el-col :span="12">
           <el-form-item label="Lượng đầu kỳ" prop="luong_dau_ky">
-            <el-input-number v-model="formData.luong_dau_ky" :min="0" style="width: 100%" placeholder="0" />
+            <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.luong_dau_ky" :min="0" style="width: 100%" placeholder="0" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item label="Giá trị đầu kỳ (VND)" prop="gia_tri_dau_ky">
-            <el-input-number v-model="formData.gia_tri_dau_ky" :min="0" style="width: 100%" placeholder="0" />
+            <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.gia_tri_dau_ky" :min="0" style="width: 100%" placeholder="0" />
           </el-form-item>
         </el-col>
       </el-row>
       <el-row :gutter="20">
         <el-col :span="12">
           <el-form-item label="Hệ số quy đổi" prop="he_so_quy_doi">
-            <el-input-number v-model="formData.he_so_quy_doi" :min="0" style="width: 100%" placeholder="0" />
+            <el-input-number
+              :controls="false"
+              class="catalog-number" v-model="formData.he_so_quy_doi" :min="0" style="width: 100%" placeholder="0" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -141,10 +149,13 @@
 </template>
 
 <script>
+import { selectedUnit } from '@/utils/work-unit'
+import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
+  components: { AccountSelect },
   name: 'MaterialForm',
   props: {
     visible: {
@@ -167,7 +178,7 @@ export default {
       khoOptions: [],
       nhomOptions: [],
       formData: {
-        mst: '',
+        mst: selectedUnit(),
         sohieutk: '',
         ma_kho: '',
         ma_nhom: '',
@@ -312,7 +323,7 @@ export default {
     },
     resetForm() {
       this.formData = {
-        mst: '',
+        mst: selectedUnit(),
         sohieutk: '',
         ma_kho: '',
         ma_nhom: '',

@@ -1,19 +1,16 @@
 <template>
-  <div class="nhacungcap-container">
-    <el-card>
-      <div class="catalog-actions">
-        <div class="catalog-search">
-          <el-input
-            v-model="searchQuery"
-            placeholder="Nhập MST, MST KH NCC hoặc tên công ty để tìm kiếm"
-            clearable
-            style="width: 400px;"
-            @keyup.enter.native="handleSearch"
-          />
-          <el-button type="primary" icon="el-icon-search" @click="handleSearch">Tìm kiếm</el-button>
-        </div>
-        <el-button type="success" icon="el-icon-plus" @click="openCreateDialog">Thêm mới</el-button>
-      </div>
+  <catalog-page
+    class="nhacungcap-container"
+    title="Nhà cung cấp"
+    back="/portal/partners"
+    back-label="Danh sách đối tác"
+    add-label="Thêm nhà cung cấp"
+    placeholder="Nhập MST hoặc tên nhà cung cấp"
+    :query.sync="searchQuery"
+    :total="pagination.total"
+    @search="handleSearch"
+    @add="openCreateDialog"
+  >
       <el-table
         :data="suppliers"
         border
@@ -38,10 +35,9 @@
             />
           </template>
         </el-table-column>
-        <el-table-column prop="id" label="ID" width="120" />
         <el-table-column prop="mst" label="MST" width="120" v-if="false"/>
-        <el-table-column prop="mst_kh_ncc" label="MST KH NCC" width="120" />
-        <el-table-column prop="ten_congty" label="Tên công ty" min-width="200" />
+        <el-table-column prop="mst_kh_ncc" label="MST đối tác" width="120" />
+        <el-table-column prop="ten_congty" label="Tên đối tác" min-width="200" />
         <el-table-column prop="du_no" label="Dư nợ (VND)" width="120" align="right">
           <template slot-scope="scope">
             {{ formatCurrency(scope.row.du_no) }}
@@ -58,19 +54,15 @@
         <el-table-column prop="dien_thoai" label="Điện thoại" width="120" />
         <el-table-column prop="ten_giamdoc" label="Tên giám đốc" width="120" />
         <el-table-column prop="ten_ketoan" label="Tên kế toán" width="120" />
-        <el-table-column prop="linh_vuc_kd" label="Lĩnh vực KD" min-width="150" />
+        <el-table-column prop="linh_vuc_kd" label="Lĩnh vực kinh doanh" min-width="150" />
         <el-table-column prop="khach_hang" label="Khách hàng" width="100" align="center">
           <template slot-scope="scope">
-            <el-tag :type="scope.row.khach_hang ? 'success' : 'info'" size="small">
-              {{ scope.row.khach_hang ? 'Có' : 'Không' }}
-            </el-tag>
+            <span :class="['catalog-state', { 'catalog-state--off': !(scope.row.khach_hang) }]">{{ scope.row.khach_hang ? 'Có' : 'Không' }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="nha_cungcap" label="Nhà cung cấp" width="120" align="center">
           <template slot-scope="scope">
-            <el-tag :type="scope.row.nha_cungcap ? 'success' : 'info'" size="small">
-              {{ scope.row.nha_cungcap ? 'Có' : 'Không' }}
-            </el-tag>
+            <span :class="['catalog-state', { 'catalog-state--off': !(scope.row.nha_cungcap) }]">{{ scope.row.nha_cungcap ? 'Có' : 'Không' }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="tai_khoan" label="Tài khoản" width="120" />
@@ -82,14 +74,11 @@
         </el-table-column>
         <el-table-column prop="trang_thai" label="Trạng thái" width="100" align="center">
           <template slot-scope="scope">
-            <el-tag :type="scope.row.trang_thai === 1 ? 'success' : 'danger'">
-              {{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Vô hiệu' }}
-            </el-tag>
+            <span :class="['catalog-state', { 'catalog-state--off': !(scope.row.trang_thai === 1) }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Ngừng sử dụng' }}</span>
           </template>
         </el-table-column>
       </el-table>
       <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
-    </el-card>
     <!-- Popup Form -->
     <SupplierForm
       :visible.sync="formDialog.visible"
@@ -104,12 +93,13 @@
       :supplier-data="detailDialog.supplierData"
       @close="handleDetailClose"
     />
-  </div>
+  </catalog-page>
 </template>
 
 <script>
 import { formatVndAmount } from '@/utils/amount'
 import TablePager from '@/components/TablePager'
+import CatalogPage from '@/components/CatalogPage'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import SupplierForm from './components/SupplierForm.vue';
@@ -119,6 +109,7 @@ const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 export default {
   name: 'DmNhaCungCapList',
   components: {
+    CatalogPage,
     TablePager,
     CatalogRowActions,
     SupplierForm,
@@ -294,14 +285,8 @@ export default {
 </script>
 
 <style scoped>
-.nhacungcap-container {
-  padding: 24px;
-}
 
 /* Responsive adjustments for better visibility */
 @media screen and (max-width: 1200px) {
-  .nhacungcap-container {
-    padding: 16px;
   }
-}
 </style> 

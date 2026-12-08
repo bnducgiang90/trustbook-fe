@@ -1,21 +1,16 @@
 <template>
-  <div class="vattu-hanghoa-container">
-    <el-card>
-      <div class="catalog-actions">
-        <div class="catalog-search">
-          <el-input
-            v-model="searchQuery"
-            placeholder="Nhập MST, số hiệu TK hoặc tên vật tư để tìm kiếm"
-            clearable
-            style="width: 400px;"
-            @keyup.enter.native="handleSearch"
-          />
-          <el-button type="primary" icon="el-icon-search" @click="handleSearch">Tìm kiếm</el-button>
-        </div>
-        <el-button type="success" icon="el-icon-plus" @click="openDialog('create')">
-          Thêm mới
-        </el-button>
-      </div>
+  <catalog-page
+    class="vattu-hanghoa-container"
+    title="Vật tư hàng hóa"
+    back="/portal/items"
+    back-label="Danh sách vật tư hàng hóa"
+    add-label="Thêm vật tư"
+    placeholder="Nhập số hiệu TK, mã hoặc tên vật tư"
+    :query.sync="searchQuery"
+    :total="pagination.total"
+    @search="handleSearch"
+    @add="openDialog('create')"
+  >
       <el-table
         :data="materials"
         border
@@ -71,14 +66,11 @@
         </el-table-column>
         <el-table-column prop="trang_thai" label="Trạng thái" width="120" align="center">
           <template slot-scope="scope">
-            <el-tag :type="scope.row.trang_thai === 1 ? 'success' : 'danger'">
-              {{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}
-            </el-tag>
+            <span :class="['catalog-state', { 'catalog-state--off': !(scope.row.trang_thai === 1) }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}</span>
           </template>
         </el-table-column>
       </el-table>
       <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
-    </el-card>
     <!-- Popup components -->
     <MaterialForm
       :visible.sync="dialogVisible"
@@ -93,12 +85,13 @@
       :material-data="selectedMaterial"
       @close="closeDetail"
     />
-  </div>
+  </catalog-page>
 </template>
 
 <script>
 import { formatVndAmount } from '@/utils/amount'
 import TablePager from '@/components/TablePager'
+import CatalogPage from '@/components/CatalogPage'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
@@ -109,6 +102,7 @@ import MaterialDetail from './components/MaterialDetail.vue';
 export default {
   name: 'DmVatTuHangHoaList',
   components: {
+    CatalogPage,
     TablePager,
     CatalogRowActions,
     MaterialForm,
@@ -269,14 +263,8 @@ export default {
 </script>
 
 <style scoped>
-.vattu-hanghoa-container {
-  padding: 24px;
-}
 
 /* Responsive adjustments for better visibility */
 @media screen and (max-width: 1200px) {
-  .vattu-hanghoa-container {
-    padding: 16px;
   }
-}
 </style> 

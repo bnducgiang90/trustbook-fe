@@ -41,6 +41,8 @@ def merge(root, runner, admin, role, cfg):
         dest.execute(sql.SQL('grant select,insert,update on commerce.quote,commerce.operator,commerce.receipt_case,commerce.plan_copy to {}').format(app))
         dest.execute(sql.SQL('grant select,insert on commerce.ops_log to {}').format(app))
         dest.execute(sql.SQL('grant usage on sequence commerce.ops_log_id_seq to {}').format(app))
+        # Catalog screens write through sp_cate_upsert and sp_cate_update_status with the caller's rights.
+        dest.execute(sql.SQL('grant insert,update on public.tbldmkhachhang,public.tbldmnhacungcap,public.tbldmtaisan,public.tbldmchiphi_tratruoc,public.tbldmvattu_hanghoa,public.tbldmkhohang,public.tbldmnhomhang,public.tbldmtaikhoan,public.tbldmtaikhoan_chitiet to {}').format(app))
         # commerce-v3.sql: signup limits, receiving accounts, transfer reports and entries, mail queue.
         dest.execute(sql.SQL('grant select,insert,update on commerce.bank_account,commerce.payment_claim,commerce.payment_entry,commerce.refund,commerce.mail_outbox,commerce.mail_bounce,commerce.billing_profile,commerce.notice_read to {}').format(app))
         dest.execute(sql.SQL('grant select,insert on commerce.payment_file,commerce.payment_entry_file to {}').format(app))

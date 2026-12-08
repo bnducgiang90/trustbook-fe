@@ -11,13 +11,13 @@
     <el-form :model="form" :rules="rules" ref="formRef" label-width="120px" label-position="left">
       <el-row :gutter="16">
         <el-col :span="12">
-          <el-form-item label="MST" prop="mst">
-            <el-input v-model="form.mst" maxlength="15" readonly placeholder="Mã số thuế" />
+          <el-form-item label="MST đơn vị" prop="mst">
+            <el-input v-model="form.mst" disabled />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item label="Số hiệu TK" prop="sohieutk">
-            <el-input v-model="form.sohieutk" maxlength="10" placeholder="VD: 152, 153..." />
+            <account-select v-model="form.sohieutk" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -44,10 +44,13 @@
   </el-dialog>
   </template>
 <script>
+import { selectedUnit } from '@/utils/work-unit'
+import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
+  components: { AccountSelect },
   name: 'KhoHangForm',
   props: {
     visible: Boolean,
@@ -57,7 +60,7 @@ export default {
   data() {
     return {
       form: {
-        mst: '',
+        mst: selectedUnit(),
         sohieutk: '',
         ma_kho: '',
         ten_kho: '',

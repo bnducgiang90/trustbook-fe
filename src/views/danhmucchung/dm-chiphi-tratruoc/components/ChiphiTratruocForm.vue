@@ -18,21 +18,13 @@
     >
       <el-row :gutter="20">
         <el-col :span="12">
-          <el-form-item label="MST" prop="mst">
-            <el-input
-              v-model="formData.mst"
-              placeholder="Nhập MST"
-              clearable
-            />
+          <el-form-item label="MST đơn vị" prop="mst">
+            <el-input v-model="formData.mst" disabled />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item label="Số hiệu TK" prop="sohieutk">
-            <el-input
-              v-model="formData.sohieutk"
-              placeholder="Nhập số hiệu tài khoản"
-              clearable
-            />
+            <account-select v-model="formData.sohieutk" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -162,6 +154,8 @@
         <el-col :span="12">
           <el-form-item label="Số lượng đầu kỳ" prop="soluong_dauky">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="formData.soluong_dauky"
               :precision="2"
               :step="1"
@@ -177,6 +171,8 @@
         <el-col :span="12">
           <el-form-item label="Đơn giá (VND)" prop="dongia">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="formData.dongia"
               :precision="0"
               :step="1000"
@@ -189,6 +185,8 @@
         <el-col :span="12">
           <el-form-item label="Nguyên giá (VND)" prop="nguyengia">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="formData.nguyengia"
               :precision="0"
               :step="1000"
@@ -204,6 +202,8 @@
         <el-col :span="12">
           <el-form-item label="Hao mòn lũy kế (VND)" prop="haomon_luyke">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="formData.haomon_luyke"
               :precision="0"
               :step="1000"
@@ -216,6 +216,8 @@
         <el-col :span="12">
           <el-form-item label="Giá trị còn lại (VND)" prop="giatri_conlai">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="formData.giatri_conlai"
               :precision="0"
               :step="1000"
@@ -231,6 +233,8 @@
         <el-col :span="12">
           <el-form-item label="Số tháng phân bổ" prop="so_thang_phan_bo">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="formData.so_thang_phan_bo"
               :precision="0"
               :step="1"
@@ -255,6 +259,8 @@
         <el-col :span="12">
           <el-form-item label="Số tháng phân bổ" prop="sothang_phanbo">
             <el-input-number
+              :controls="false"
+              class="catalog-number"
               v-model="formData.sothang_phanbo"
               :precision="0"
               :step="1"
@@ -266,11 +272,7 @@
         </el-col>
         <el-col :span="12">
           <el-form-item label="TK phân bổ" prop="taikhoan_phanbo">
-            <el-input
-              v-model="formData.taikhoan_phanbo"
-              placeholder="Nhập tài khoản phân bổ"
-              clearable
-            />
+            <account-select v-model="formData.taikhoan_phanbo" />
           </el-form-item>
         </el-col>
       </el-row>
@@ -328,10 +330,13 @@
 </template>
 
 <script>
+import { selectedUnit } from '@/utils/work-unit'
+import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
+  components: { AccountSelect },
   name: 'ChiphiTratruocForm',
   props: {
     visible: {
@@ -355,7 +360,7 @@ export default {
       nhomOptions: [],
       taisanOptions: [],
       formData: {
-        mst: '',
+        mst: selectedUnit(),
         sohieutk: '',
         ma_kho: '',
         ma_nhom: '',
@@ -577,7 +582,7 @@ export default {
         }
       } else {
         this.formData = {
-          mst: '',
+          mst: selectedUnit(),
           sohieutk: '',
           ma_kho: '',
           ma_nhom: '',

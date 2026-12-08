@@ -1,19 +1,16 @@
 <template>
-  <div class="taisan-container">
-    <el-card>
-      <div class="catalog-actions">
-        <div class="catalog-search">
-          <el-input
-            v-model="searchQuery"
-            placeholder="Nhập MST, số hiệu TK hoặc tên tài sản để tìm kiếm"
-            clearable
-            style="width: 400px;"
-            @keyup.enter.native="handleSearch"
-          />
-          <el-button type="primary" icon="el-icon-search" @click="handleSearch">Tìm kiếm</el-button>
-        </div>
-        <el-button type="success" icon="el-icon-plus" @click="openCreateDialog">Thêm mới</el-button>
-      </div>
+  <catalog-page
+    class="taisan-container"
+    title="Tài sản cố định"
+    back="/portal/assets"
+    back-label="Danh sách tài sản và chi phí trả trước"
+    add-label="Thêm tài sản"
+    placeholder="Nhập số hiệu TK, mã hoặc tên tài sản"
+    :query.sync="searchQuery"
+    :total="pagination.total"
+    @search="handleSearch"
+    @add="openCreateDialog"
+  >
       <el-table
         :data="assets"
         border
@@ -61,9 +58,7 @@
         </el-table-column>
         <el-table-column prop="trang_thai" label="Trạng thái" width="100" align="center">
           <template slot-scope="scope">
-            <el-tag :type="scope.row.trang_thai === 1 ? 'success' : 'danger'">
-              {{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}
-            </el-tag>
+            <span :class="['catalog-state', { 'catalog-state--off': !(scope.row.trang_thai === 1) }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="donvi_quanly" label="Mã đơn vị quản lý" width="140" />
@@ -119,7 +114,6 @@
         <el-table-column prop="congdoan_sanxuat" label="Công đoạn sản xuất" width="150" />
       </el-table>
       <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
-    </el-card>
     <AssetForm
       :visible.sync="formDialog.visible"
       :is-edit="formDialog.isEdit"
@@ -132,12 +126,13 @@
       :asset-data="detailDialog.assetData"
       @close="handleDetailClose"
     />
-  </div>
+  </catalog-page>
 </template>
 
 <script>
 import { formatVndAmount } from '@/utils/amount'
 import TablePager from '@/components/TablePager'
+import CatalogPage from '@/components/CatalogPage'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import AssetForm from './components/AssetForm.vue';
@@ -147,6 +142,7 @@ const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 export default {
   name: 'DmTaiSanList',
   components: {
+    CatalogPage,
     TablePager,
     CatalogRowActions,
     AssetForm,
@@ -327,14 +323,8 @@ export default {
 </script>
 
 <style scoped>
-.taisan-container {
-  padding: 24px;
-}
 
 /* Responsive adjustments for better visibility */
 @media screen and (max-width: 1200px) {
-  .taisan-container {
-    padding: 16px;
   }
-}
 </style> 
