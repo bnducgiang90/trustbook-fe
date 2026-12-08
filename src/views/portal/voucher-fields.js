@@ -44,8 +44,8 @@ const invoice = [
   ['ghiChu', 'Ghi chú']
 ]
 export const sections = {
-  assets: ['Thẻ tài sản', [['code','Mã tài sản'], ['account','TK tài sản','accounts'], ['warehouse','Kho','warehouses'],
-    ['group','Nhóm tài sản'],['quantity','Số lượng','quantity'],['value','Giá trị biến động','money'],['entry','Dòng hạch toán']]],
+  assets: ['Thẻ tài sản', [['code', 'Mã tài sản'], ['account', 'TK tài sản', 'accounts'], ['warehouse', 'Kho', 'warehouses'],
+    ['group', 'Nhóm tài sản'], ['quantity', 'Số lượng', 'quantity'], ['value', 'Giá trị biến động', 'money'], ['entry', 'Dòng hạch toán']]],
   entries: ['Hạch toán', ledger],
   stockIn: [
     'Nhập vật tư',
@@ -58,22 +58,24 @@ export const sections = {
   invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice]],
   invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice]]
 }
+// Payment methods as the posting procedures and the older entry screen store them.
+export const paymentMethods = [['tienmat', 'Tiền mặt'], ['ck', 'Chuyển khoản']]
 export const headerFields = [
   ['khachHang', 'Khách hàng', 'partners'],
   ['nhaCungCap', 'Nhà cung cấp', 'partners'],
-  ['maSoThue', 'MST đối tác'],
-  ['tenDonVi', 'Tên đối tác'],
+  ['maSoThue', 'MST đối tác', 'partners'],
+  ['tenDonVi', 'Tên đối tác', 'partners'],
   ['diaChi', 'Địa chỉ'],
   ['dienThoai', 'Điện thoại'],
   ['soTaiKhoan', 'Số tài khoản'],
   ['nganHang', 'Ngân hàng'],
-  ['hinhThucTT', 'Hình thức thanh toán'],
+  ['hinhThucTT', 'Hình thức thanh toán', 'payment'],
   ['maNguoiGiaoDich', 'Mã người giao dịch'],
   ['tenNguoiGiaoDich', 'Người giao dịch'],
   ['hienSoChungTu', 'Hiện số chứng từ', 'flag']
 ]
 const layouts = {
-  tangtaisan:['assets'], giamtaisan:['assets'], khauhaotaisan:['assets'],
+  tangtaisan: ['assets'], giamtaisan: ['assets'], khauhaotaisan: ['assets'],
   phieuthutienmat: ['stockOut', 'invoiceOut'],
   phieuchitienmat: ['stockIn', 'invoiceIn'],
   phieunhapvattucongcu: ['stockIn', 'invoiceIn'],
@@ -120,8 +122,7 @@ export function localDate(iso) {
   return iso ? iso.split('-').reverse().join('/') : ''
 }
 export function lineAmount(row, scale) {
-  if (scale === 0 && row.originalAmount && moneyText(row.originalAmount) === row.amount)
-    return row.originalAmount
+  if (scale === 0 && row.originalAmount && moneyText(row.originalAmount) === row.amount) { return row.originalAmount }
   return parseAmount(row.amount, scale)
 }
 export function summarize(entries, scale) {

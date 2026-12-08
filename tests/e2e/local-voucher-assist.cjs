@@ -95,6 +95,22 @@ const shots = process.env.SHOTS || ''
     await page.getByRole('button', { name: 'Hoàn tác bỏ dòng' }).click()
     assert.equal(await page.locator('tbody tr').count(), 2)
 
+    // Transaction details: the customer field has a lookup button; choosing a partner fills MST, name, address.
+    await page.getByText('Thông tin giao dịch', { exact: true }).click()
+    await page.getByRole('button', { name: 'Tra cứu Khách hàng' }).click()
+    const partners = page.getByRole('dialog', { name: 'Tra cứu đối tác' })
+    const first = partners.getByRole('option').first()
+    await first.waitFor()
+    const chosen = (await first.locator('span').innerText()).trim()
+    await first.click()
+    assert.equal(await page.getByLabel('Khách hàng', { exact: true }).inputValue(), chosen)
+    assert.equal(await page.getByLabel('Tên đối tác', { exact: true }).inputValue(), chosen)
+    await page.getByText('Đã điền theo đối tác ' + chosen).waitFor()
+    assert.deepEqual(await page.getByLabel('Hình thức thanh toán', { exact: true }).locator('option').allTextContents(), ['Chưa chọn', 'Tiền mặt', 'Chuyển khoản'])
+    await page.getByLabel('Hình thức thanh toán', { exact: true }).selectOption('ck')
+    for (const name of ['Tra cứu Nhà cung cấp', 'Tra cứu MST đối tác', 'Tra cứu Tên đối tác']) assert.equal(await page.getByRole('button', { name }).count(), 1)
+    if (shots) await page.locator('.transaction-info').screenshot({ path: path.join(shots, 'thong-tin-giao-dich.png') })
+
     // Lookup pager.
     await page.getByRole('button', { name: 'Tra cứu đối tác' }).click()
     const dialog = page.getByRole('dialog', { name: 'Tra cứu đối tác' })
@@ -108,6 +124,6 @@ const shots = process.env.SHOTS || ''
     }
     await page.keyboard.press('Escape')
     assert.deepEqual(errors, [])
-    console.log('PASS voucher helpers: 2tr and =expression, suggestions applied on first edit, Ctrl+D, derived stock and invoice columns, totals row, frozen remove column, undo strip, lookup pager')
+    console.log('PASS voucher helpers: 2tr and =expression, suggestions applied on first edit, Ctrl+D, derived stock and invoice columns, totals row, frozen remove column, undo strip, partner lookup fills transaction details, payment method list, lookup pager')
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exit(1) })

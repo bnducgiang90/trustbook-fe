@@ -5,7 +5,7 @@ function checkTransactionFields(form) {
   const labels = Array.from(form.querySelectorAll('label'))
   const issues = []
   for (const label of labels) {
-    const input = label.querySelector('input')
+    const input = label.querySelector('input, select')
     const { left, right } = input.getBoundingClientRect()
     const bounds = label.getBoundingClientRect()
     if (left < bounds.left - 1 || right > bounds.right + 1) issues.push(label.textContent.trim())

@@ -65,14 +65,33 @@
           Ngày chứng từ thuộc năm khác năm đang làm việc.
         </p>
         <p v-if="draft.date && !validDate" class="issue">Ngày chứng từ chưa hợp lệ. Ví dụ 01/02/2026.</p>
-        <details class="transaction-info">
-          <summary>Thông tin giao dịch</summary>
+        <details ref="transaction" class="transaction-info">
+          <summary>Thông tin giao dịch<span v-if="partnerFilled" class="filled-note">Đã điền theo đối tác {{ partnerFilled }}</span></summary>
           <div class="tb-form">
-            <label v-for="f in headerFields" :key="f[0]" :class="{ 'check-field': f[2] === 'flag' }">
-              <input v-if="f[2] === 'flag'" v-model="data.header[f[0]]" type="checkbox">
-              {{ f[1] }}
-              <input v-if="f[2] !== 'flag'" v-model="data.header[f[0]]" @keydown="lookupKey($event, data.header, f[0], f[2])">
-            </label>
+            <template v-for="f in headerFields">
+              <label v-if="f[2] === 'flag'" :key="f[0]" class="check-field">
+                <input v-model="data.header[f[0]]" type="checkbox">
+                {{ f[1] }}
+              </label>
+              <label v-else-if="f[2] === 'payment'" :key="f[0]">{{ f[1] }}
+                <select v-model="data.header[f[0]]" :aria-label="f[1]">
+                  <option value="">Chưa chọn</option>
+                  <option v-for="m in paymentChoices" :key="m[0]" :value="m[0]">{{ m[1] }}</option>
+                </select>
+              </label>
+              <div v-else-if="isLookup(f[2])" :key="f[0]" class="lookup-field">
+                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :title="'F2 để tra cứu ' + f[1]" @keydown="lookupKey($event, data.header, f[0], f[2])"></label>
+                <button
+                  type="button"
+                  :aria-label="'Tra cứu ' + f[1]"
+                  :title="'Tra cứu ' + f[1] + ' (F2)'"
+                  @click="showLookup(data.header, f[0], f[2], $event.currentTarget.previousElementSibling.querySelector('input'))"
+                >
+                  <i class="el-icon-search" aria-hidden="true" />
+                </button>
+              </div>
+              <label v-else :key="f[0]">{{ f[1] }}<input v-model="data.header[f[0]]"></label>
+            </template>
           </div>
         </details>
         <div class="section-tabs" aria-label="Phần chứng từ">
@@ -278,6 +297,7 @@ import { readWork, saveWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap } from './voucher-assist'
+import { paymentMethods } from './voucher-fields'
 import {
   blankLine,
   sections,
@@ -332,7 +352,8 @@ export default {
       authBusy: false,
       lastAttempt: null,
       // Bumped after the helper fills cells, so the template re-reads which cells were filled automatically.
-      autoTick: 0
+      autoTick: 0,
+      partnerFilled: ''
     }
   },
   computed: {
@@ -366,6 +387,11 @@ export default {
     },
     lines() {
       return this.data[this.tab]
+    },
+    // The two methods of the posting procedures, plus a value an older draft already holds.
+    paymentChoices() {
+      const current = this.data.header.hinhThucTT
+      return current && !paymentMethods.some(m => m[0] === current) ? [...paymentMethods, [current, current]] : paymentMethods
     },
     filledLines() {
       return this.lines.filter(populated).length
@@ -487,6 +513,7 @@ export default {
       this.inspectConflict = false
       this.lastAttempt = null
       this.expanded = false
+      this.partnerFilled = ''
     },
     async startNew() {
       if (await this.mayLeave()) this.fresh(this.routeKind || vouchers[1][0])
@@ -891,11 +918,23 @@ export default {
         if (!this.lookup || this.lookup.source === source) this.lookupBusy = false
       }
     },
+    // Choosing a partner for the voucher (recipient, customer, supplier, MST or name) fills the transaction
+    // details from the partner record. It is an explicit choice, so the previous partner's details are replaced.
+    fillPartner(item) {
+      const h = this.data.header
+      const values = { maSoThue: item.code, tenDonVi: item.name, diaChi: item.address, dienThoai: item.phone,
+        soTaiKhoan: item.bank_account, nganHang: item.bank }
+      for (const [key, value] of Object.entries(values)) this.$set(h, key, value || '')
+      this.partnerFilled = item.name || item.code || ''
+      if (this.$refs.transaction) this.$refs.transaction.open = true
+    },
     closeLookup(item) {
       if (!this.lookup) return
       const { row, key, source, el } = this.lookup
       if (item) {
-        this.$set(row, key, source === 'partners' ? item.name || item.code : item.code)
+        const value = source !== 'partners' ? item.code : key === 'maSoThue' ? item.code || item.name : item.name || item.code
+        this.$set(row, key, value)
+        if (source === 'partners' && (row === this.data || row === this.data.header)) this.fillPartner(item)
         if (source === 'items') {
           this.$set(row, 'tenVatTu', item.name)
           this.$set(row, 'dvt', item.unit || '')
@@ -1083,6 +1122,7 @@ export default {
   font-weight: 600;
 }
 .voucher .transaction-info .tb-form { padding: 4px 14px 16px; }
+.filled-note { margin-left: 12px; font-size: 13px; font-weight: 400; color: var(--tb-muted); }
 .voucher .check-field {
   display: flex;
   align-items: center;
