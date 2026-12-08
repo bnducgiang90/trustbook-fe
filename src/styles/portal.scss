@@ -227,8 +227,8 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
   .tb-page .tb-grid tr:focus-within td { background: var(--tb-tint); }
   .tb-page input, .tb-page select { accent-color: var(--tb-action); }
   .tb-page .tb-panel .section-tabs button[aria-pressed='true'] {
-    background: var(--tb-action);
-    color: #fff;
+    background: transparent;
+    color: var(--tb-link);
     font-weight: 600;
   }
   .tb-page .tb-panel .save-bar { background: var(--tb-tint); border-color: var(--tb-line); }

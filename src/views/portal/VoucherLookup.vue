@@ -9,9 +9,14 @@
     @opened="focusSearch"
   >
     <div @keydown="key">
-      <label class="lookup-label"
-        >Tìm theo mã hoặc tên<input ref="search" v-model="term" type="search" autocomplete="off"
-      /></label>
+      <label
+        class="lookup-label"
+      >Tìm theo mã hoặc tên<input
+        ref="search"
+        v-model="term"
+        type="search"
+        autocomplete="off"
+      ></label>
       <p aria-live="polite">{{ busy ? 'Đang tải danh mục…' : error || results.length + ' kết quả' }}</p>
       <button v-if="error" type="button" @click="$emit('retry')">Thử lại</button>
       <div class="lookup-results" role="listbox" :aria-label="label">
@@ -24,13 +29,19 @@
           :aria-selected="index === offset + i"
           @click="$emit('choose', item)"
         >
-          <b>{{ item.code }}</b
-          ><span>{{ item.name }}</span
-          ><small>{{ item.hint }}</small>
+          <b>{{ item.code }}</b><span>{{ item.name }}</span><small>{{ item.hint }}</small>
         </button>
       </div>
-      <button v-if="offset" type="button" @click="move(-40)">Trang trước</button>
-      <button v-if="offset + 40 < results.length" type="button" @click="move(40)">Trang sau</button>
+      <nav v-if="results.length > 40" class="lookup-pager" aria-label="Trang kết quả tra cứu">
+        <button type="button" class="lookup-page" :disabled="!offset" @click="move(-40)">
+          <i class="el-icon-arrow-left" aria-hidden="true" />Trang trước
+        </button>
+        <span class="lookup-range">{{ offset + 1 }} đến {{ Math.min(offset + 40, results.length) }} trong {{ results.length }}, trang {{ page }} trên {{ pages }}</span>
+        <button type="button" class="lookup-page" :disabled="offset + 40 >= results.length" @click="move(40)">
+          Trang sau<i class="el-icon-arrow-right" aria-hidden="true" />
+        </button>
+      </nav>
+      <p class="lookup-keys">Mũi tên lên, xuống để chọn, Enter để lấy, Esc để đóng.</p>
     </div>
   </el-dialog>
 </template>
@@ -43,8 +54,8 @@ export default {
     results() {
       const text = fold(this.term)
       if (!text) return this.items
-      const exact = [],
-        partial = []
+      const exact = []
+      const partial = []
       for (const item of this.items) {
         if (item.matchCode === text) exact.push(item)
         else if (item.match.includes(text)) partial.push(item)
@@ -54,24 +65,32 @@ export default {
     offset() {
       return Math.floor(this.index / 40) * 40
     },
+    page() {
+      return this.offset / 40 + 1
+    },
+    pages() {
+      return Math.max(1, Math.ceil(this.results.length / 40))
+    },
     visible() {
       return this.results.slice(this.offset, this.offset + 40)
     }
-  },
-  mounted() {
-    this.$nextTick(this.focusSearch)
   },
   watch: {
     term() {
       this.index = 0
     }
   },
+  mounted() {
+    this.$nextTick(this.focusSearch)
+  },
   methods: {
     focusSearch() {
       if (this.$refs.search) this.$refs.search.focus()
     },
     move(by) {
-      this.index = Math.max(0, Math.min(this.results.length - 1, this.index + by))
+      // Page buttons jump to the first item of the other page; arrow keys move one item.
+      const target = Math.abs(by) === 40 ? Math.floor(this.index / 40) * 40 + by : this.index + by
+      this.index = Math.max(0, Math.min(this.results.length - 1, target))
       this.$nextTick(() => {
         const option = this.$el.querySelector('[aria-selected=true]')
         if (option) option.scrollIntoView({ block: 'nearest' })
@@ -132,4 +151,32 @@ export default {
 .lookup-results b {
   min-width: 5em;
 }
+.lookup-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--tb-line);
+}
+.lookup-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius);
+  background: var(--tb-surface);
+  color: var(--tb-link);
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.lookup-page:hover:not(:disabled) { border-color: var(--tb-link); background: var(--tb-tint); }
+.lookup-page:disabled { color: var(--tb-muted); opacity: .55; cursor: default; }
+.lookup-range { font-size: 13px; color: var(--tb-muted); text-align: center; font-variant-numeric: tabular-nums; }
+.lookup-keys { margin: 8px 0 0; font-size: 12.5px; color: var(--tb-muted); }
 </style>

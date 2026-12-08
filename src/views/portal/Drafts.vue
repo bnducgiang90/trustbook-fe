@@ -18,27 +18,27 @@
           ({{ data.invoice.currency }})
         </p>
         <div class="tb-form">
-          <label
-            >Loại chứng từ<select
-              v-model="data.kind"
-              :disabled="!!routeKind || hasOtherLines"
-              @change="tab = 'entries'"
-            >
-              <option v-for="v in vouchers" :key="v[1]">{{ v[0] }}</option>
-            </select></label
+          <label>Loại chứng từ<select
+            v-model="data.kind"
+            :disabled="!!routeKind || hasOtherLines"
+            @change="tab = 'entries'"
           >
-          <label
-            >Ngày chứng từ<input ref="date" v-model="draft.date" placeholder="dd/mm/yyyy" @blur="formatDate"
-          /></label>
-          <label>Nội dung<input v-model="draft.title" maxlength="180" /></label>
+            <option v-for="v in vouchers" :key="v[1]">{{ v[0] }}</option>
+          </select></label>
+          <label>Ngày chứng từ<input
+            ref="date"
+            v-model="draft.date"
+            placeholder="dd/mm/yyyy"
+            @blur="formatDate"
+          ></label>
+          <label>Nội dung<input v-model="draft.title" maxlength="180"></label>
           <div class="lookup-field">
-            <label
-              >{{ cashOut ? 'Người nhận' : 'Đối tác'
-              }}<input
-                v-model="data.partner"
-                maxlength="180"
-                @keydown="lookupKey($event, data, 'partner', 'partners')"
-            /></label>
+            <label>{{ cashOut ? 'Người nhận' : 'Đối tác'
+            }}<input
+              v-model="data.partner"
+              maxlength="180"
+              @keydown="lookupKey($event, data, 'partner', 'partners')"
+            ></label>
             <button
               type="button"
               aria-label="Tra cứu đối tác"
@@ -55,12 +55,11 @@
               <i class="el-icon-search" aria-hidden="true" />
             </button>
           </div>
-          <label
-            >Tiền tệ<input
-              v-model.trim="data.currency"
-              maxlength="3"
-              @blur="data.currency = data.currency.toUpperCase()"
-          /></label>
+          <label>Tiền tệ<input
+            v-model.trim="data.currency"
+            maxlength="3"
+            @blur="data.currency = data.currency.toUpperCase()"
+          ></label>
         </div>
         <p v-if="context.year && validDate && validDate.slice(0, 4) !== context.year" class="issue">
           Ngày chứng từ thuộc năm khác năm đang làm việc.
@@ -70,9 +69,9 @@
           <summary>Thông tin giao dịch</summary>
           <div class="tb-form">
             <label v-for="f in headerFields" :key="f[0]" :class="{ 'check-field': f[2] === 'flag' }">
-              <input v-if="f[2] === 'flag'" v-model="data.header[f[0]]" type="checkbox" />
+              <input v-if="f[2] === 'flag'" v-model="data.header[f[0]]" type="checkbox">
               {{ f[1] }}
-              <input v-if="f[2] !== 'flag'" v-model="data.header[f[0]]" @keydown="lookupKey($event, data.header, f[0], f[2])" />
+              <input v-if="f[2] !== 'flag'" v-model="data.header[f[0]]" @keydown="lookupKey($event, data.header, f[0], f[2])">
             </label>
           </div>
         </details>
@@ -81,26 +80,34 @@
             {{ sections[s][0] }}
           </button>
         </div>
-        <div class="tb-section">
-          <h2>{{ sections[tab][0] }}</h2>
+        <div class="tb-section grid-head">
+          <div>
+            <h2>{{ sections[tab][0] }}</h2>
+            <p class="grid-count">{{ filledLines }} dòng có dữ liệu<span v-if="autoHint">. {{ autoHint }}</span></p>
+          </div>
           <div class="grid-actions">
-            <label v-if="tab === 'entries'"><input v-model="expanded" type="checkbox" /> Cột chi tiết</label>
-            <button type="button" @click="addLine">Thêm dòng</button>
+            <label v-if="tab === 'entries'" class="grid-toggle"><input v-model="expanded" type="checkbox"> Cột chi tiết</label>
+            <button type="button" class="tb-secondary grid-add" @click="addLine"><i class="el-icon-plus" aria-hidden="true" />Thêm dòng</button>
           </div>
         </div>
         <details class="keys">
-          <summary>Phím tắt</summary>
-          Enter sang ô kế · Shift+Enter quay lại · F2 tra mã · Esc đóng tra cứu · Ctrl+S lưu nháp · Ctrl+Enter
-          lưu và nhập phiếu tiếp
+          <summary>Phím tắt và cách nhập nhanh</summary>
+          <dl class="keys-list">
+            <dt>Enter, Shift+Enter</dt><dd>Sang ô kế tiếp, quay lại ô trước. Hết dòng thì tự thêm dòng mới</dd>
+            <dt>F2</dt><dd>Tra cứu mã tài khoản, đối tác, vật tư, kho. Ô tài khoản mở tra cứu bằng phím cách</dd>
+            <dt>Ctrl+D</dt><dd>Chép giá trị ô cùng cột ở dòng trên</dd>
+            <dt>500k, 2tr, 1,5tr, 3 tỷ</dt><dd>Gõ tắt số tiền, rời ô thì đổi thành 500.000, 2.000.000...</dd>
+            <dt>=1.200*3</dt><dd>Gõ phép tính bắt đầu bằng dấu bằng, dùng + - * / và ngoặc</dd>
+            <dt>Tự tính</dt><dd>Thành tiền, Thanh toán, Tiền thuế, Tổng tiền tự điền khi ô còn trống. Gõ đè thì giữ số bạn nhập</dd>
+            <dt>Ctrl+S, Ctrl+Enter</dt><dd>Lưu nháp, lưu và nhập phiếu tiếp</dd>
+          </dl>
         </details>
         <div class="mobile-lines">
           <button type="button" @click="$refs.date.focus()">Trở về đầu phiếu</button>
-          <label
-            >Dòng đang sửa
+          <label>Dòng đang sửa
             <select v-model.number="mobileIndex">
               <option v-for="(row, i) in lines" :key="row.key" :value="i">Dòng {{ i + 1 }}</option>
-            </select></label
-          >
+            </select></label>
         </div>
         <div class="grid-scroll">
           <table class="tb-grid" :aria-label="sections[tab][0]">
@@ -108,7 +115,7 @@
               <tr>
                 <th>Dòng</th>
                 <th v-for="f in fields" :key="f[0]" :class="{ numeric: isNumeric(f) }">{{ f[1] }}</th>
-                <th></th>
+                <th class="row-action"><span class="sr-only">Bỏ dòng</span></th>
               </tr>
             </thead>
             <tbody>
@@ -123,20 +130,21 @@
                       :aria-label="f[1]"
                       :data-cell="col"
                       :data-row="i"
-                    />
+                    >
                     <input
                       v-else
                       v-model="row[f[0]]"
                       :aria-label="f[1]"
                       :data-cell="col"
                       :data-row="i"
-                      :class="{ numeric: isNumeric(f), invalid: cellError(row, f) }"
+                      :class="{ numeric: isNumeric(f), invalid: cellError(row, f), 'auto-cell': isAuto(row, f[0]) }"
+                      :title="isAuto(row, f[0]) ? 'Tự tính. Gõ đè để nhập số khác' : null"
                       :aria-invalid="!!cellError(row, f)"
                       :inputmode="isNumeric(f) ? 'decimal' : 'text'"
-                      :placeholder="f[2] === 'date' ? 'dd/mm/yyyy' : null"
+                      :placeholder="suggestion(row, f) || (f[2] === 'date' ? 'dd/mm/yyyy' : null)"
                       @blur="formatCell(row, f)"
                       @keydown="lookupKey($event, row, f[0], f[2])"
-                    />
+                    >
                     <button
                       v-if="isLookup(f[2])"
                       type="button"
@@ -158,17 +166,32 @@
                     Dòng {{ i + 1 }} · {{ cellError(row, f) }}
                   </button>
                 </td>
-                <td><button type="button" @click="drop(i)">Bỏ dòng</button></td>
+                <td class="row-action">
+                  <button type="button" class="row-drop" :aria-label="'Bỏ dòng ' + (i + 1)" :title="'Bỏ dòng ' + (i + 1)" @click="drop(i)">
+                    <i class="el-icon-delete" aria-hidden="true" />
+                  </button>
+                </td>
               </tr>
             </tbody>
+            <tfoot v-if="hasTotals">
+              <tr>
+                <th scope="row">Cộng</th>
+                <td v-for="f in fields" :key="f[0]" :class="{ numeric: isNumeric(f) }">
+                  <template v-if="f[2] === 'money'">{{ columnSums[f[0]] === null ? 'Có ô sai' : columnSums[f[0]] }}</template>
+                </td>
+                <td class="row-action" />
+              </tr>
+            </tfoot>
           </table>
         </div>
-        <button v-if="removed && removed.tab === tab" type="button" @click="undo">Hoàn tác bỏ dòng</button>
+        <div v-if="removed && removed.tab === tab" class="undo-strip" role="status">
+          <span>Đã bỏ dòng {{ removed.i + 1 }}.</span>
+          <button type="button" class="tb-secondary" @click="undo"><i class="el-icon-refresh-left" aria-hidden="true" />Hoàn tác bỏ dòng</button>
+        </div>
         <footer class="save-bar">
           <div>
             Tổng hạch toán<span v-if="data.currency"> ({{ data.currency.toUpperCase() }})</span> <strong>{{ totals.total }}</strong> · {{ entryCount }} dòng
-            <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small
-            ><span role="status">{{ status }}</span>
+            <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small><small v-if="gap" class="gap-note"> Hạch toán {{ gap.startsWith('-') ? 'thiếu' : 'thừa' }} {{ gap.replace('-', '') }} so với vật tư và thuế đầu vào.</small><span role="status">{{ status }}</span>
           </div>
           <button type="button" class="tb-secondary" :disabled="busy" @click="submitReview">Gửi duyệt</button>
           <button type="submit" class="tb-primary" :disabled="busy">Lưu nháp</button>
@@ -199,8 +222,7 @@
       <div v-for="r in visibleRows" :key="r.id" class="tb-listrow">
         <span>{{ r.details.inputDate || r.date }}</span>
         <button class="tb-link" @click="openSaved(r)">{{ r.title }}</button><span>{{ r.details.kind }}</span>
-        <span>{{ rowTotal(r) }}</span
-        ><small>{{ r.details.savedAt ? localTime(r.details.savedAt) : '' }}</small>
+        <span>{{ rowTotal(r) }}</span><small>{{ r.details.savedAt ? localTime(r.details.savedAt) : '' }}</small>
       </div>
     </section>
     <el-dialog
@@ -227,10 +249,13 @@
       "
     >
       <form class="tb-form" @submit.prevent="resumeSession">
-        <label>Tên đăng nhập<input v-model="username" autocomplete="username" required /></label>
-        <label
-          >Mật khẩu<input v-model="password" type="password" autocomplete="current-password" required
-        /></label>
+        <label>Tên đăng nhập<input v-model="username" autocomplete="username" required></label>
+        <label>Mật khẩu<input
+          v-model="password"
+          type="password"
+          autocomplete="current-password"
+          required
+        ></label>
         <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="tb-primary" :disabled="authBusy">Đăng nhập lại</button>
       </form>
@@ -252,6 +277,7 @@ import { vouchers } from './catalog'
 import { readWork, saveWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
+import { expandAmount, derive, columnTotals, purchaseGap } from './voucher-assist'
 import {
   blankLine,
   sections,
@@ -304,7 +330,9 @@ export default {
       password: '',
       authError: '',
       authBusy: false,
-      lastAttempt: null
+      lastAttempt: null,
+      // Bumped after the helper fills cells, so the template re-reads which cells were filled automatically.
+      autoTick: 0
     }
   },
   computed: {
@@ -339,6 +367,22 @@ export default {
     lines() {
       return this.data[this.tab]
     },
+    filledLines() {
+      return this.lines.filter(populated).length
+    },
+    columnSums() {
+      return columnTotals(this.lines, this.fields, this.scale)
+    },
+    hasTotals() {
+      return this.fields.some(f => f[2] === 'money') && this.lines.filter(populated).length > 1
+    },
+    gap() {
+      return this.tabs.includes('stockIn') || this.tabs.includes('invoiceIn') ? purchaseGap(this.data, this.scale) : null
+    },
+    autoHint() {
+      return { stockIn: 'Thành tiền và Thanh toán tự tính', stockOut: 'Thành tiền và Thanh toán tự tính',
+        invoiceIn: 'Tiền thuế và Tổng tiền tự tính', invoiceOut: 'Tiền thuế và Tổng tiền tự tính' }[this.tab] || ''
+    },
     entryCount() {
       return this.data.entries.filter(populated).length
     },
@@ -363,14 +407,17 @@ export default {
       return this.data.savedAt
         ? 'Đã lưu lúc ' + this.localTime(this.data.savedAt)
         : this.draft.version
-        ? 'Đã lưu'
-        : 'Nháp mới'
+          ? 'Đã lưu'
+          : 'Nháp mới'
     },
     accountCodes() {
       return new Set((this.catalogs.accounts || []).map((row) => row.code))
     }
   },
   async created() {
+    // Values the helper filled, per line key and column; the user's own input is never overwritten.
+    this.auto = new Map()
+    this.suggestions = new Map()
     registerWorkGuard(this.mayLeave)
     await this.load()
     if (this._isDestroyed) return
@@ -423,8 +470,7 @@ export default {
         const row = this.rows.find((r) => r.id === q.id)
         if (row) this.install(editDraft(row))
         else this.error = 'Không tìm thấy bản nháp trong đơn vị và năm đã chọn.'
-      } else if (this.routeKind || q.new || q.kind)
-        this.fresh(this.routeKind || (vouchers.find((v) => v[1].endsWith('/' + q.kind)) || vouchers[1])[0])
+      } else if (this.routeKind || q.new || q.kind) { this.fresh(this.routeKind || (vouchers.find((v) => v[1].endsWith('/' + q.kind)) || vouchers[1])[0]) }
     },
     fresh(kind, date) {
       this.install(newDraft(kind, this.context.year, date))
@@ -447,22 +493,23 @@ export default {
     },
     async openSaved(row) {
       if (this.routeKind) {
-        this.$router.push({ path: '/portal/drafts', query: { id: row.id } })
+        this.$router.push({ path: '/portal/drafts', query: { id: row.id }})
         return
       }
       if (await this.mayLeave()) this.install(editDraft(row))
     },
     rowTotal(row) {
-      const d = row.details,
-        currency = d.currency || (d.invoice && d.invoice.currency) || 'VND'
+      const d = row.details
+      const currency = d.currency || (d.invoice && d.invoice.currency) || 'VND'
       const entries = (d.entries || []).map((r) => ({
         ...r,
         amount: r.inputAmount === undefined ? moneyText(r.amount) : r.inputAmount
       }))
-      if (!d.schemaVersion && currency === 'VND')
+      if (!d.schemaVersion && currency === 'VND') {
         entries.forEach((line, i) => {
           line.originalAmount = d.entries[i].amount
         })
+      }
       return summarize(entries, currency === 'VND' ? 0 : 2).total + ' (' + currency + ')'
     },
     beforeUnload(e) {
@@ -524,7 +571,7 @@ export default {
             const { key, inputAmount, originalAmount, ...body } = line
             if (tab !== 'entries') {
               for (const [field, label, type] of fields) {
-                if (!['money','quantity'].includes(type) || !body[field]) continue
+                if (!['money', 'quantity'].includes(type) || !body[field]) continue
                 const number = parseAmount(body[field], type === 'quantity' ? 8 : this.scale)
                 if (number === null) throw new Error('Kiểm tra ' + label)
                 body[field] = number
@@ -538,14 +585,14 @@ export default {
           id: snapshot.id, kind: kind[1].split('/').pop(), day: snapshot.date, title: snapshot.title, payload
         }, { localErrors: true })
         this.busy = false
-        await this.$router.push({ path: '/portal/voucher-reviews', query: { id: snapshot.id } })
+        await this.$router.push({ path: '/portal/voucher-reviews', query: { id: snapshot.id }})
       } catch (e) {
         this.error = (e.response && e.response.data && e.response.data.message) || e.message || 'Chưa gửi được chứng từ.'
       } finally { this.busy = false }
     },
     async saveNext() {
-      const kind = this.data.kind,
-        date = this.validDate ? this.draft.date : undefined
+      const kind = this.data.kind
+      const date = this.validDate ? this.draft.date : undefined
       if (await this.save()) this.fresh(kind, date)
     },
     async save() {
@@ -558,8 +605,8 @@ export default {
         this.error = 'Bản nháp đã được sửa ở nơi khác. Xem bản đã lưu hoặc lưu thay đổi thành bản nháp mới.'
         return false
       }
-      const editing = this.draft,
-        snapshot = JSON.parse(JSON.stringify(editing))
+      const editing = this.draft
+      const snapshot = JSON.parse(JSON.stringify(editing))
       const payload = storedDraft(snapshot, this.context.year)
       const previous = this.lastAttempt
       payload.details.savedAt = new Date().toISOString()
@@ -596,8 +643,8 @@ export default {
         this.error = this.conflict
           ? 'Bản nháp đã được sửa ở tab khác.'
           : e.response && e.response.status === 401
-          ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
-          : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
+            ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
+            : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
         return false
       } finally {
         this.busy = false
@@ -634,22 +681,79 @@ export default {
           ? 'Cần bổ sung ' + f[1]
           : ''
       }
-      if (f[2] === 'accounts' && this.catalogs.accounts && !this.accountCodes.has(row[f[0]]))
-        return 'Tài khoản chưa có trong danh mục'
+      if (f[2] === 'accounts' && this.catalogs.accounts && !this.accountCodes.has(row[f[0]])) { return 'Tài khoản chưa có trong danh mục' }
       if (f[0] === 'amount' && lineAmount(row, this.scale) !== null) return ''
-      if (this.isNumeric(f) && parseAmount(row[f[0]], f[2] === 'money' ? this.scale : 6) === null)
-        return 'Kiểm tra số tiền hoặc số lẻ'
+      if (this.isNumeric(f) && parseAmount(row[f[0]], f[2] === 'money' ? this.scale : 6) === null) { return 'Kiểm tra số tiền hoặc số lẻ' }
       if (f[2] === 'date' && !isoDate(row[f[0]])) return 'Ngày chưa hợp lệ'
       return ''
     },
+    isAuto(row, key) {
+      const memo = this.autoTick >= 0 && this.auto && this.auto.get(row.key)
+      return Boolean(memo && memo[key] !== undefined && memo[key] === row[key] && row[key] !== '')
+    },
+    deriveRow(row) {
+      this.applySuggestion(row)
+      for (const [key, value] of derive(this.tab, row, this.scale, this.auto)) this.$set(row, key, value)
+      this.autoTick++
+    },
     formatCell(row, f) {
-      const val = row[f[0]]
-      if (!val) return
+      let val = row[f[0]]
+      if (!val) return this.deriveRow(row)
       if (this.isNumeric(f)) {
+        const expanded = expandAmount(val, f[2] === 'money' ? this.scale : 6)
+        if (expanded !== val) this.$set(row, f[0], (val = expanded))
         const parsed = parseAmount(val, f[2] === 'money' ? this.scale : 6)
         if (parsed !== null) this.$set(row, f[0], moneyText(parsed))
       }
       if (f[2] === 'date' && isoDate(val)) this.$set(row, f[0], localDate(isoDate(val)))
+      this.deriveRow(row)
+    },
+    // Ctrl+D: the value of the same column one line above.
+    copyAbove(el) {
+      const i = Number(el.dataset.row)
+      const f = this.fields[Number(el.dataset.cell)]
+      if (!f || i < 1) return
+      const above = this.lines[i - 1][f[0]]
+      if (above === undefined || above === '') return
+      this.$set(this.lines[i], f[0], above)
+      this.deriveRow(this.lines[i])
+      this.$nextTick(() => el.select && el.select())
+    },
+    // A new line is offered what is already known: the memo of the line above or the voucher title,
+    // the stock account and warehouse of the line above, the invoice date and partner of the voucher.
+    // The values show as greyed suggestions and are written only when the user starts filling the line,
+    // so an untouched new line stays empty and is not validated or saved.
+    suggest(line) {
+      const prev = this.lines[this.lines.length - 1]
+      if (this.tab === 'entries') {
+        const memo = (prev && prev.memo) || this.draft.title
+        if (memo) line.memo = memo
+      }
+      for (const key of ['tkNhap', 'maKhoNhap', 'tkXuat', 'maKhoXuat', 'tkThueDauVao', 'tkThueDauRa', 'thueSuat']) {
+        if (prev && prev[key] && this.fields.some(f => f[0] === key)) line[key] = prev[key]
+      }
+      if (this.tab === 'invoiceIn' || this.tab === 'invoiceOut') {
+        if (this.validDate) line.ngayHoaDon = this.draft.date
+        if (this.data.partner) line.nguoiMuaBan = this.data.partner
+        if (this.data.header.maSoThue) line.maSoThue = this.data.header.maSoThue
+      }
+      return line
+    },
+    offered(row) {
+      const s = { ...((this.suggestions && this.suggestions.get(row.key)) || {}) }
+      // Any ledger line without its own memo is offered the voucher title.
+      if (this.tab === 'entries' && !s.memo && this.draft.title) s.memo = this.draft.title
+      return s
+    },
+    suggestion(row, f) {
+      const s = this.autoTick >= 0 && this.offered(row)
+      return s[f[0]] && !row[f[0]] ? s[f[0]] : null
+    },
+    applySuggestion(row) {
+      const s = this.offered(row)
+      if (!Object.keys(s).length || !populated(row)) return
+      for (const [key, value] of Object.entries(s)) if (!row[key]) this.$set(row, key, value)
+      this.suggestions.delete(row.key)
     },
     formatDate() {
       if (this.validDate) this.draft.date = localDate(this.validDate)
@@ -658,11 +762,18 @@ export default {
       this.mobileIndex = i
       this.$nextTick(() => {
         const el = this.$el.querySelector('[data-row="' + i + '"][data-cell="' + c + '"]')
-        if (el) el.focus()
+        if (el) {
+          el.focus()
+          // A filled cell is selected, so typing replaces it as in a spreadsheet.
+          if (el.value && el.select) el.select()
+        }
       })
     },
     addLine() {
-      this.lines.push(blankLine())
+      const line = blankLine()
+      const offered = this.suggest({})
+      if (Object.keys(offered).length) this.suggestions.set(line.key, offered)
+      this.lines.push(line)
       this.focusCell(this.lines.length - 1, 0)
     },
     drop(i) {
@@ -678,6 +789,11 @@ export default {
       this.focusCell(i, 0)
     },
     editorKey(e) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'd' && e.target.hasAttribute('data-cell')) {
+        e.preventDefault()
+        this.copyAbove(e.target)
+        return
+      }
       if (
         e.defaultPrevented ||
         e.isComposing ||
@@ -686,8 +802,7 @@ export default {
         this.lookup ||
         this.leaveDecision ||
         this.expired
-      )
-        return
+      ) { return }
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault()
         this.saveNext()
@@ -706,16 +821,14 @@ export default {
       if (next) next.focus()
     },
     moveCell(el, step) {
-      const i = Number(el.dataset.row),
-        c = Number(el.dataset.cell) + step
+      const i = Number(el.dataset.row)
+      const c = Number(el.dataset.cell) + step
       if (c >= 0 && c < this.fields.length) this.focusCell(i, c)
-      else if (i + step >= 0 && i + step < this.lines.length)
-        this.focusCell(i + step, step > 0 ? 0 : this.fields.length - 1)
-      else if (step > 0 && populated(this.lines[i])) this.addLine()
+      else if (i + step >= 0 && i + step < this.lines.length) { this.focusCell(i + step, step > 0 ? 0 : this.fields.length - 1) } else if (step > 0 && populated(this.lines[i])) this.addLine()
       else if (step < 0 && i === 0) {
-        const fields=Array.from(this.$refs.form.querySelectorAll('input:not([type=checkbox]):not([data-cell])'))
-          .filter(input=>!input.closest('details:not([open])') && input.getClientRects().length)
-        if(fields.length) fields[fields.length-1].focus()
+        const fields = Array.from(this.$refs.form.querySelectorAll('input:not([type=checkbox]):not([data-cell])'))
+          .filter(input => !input.closest('details:not([open])') && input.getClientRects().length)
+        if (fields.length) fields[fields.length - 1].focus()
       }
     },
     isLookup(source) {
@@ -746,8 +859,8 @@ export default {
           const r = await request.get('/dm/accounts', { localErrors: true, preserveEditor: true })
           items = r.items.map((a) => ({ code: a.sohieutk, name: a.ten_tk }))
         } else {
-          let page = 1,
-            total
+          let page = 1
+          let total
           do {
             const r = await request.get('/portal/' + source, {
               params: { page, size: 500 },
@@ -847,19 +960,92 @@ export default {
 .section-tabs {
   border-bottom: 1px solid var(--tb-line);
 }
+/* Section tabs: text tabs closed by an ink rule, like the tabs of a ledger. */
 .voucher .section-tabs button {
+  margin-bottom: -1px;
+  padding: 10px 16px 9px;
   border: 0;
-  border-radius: 6px 6px 0 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tb-muted);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
 }
+.voucher .section-tabs button:hover { color: var(--tb-link); }
 .voucher .section-tabs [aria-pressed='true'] {
-  background: var(--tb-action);
-  color: #fff;
+  background: transparent;
+  color: var(--tb-link);
+  border-bottom-color: var(--tb-link);
 }
+.grid-head h2 { margin: 0; }
+.grid-count { margin: 4px 0 0; font-size: 13px; color: var(--tb-muted); }
 .grid-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
+.grid-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--tb-ink); cursor: pointer; }
+.voucher .grid-add, .undo-strip .tb-secondary { gap: 6px; }
+.voucher .grid-add i, .undo-strip i { font-size: 15px; }
+.keys-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 10px 0 4px;
+  max-width: 820px;
+}
+.keys-list dt { font-weight: 700; color: var(--tb-ink); white-space: nowrap; }
+.keys-list dd { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+/* The row number and the remove button stay in view while the wide line table scrolls sideways. */
+.voucher .grid-scroll .tb-grid tr > :first-child,
+.voucher .grid-scroll .tb-grid tr > .row-action {
+  position: sticky;
+  z-index: 1;
+  background: var(--tb-surface);
+}
+.voucher .grid-scroll .tb-grid tr > :first-child { left: 0; box-shadow: inset -1px 0 0 var(--tb-line); }
+.voucher .grid-scroll .tb-grid tr > .row-action { right: 0; width: 56px; text-align: center; box-shadow: inset 1px 0 0 var(--tb-line); }
+.voucher .grid-scroll .tb-grid thead tr > :first-child,
+.voucher .grid-scroll .tb-grid thead tr > .row-action { background: var(--tb-head); }
+.voucher .grid-scroll .tb-grid tbody tr:focus-within > :first-child,
+.voucher .grid-scroll .tb-grid tbody tr:focus-within > .row-action { background: var(--tb-tint); }
+.voucher .row-drop {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius);
+  background: var(--tb-surface);
+  color: var(--tb-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+.voucher .row-drop:hover { border-color: var(--tb-seal-text); color: var(--tb-seal-text); }
+.voucher .tb-grid tfoot :is(th, td) {
+  border-top: 3px double var(--tb-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--tb-surface);
+}
+.voucher .tb-grid tfoot .numeric { text-align: right; padding-right: 18px; }
+.undo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 20px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius);
+  font-size: 14px;
+}
+.voucher .auto-cell { color: var(--tb-link); background: var(--tb-tint); }
+.gap-note { display: block; color: var(--tb-seal-text); font-weight: 600; }
 .voucher .entry-panel .tb-section {
   padding-bottom: 4px;
 }
@@ -963,7 +1149,8 @@ export default {
   .grid-scroll td:has(.numeric) { min-width: 8em; }
 }
 .grid-scroll {
-  padding: 0 12px;
+  /* Margin, not padding: sticky cells stick to the padding edge and would let scrolled cells show beside them. */
+  margin: 0 12px;
 }
 .grid-scroll td {
   vertical-align: top;
@@ -972,9 +1159,7 @@ export default {
   width: 48px;
   white-space: nowrap;
 }
-.voucher .grid-scroll td:last-child > button {
-  white-space: nowrap;
-}
+
 .cell button {
   padding: 4px 6px;
 }
@@ -1024,6 +1209,10 @@ export default {
   .mobile-lines {
     display: block;
   }
+  .voucher .tb-grid tfoot { display: none; }
+  .voucher .grid-scroll .tb-grid tr > :first-child,
+  .voucher .grid-scroll .tb-grid tr > .row-action { position: static; box-shadow: none; }
+  .keys-list { grid-template-columns: 1fr; }
   .grid-scroll table,
   .grid-scroll tbody,
   .grid-scroll tr.mobile-selected {
