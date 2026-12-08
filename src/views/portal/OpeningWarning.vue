@@ -23,7 +23,7 @@ export default {
   },
   async created() {
     try {
-      const data = await request.get('/portal/openingcheck', { params: { size: 100 }, localErrors: true })
+      const data = await request.get('/portal/openingcheck', { params: { size: 100 }, localErrors: true, background: true })
       this.rows = data.rows || []
     } catch {
       this.rows = []

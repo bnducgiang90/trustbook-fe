@@ -36,6 +36,7 @@ const styled = [
   'src/views/nhapchungtu/index.vue',
   'src/components/TablePopup/index.vue',
   'src/views/portal/OpeningWarning.vue',
+  'src/components/GlobalLoading.vue',
   'src/layout/components/SubscriptionBanner.vue',
   'src/views/purchases/purchase.scss',
   'src/views/danhmucchung/dm-taikhoan/index.vue',

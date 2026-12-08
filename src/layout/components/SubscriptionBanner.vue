@@ -35,7 +35,7 @@ export default {
   async created() {
     if (!this.mst) return
     try {
-      this.status = await request.get('/commerce/unit-status', { params: { mst: this.mst }, localErrors: true })
+      this.status = await request.get('/commerce/unit-status', { params: { mst: this.mst }, localErrors: true, background: true })
       this.dismissed = sessionStorage.getItem(this.storageKey) === '1'
     } catch {
       this.status = null

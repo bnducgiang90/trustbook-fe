@@ -33,7 +33,7 @@ export default {
   data() { return { unitName:'' } },
   async created() {
     if (unassigned()) return
-    try { const data=await request.get('/portal/units',{localErrors:true}); this.unitName=data.rows.length ? data.rows[0].name : '' } catch { this.unitName='' }
+    try { const data=await request.get('/portal/units',{localErrors:true,background:true}); this.unitName=data.rows.length ? data.rows[0].name : '' } catch { this.unitName='' }
   },
   methods: { navTitle },
   computed: {

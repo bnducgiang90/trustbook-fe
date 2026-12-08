@@ -2,6 +2,7 @@ import axios from 'axios'
 import { MessageBox, Message } from 'element-ui'
 import store from '@/store'
 import { delegatedUnit, selectedYear } from '@/utils/work-unit'
+import { beginRequest, endRequest } from '@/utils/loading'
 
 const service = axios.create({
   baseURL: process.env.VUE_APP_BASE_API,
@@ -28,6 +29,7 @@ service.interceptors.request.use(
       // The browser attaches the HttpOnly session cookie.
       // config.headers['X-Token'] = getToken()
     }
+    beginRequest(config)
     return config
   },
   error => {
@@ -38,10 +40,12 @@ service.interceptors.request.use(
 // Response interceptor (chỉnh sửa để xử lý HTTP status)
 service.interceptors.response.use(
   response => {
+    endRequest(response.config)
     // Mọi response có status 2xx đều đi qua đây
     return response.data
   },
   error => {
+    endRequest(error.config)
     // Xử lý lỗi HTTP status hoặc lỗi mạng
     const { response } = error
     if (error.config && error.config.localErrors && (!response || response.status !== 401 || error.config.preserveEditor)) {

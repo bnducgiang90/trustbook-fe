@@ -12,6 +12,10 @@
       @order="goOrder"
     />
     <p v-if="error" class="svc-error" role="alert"><strong>Chưa xong.</strong> {{ error }}</p>
+    <section v-if="busy && (!loaded || (selected && !details))" class="svc-loading" role="status">
+      <i class="el-icon-loading" aria-hidden="true" />
+      <div><strong>Đang tải thông tin dịch vụ</strong><span>Không gian làm việc, gói đang dùng, đơn hàng và thanh toán.</span></div>
+    </section>
     <start-steps />
     <section v-if="$route.query.invite" class="svc-invite"><h2>Lời mời tham gia không gian</h2>
       <button type="button" class="svc-btn" :disabled="busy" @click="accept">Nhận lời mời bằng tài khoản hiện tại</button>
@@ -233,12 +237,15 @@ export default {
       if (this.busy) return; this.busy = true; this.error = ''
       try { await work() } catch (e) { this.error = (e.response && e.response.data.message) || 'Không thể hoàn tất. Kiểm tra quyền, dữ liệu và trạng thái đơn.' } finally { this.busy = false }
     },
-    async load() {
-      this.spaces = await request.get('/commerce/workspaces', local)
-      if (!this.spaces.some(s => s.id === this.selected)) this.selected = this.spaces[0]?.id || ''
-      this.details = null
-      if (!this.space) return
-      this.details = await request.get(this.url, local)
+    // spaces is passed when the caller already asked for the list together with its other requests.
+    async load(spaces) {
+      this.spaces = spaces || await request.get('/commerce/workspaces', local)
+      if (!this.spaces.some(s => s.id === this.selected)) { this.selected = this.spaces[0]?.id || ''; this.details = null }
+      if (!this.space) { this.details = null; return }
+      // The setup draft only depends on the workspace row, so it is asked for together with the details.
+      const owner = this.space.plan && this.space.role === 'owner' && Date.parse(this.space.ends) > Date.now()
+      const [details, draft] = await Promise.all([request.get(this.url, local), owner ? request.get(this.url + '/setup-draft', local) : null])
+      this.details = details
       const order = this.$route.query.order
       if (order && this.details.orders.some(o => o.id === order)) this.$nextTick(() => this.goOrder(order))
       if (this.space.plan) this.plan = this.space.plan
@@ -246,8 +253,7 @@ export default {
       this.draftVersion = 0
       this.newBook = { name: '', mst: '', email: '', opened: '', address: '', authorized: false }
       this.unitLookup = ''
-      if (this.space.plan && this.space.role === 'owner' && !this.expired) {
-        const draft = await request.get(this.url + '/setup-draft', local)
+      if (draft) {
         this.draftVersion = draft.version
         if (draft.version) {
           for (const key of ['name', 'mst', 'email', 'opened', 'address']) this.newBook[key] = draft[key]
@@ -257,9 +263,10 @@ export default {
     },
     reload() {
       return this.run(async() => {
-        const [offers, books, channels, company] = await Promise.all([request.get('/commerce/catalog', local), request.get('/portal/access/units', local),
-          request.get('/commerce/channels', local), request.get('/commerce/company', local).catch(() => ({}))])
-        this.offers = offers; this.books = books; this.gatewayEnabled = channels.gateway; this.company = company; await this.load(); this.loaded = true
+        // One round of independent requests, then the selected workspace's details.
+        const [offers, books, channels, company, spaces] = await Promise.all([request.get('/commerce/catalog', local), request.get('/portal/access/units', local),
+          request.get('/commerce/channels', local), request.get('/commerce/company', local).catch(() => ({})), request.get('/commerce/workspaces', local)])
+        this.offers = offers; this.books = books; this.gatewayEnabled = channels.gateway; this.company = company; await this.load(spaces); this.loaded = true
       })
     },
     gateway(o) { return this.run(async() => { const result = await request.post(this.url + '/orders/' + o.id + '/gateway', {}, local); window.location.assign(result.url) }) },
@@ -339,6 +346,10 @@ export default {
 <style scoped>
 .svc { max-width: 1040px; margin: auto; padding: 24px; color: var(--tb-ink); }
 .svc-error { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--tb-line); background: #fff; }
+.svc-loading { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--tb-line); background: #fff; color: var(--tb-ink, #1B2E6E); }
+.svc-loading > i { font-size: 20px; margin-top: 2px; }
+.svc-loading strong { display: block; }
+.svc-loading span { color: #3D4659; font-size: 14px; }
 .svc-error strong { color: var(--tb-seal-text); }
 .svc-invite { padding: 16px 18px; margin-bottom: 16px; border: 1px solid var(--tb-line); background: #fff; }
 .svc-invite h2 { margin: 0 0 10px; font-size: 18px; }

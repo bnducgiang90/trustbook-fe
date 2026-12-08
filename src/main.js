@@ -28,6 +28,7 @@ import './permission' // permission control
 import './utils/error-log' // error log
 
 import * as filters from './filters' // global filters
+import { installOverflowTitles } from './utils/overflow-title'
 
 /**
  * If you don't want to use mock-server
@@ -53,6 +54,9 @@ Object.keys(filters).forEach(key => {
 })
 
 Vue.config.productionTip = false
+
+// Fields too narrow for their value show the full value on hover and focus.
+installOverflowTitles()
 
 new Vue({
   el: '#app',

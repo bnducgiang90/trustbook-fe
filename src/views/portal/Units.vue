@@ -5,7 +5,8 @@
     <p v-if="error" class="tb-notice" role="alert">{{error}} <button @click="load">Tải lại</button></p>
     <section v-if="peopleMode" class="tb-panel"><el-table v-loading="busy" :data="people"><el-table-column prop="username" label="Tên đăng nhập"/><el-table-column prop="fullname" label="Họ tên"/><el-table-column prop="email" label="Email"/><el-table-column label="Quyền truy cập"><template slot-scope="{row}">{{ roleName(row.role) }}</template></el-table-column>
       <el-table-column v-if="manager" label=""><template slot-scope="{row}"><button v-if="!row.home || row.role==='manager'" class="tb-link" @click="revoke(row)">Thu hồi quyền được cấp</button></template></el-table-column>
-    </el-table><p class="tb-help">Quản trị đơn vị có thể cấp và thu hồi quyền truy cập. Mỗi người dùng luôn có quyền kế toán tại đơn vị gốc.</p></section>
+    </el-table><p class="tb-help">Quản trị đơn vị có thể cấp và thu hồi quyền truy cập. Mỗi người dùng luôn có quyền kế toán tại đơn vị gốc.</p>
+      <p v-if="!busy && !manager" class="tb-help" data-testid="people-readonly"><strong>Bạn đang xem với quyền {{ current ? roleName(current.role) : 'Kế toán' }}.</strong> Cấp quyền, tạo người dùng, thu hồi quyền, phân công người lập và người duyệt, mở hoặc khóa kỳ ghi sổ do Quản trị đơn vị thực hiện.</p></section>
     <section v-if="!peopleMode && noUnit && !busy" class="tb-panel tb-unit-start">
       <p v-if="units.length"><strong>Chọn đơn vị để bắt đầu.</strong> Bấm Áp dụng ở đơn vị bạn được cấp quyền.</p>
       <p v-else><strong>Tài khoản chưa có đơn vị kế toán.</strong> Đơn vị có mã số thuế thật được mở sau khi gói dịch vụ có hiệu lực và yêu cầu mở sổ được duyệt. Nếu đơn vị đã có trên TrustBook, nhờ quản trị đơn vị cấp quyền cho email này.</p>

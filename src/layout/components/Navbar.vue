@@ -47,13 +47,13 @@ export default {
     // BA spec G12: only operators see the console link. The answer is kept for the browser session.
     async checkOperator() {
       if (sessionStorage.getItem('tb-operator') === null) {
-        try { await request.get('/commerce/ops/me', { localErrors: true }); this.operator = true } catch { this.operator = false }
+        try { await request.get('/commerce/ops/me', { localErrors: true, background: true }); this.operator = true } catch { this.operator = false }
         sessionStorage.setItem('tb-operator', this.operator ? '1' : '0')
       }
       // R4.1: the menu shows how many transfer reports and entries wait.
       if (this.operator) {
         try {
-          const queue = (await request.get('/commerce/ops/overview', { localErrors: true })).find(q => q.key === 'payments')
+          const queue = (await request.get('/commerce/ops/overview', { localErrors: true, background: true })).find(q => q.key === 'payments')
           this.paymentsWaiting = queue ? Number(queue.count) : 0
         } catch { this.paymentsWaiting = 0 }
       }
@@ -64,7 +64,7 @@ export default {
       this.yearsFailed = false
       this.years = []
       try {
-        const units = await request.get('/portal/access/units', { localErrors: true })
+        const units = await request.get('/portal/access/units', { localErrors: true, background: true })
         const current = units.find(unit => unit.mst === this.mst)
         this.years = current && current.years ? current.years.split(',') : []
       } catch {
