@@ -35,7 +35,10 @@
     </template>
 
   </div>
-  <router-link class="account__alt" :to="{path:'/login',query:{redirect:destination}}">Đăng nhập bằng tài khoản kế toán</router-link>
+  <section v-if="mode !== 'reset'" class="account__alt" aria-label="Tài khoản kế toán">
+    <p><strong>Đã có tài khoản kế toán trên TrustBook?</strong> Đăng nhập bằng tên đăng nhập và mã số thuế của đơn vị.</p>
+    <router-link class="tb-btn tb-btn--ghost account__alt-btn" :to="{path:'/login',query:{redirect:destination}}">Đăng nhập bằng tài khoản kế toán</router-link>
+  </section>
 </div></public-layout></template>
 <script>
 import request from '@/utils/request'
@@ -158,7 +161,11 @@ function passwordStrength(value) {
 .account__status ::v-deep .account__note.is-error{border-left-color:var(--tb-seal)}
 .account__status ::v-deep strong{color:var(--tb-seal-text)}
 .account__status ::v-deep .account__link{display:block;margin-top:8px;padding:0;border:0;background:none;color:var(--tb-primary);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.account__alt{display:inline-block;margin-top:24px}
+.account__alt{margin-top:28px;padding-top:20px;border-top:1px solid var(--tb-line)}
+.account__alt p{margin:0 0 12px;color:var(--tb-ink-2);font-size:15px}
+.account__alt strong{color:var(--tb-ink)}
+.account__alt-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:2px solid var(--tb-primary);color:var(--tb-primary);font-weight:700;text-decoration:none}
+.account__alt-btn:hover{background:var(--tb-primary);color:#fff}
 .account__strength{color:var(--tb-ink)}
 .account .optin span{font-weight:400}
 </style>
