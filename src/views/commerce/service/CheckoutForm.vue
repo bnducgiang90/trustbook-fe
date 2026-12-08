@@ -120,6 +120,8 @@ legend { padding: 0 6px; font-weight: 700; font-size: 16px; }
 .svc-field input, .svc-field select { min-height: 42px; padding: 8px 10px; border: 1px solid #A9B1C2; border-radius: var(--tb-radius); font: inherit; font-weight: 400; font-size: 15px; }
 .svc-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .svc-row .svc-field { flex: 1 1 220px; }
+/* A button beside a field sits on the field's line: same bottom margin and height as the input. */
+.svc-row > .svc-btn { margin: 8px 0; min-height: 42px; }
 .svc-row--two .svc-field { flex: 1 1 240px; }
 .svc-seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--tb-brand); border-radius: var(--tb-radius); overflow: hidden; margin-top: 8px; }
 .svc-seg label { display: grid; justify-items: center; align-content: center; min-height: 52px; cursor: pointer; font-weight: 700; color: var(--tb-brand); background: #fff; }

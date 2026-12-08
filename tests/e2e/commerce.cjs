@@ -36,6 +36,10 @@ async function run() {
     await page.getByRole('button',{name:'Tạo không gian'}).click()
     await page.getByRole('radio',{name:'Doanh nghiệp'}).check()
     await page.getByLabel('MST bên mua',{exact:true}).fill('0101234567')
+    // The lookup button sits on the same line as the tax code field.
+    const taxBox=await page.getByLabel('MST bên mua',{exact:true}).boundingBox()
+    const lookupBox=await page.getByRole('button',{name:'Tra cứu MST bên mua'}).boundingBox()
+    assert.ok(Math.abs(taxBox.y-lookupBox.y)<=1 && Math.abs(taxBox.height-lookupBox.height)<=1,JSON.stringify({taxBox,lookupBox}))
     await page.getByLabel('Bên mua',{exact:true}).fill('Công ty kiểm thử')
     assert.equal(await page.getByRole('radio',{name:/^6 tháng/}).isChecked(),true)
     await page.getByLabel('Địa chỉ',{exact:true}).fill('Địa chỉ thử')
