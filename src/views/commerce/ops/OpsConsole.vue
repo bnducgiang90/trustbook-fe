@@ -22,7 +22,7 @@
         </button>
       </div>
 
-      <el-tabs v-model="tab" @tab-click="loadTab">
+      <el-tabs v-model="tab" class="ops-tabs" @tab-click="loadTab">
         <el-tab-pane :label="paymentsCount ? 'Thanh toán (' + paymentsCount + ')' : 'Thanh toán'" name="payments">
           <payments-tab ref="payments" :me="me" @count="paymentsCount = $event">
             <template #review>
@@ -332,4 +332,20 @@ export default {
 .case p { margin: 0 0 6px; }
 .toolbar { margin-bottom: 8px; }
 .quote-line { display: grid; grid-template-columns: 1fr 150px 120px; gap: 6px; margin-bottom: 6px; }
+/* The tab row is the console's main navigation. Like the sidebar, the open tab is an ink-blue fill with a seal-orange rule. */
+.ops-tabs ::v-deep > .el-tabs__header { margin: 0 0 18px; background: #E8ECF5; border: 1px solid #D5DAE5; border-radius: 4px; padding: 4px; }
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__nav-wrap { margin-bottom: 0; }
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__nav-wrap::after,
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__active-bar { display: none; }
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top,
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top:nth-child(2),
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top:last-child {
+  height: 42px; line-height: 42px; padding: 0 18px; margin-right: 4px; border-radius: 4px;
+  font-size: 15px; font-weight: 500; color: #13235A;
+}
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top:hover { background: #fff; color: #1B2E6E; }
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top.is-active {
+  background: #1B2E6E; color: #fff; font-weight: 700; box-shadow: inset 0 -3px 0 #EF5A24;
+}
+.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top:focus-visible { outline: 2px solid #EF5A24; outline-offset: 1px; }
 </style>

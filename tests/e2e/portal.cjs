@@ -414,7 +414,7 @@ async function main() {
     await modal.getByLabel(/Mật khẩu/).fill(memberPassword)
     await modal.getByRole('button',{name:'Lưu',exact:true}).click()
     await page.getByText('portal_member_e2e',{exact:true}).waitFor()
-    // The fixture unit has no voucher workflow row, like a unit from the older system: the first assignment enrolls it.
+    // Run alone, the fixture unit has no voucher workflow row, like a unit from the older system: the first assignment enrolls it.
     const memberRow=page.locator('.el-table__body-wrapper tr').filter({hasText:'portal_member_e2e'})
     await memberRow.getByText('Chưa phân công',{exact:true}).waitFor()
     const assign=page.getByTestId('people-assign')
@@ -422,6 +422,7 @@ async function main() {
     await assign.getByLabel('Phân công').selectOption({label:'Người lập'})
     await assign.getByRole('button',{name:'Lưu phân công'}).click()
     await memberRow.getByText('Người lập',{exact:true}).waitFor()
+    await page.getByTestId('people-review-start').waitFor({state:'detached'})
     const may=page.getByTestId('people-periods').locator('li[data-month="2026-05"]')
     await may.getByText('Chưa mở',{exact:true}).waitFor()
     await may.getByRole('button',{name:'Mở kỳ'}).click()
@@ -476,6 +477,7 @@ async function main() {
     assert.equal(before.users.find(u=>u.username===memberName).role,null)
     assert.equal((await page.request.post(ops,{headers,data:{mst,username:memberName,evidence:'ngắn'}})).status(),400)
     assert.equal((await page.request.post(ops,{headers,data:{mst:'9900000002',username:memberName,evidence:'Yêu cầu của đơn vị qua email'}})).status(),400)
+    assert.equal((await page.request.post(ops,{headers,data:{mst,username:'account_e2e',evidence:'Tự cấp cho chính mình'}})).status(),400)
     assert.equal((await page.request.post(ops,{headers,data:{mst,username:memberName,evidence:'Yêu cầu của đơn vị qua email'}})).status(),200)
     assert.equal((await (await page.request.get(ops,{headers,params:{mst}})).json()).users.find(u=>u.username===memberName).role,'manager')
     const logged=await (await page.request.get(base+'/api/commerce/ops/log',{headers})).json()
@@ -483,6 +485,8 @@ async function main() {
     // Revoking the role a home user was given leaves them an accountant of their own unit.
     assert.equal((await page.request.delete(base+'/api/portal/access/people',{headers,params:{username:memberName}})).status(),200)
     assert.equal((await (await page.request.get(ops,{headers,params:{mst}})).json()).users.find(u=>u.username===memberName).role,null)
+    const people=await (await page.request.get(base+'/api/portal/access/people',{headers})).json()
+    assert.equal(people.find(u=>u.username===memberName).reviewer,false)
     // Match one invoice and leave a same-number invoice with a different form pending.
     const pushFixture = require('node:child_process').execFileSync
     pushFixture(process.env.PSQL,['-Xqw','-v','ON_ERROR_STOP=1','-c',`insert into public.tblchungtu_dtl_hoadon

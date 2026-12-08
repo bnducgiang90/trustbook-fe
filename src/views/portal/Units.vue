@@ -3,12 +3,12 @@
     <div v-if="peopleMode && manager" class="tb-actions"><button class="tb-secondary" @click="dialog='grant'">Cấp quyền truy cập</button><button class="tb-primary" @click="dialog='user'">Tạo người dùng</button></div>
     <button v-else-if="!peopleMode && current && current.create_unit" class="tb-primary" @click="dialog='create'">Tạo đơn vị</button></header>
     <p v-if="error" class="tb-notice" role="alert">{{error}} <button @click="load">Tải lại</button></p>
-    <section v-if="peopleMode" class="tb-panel"><el-table v-loading="busy" :data="people"><el-table-column prop="username" label="Tên đăng nhập"/><el-table-column prop="fullname" label="Họ tên"/><el-table-column prop="email" label="Email"/><el-table-column label="Quyền truy cập"><template slot-scope="{row}">{{ roleName(row.role) }}</template></el-table-column>
+    <section v-if="peopleMode" class="tb-panel"><el-table v-loading="busy" :data="people"><el-table-column prop="username" label="Tên đăng nhập"/><el-table-column prop="fullname" label="Họ tên"/><el-table-column prop="email" label="Email" min-width="200"/><el-table-column label="Quyền truy cập"><template slot-scope="{row}">{{ roleName(row.role) }}</template></el-table-column>
       <el-table-column v-if="current && current.mode!=='household'" label="Phân công chứng từ" min-width="150"><template slot-scope="{row}">{{ duty(row) }}</template></el-table-column>
-      <el-table-column v-if="manager" label=""><template slot-scope="{row}"><button v-if="!row.home || row.role==='manager'" class="tb-link" @click="revoke(row)">Thu hồi quyền được cấp</button></template></el-table-column>
-    </el-table><p class="tb-help">Quản trị đơn vị có thể cấp và thu hồi quyền truy cập. Mỗi người dùng luôn có quyền kế toán tại đơn vị gốc.</p>
+      <el-table-column v-if="manager" label="" width="150"><template slot-scope="{row}"><button v-if="!row.home || row.role==='manager'" class="tb-link" @click="revoke(row)">Thu hồi quyền</button></template></el-table-column>
+    </el-table><p class="tb-help tb-inset">Quản trị đơn vị có thể cấp và thu hồi quyền truy cập. Mỗi người dùng luôn có quyền kế toán tại đơn vị gốc.</p>
       <p v-if="!busy && current && !current.has_manager" class="tb-notice" data-testid="people-no-manager"><strong>Đơn vị chưa có Quản trị đơn vị.</strong> Chưa ai cấp quyền, phân công hay mở kỳ ghi sổ được. Liên hệ TrustBook để cấp quyền quản trị cho người phụ trách của đơn vị.</p>
-      <p v-else-if="!busy && !manager" class="tb-help" data-testid="people-readonly"><strong>Bạn đang xem với quyền {{ current ? roleName(current.role) : 'Kế toán' }}.</strong> Cấp quyền, tạo người dùng, thu hồi quyền, phân công người lập và người duyệt, mở hoặc khóa kỳ ghi sổ do Quản trị đơn vị thực hiện.</p></section>
+      <p v-else-if="!busy && !manager" class="tb-help tb-inset" data-testid="people-readonly"><strong>Bạn đang xem với quyền {{ current ? roleName(current.role) : 'Kế toán' }}.</strong> Cấp quyền, tạo người dùng, thu hồi quyền, phân công người lập và người duyệt, mở hoặc khóa kỳ ghi sổ do Quản trị đơn vị thực hiện.</p></section>
     <section v-if="!peopleMode && noUnit && !busy" class="tb-panel tb-unit-start">
       <p v-if="units.length"><strong>Chọn đơn vị để bắt đầu.</strong> Bấm Áp dụng ở đơn vị bạn được cấp quyền.</p>
       <p v-else><strong>Tài khoản chưa có đơn vị kế toán.</strong> Đơn vị có mã số thuế thật được mở sau khi gói dịch vụ có hiệu lực và yêu cầu mở sổ được duyệt. Nếu đơn vị đã có trên TrustBook, nhờ quản trị đơn vị cấp quyền cho email này.</p>
@@ -23,17 +23,23 @@
     <section v-if="!peopleMode && current" class="tb-panel"><div class="tb-section"><h2>Không gian làm việc của đơn vị</h2></div>
       <form v-if="manager" class="tb-form" @submit.prevent="saveMode"><label>Loại hình<select v-model="mode" required><option disabled value="">Chọn loại hình</option><option v-for="(label,key) in modes" :key="key" :value="key">{{label}}</option></select></label><button class="tb-primary" :disabled="saving">Lưu cấu hình</button></form>
       <p v-else class="tb-notice">{{modes[current.mode] || 'Chưa cấu hình loại hình đơn vị.'}}</p></section>
-    <section v-if="peopleMode && manager && current.mode!=='household'" class="tb-panel"><h2>Phân công chứng từ</h2>
-      <form class="tb-filters" data-testid="people-assign" @submit.prevent="configure('assignment')"><label>Người dùng<select v-model="staff" required @change="pick"><option disabled value="">Chọn người dùng</option><option v-for="p in people" :key="p.username" :value="p.username">{{ p.fullname ? p.fullname + ' (' + p.username + ')' : p.username }}</option></select></label>
-        <label>Phân công<select v-model="reviewer"><option :value="false">Người lập</option><option :value="true">Duyệt và ghi sổ</option></select></label><label v-if="reviewer && current.mode==='enterprise'"><input v-model="signer" type="checkbox">Người ký cấp hai cho chứng từ mới</label><button :disabled="saving || !staff">Lưu phân công</button></form>
-      <p class="tb-help">Người lập soạn và gửi chứng từ. Người duyệt kiểm tra rồi ghi sổ, không duyệt chứng từ do chính mình lập.</p></section>
+    <section v-if="peopleMode && manager && current.mode!=='household'" class="tb-panel"><div class="tb-section"><h2>Phân công chứng từ</h2></div>
+      <form class="tb-form tb-assign" data-testid="people-assign" @submit.prevent="configure('assignment')">
+        <label class="tb-assign-person">Người dùng<select v-model="staff" required @change="pick"><option disabled value="">Chọn người dùng</option><option v-for="p in people" :key="p.username" :value="p.username">{{ p.fullname ? p.fullname + ' (' + p.username + ')' : p.username }}</option></select></label>
+        <label>Phân công<select v-model="reviewer"><option :value="false">Người lập</option><option :value="true">Duyệt và ghi sổ</option></select></label>
+        <label v-if="reviewer && current.mode==='enterprise'" class="tb-assign-check"><input v-model="signer" type="checkbox">Ký cấp hai cho chứng từ mới</label>
+        <button class="tb-primary" :disabled="saving || !staff">Lưu phân công</button></form>
+      <dl class="tb-duties"><div><dt>Người lập</dt><dd>Soạn và gửi chứng từ vào tháng đang mở. Không duyệt, không ghi sổ.</dd></div>
+        <div><dt>Duyệt và ghi sổ</dt><dd>Duyệt, trả lại hoặc ghi sổ chứng từ do người khác lập. Cũng lập được chứng từ.</dd></div>
+        <div v-if="current.mode==='enterprise'"><dt>Ký cấp hai</dt><dd>Ký chứng từ đã duyệt trước khi ghi sổ. Không ký chứng từ do chính mình duyệt.</dd></div></dl>
+      <p v-if="!current.uses_review" class="tb-notice" data-testid="people-review-start"><strong>Đơn vị chưa dùng luồng duyệt.</strong> Sau lần phân công hoặc mở kỳ đầu tiên, mọi chứng từ của đơn vị phải do người được phân công lập và chỉ ghi vào tháng đang mở. Hãy phân công cả chính bạn nếu bạn cũng lập hoặc duyệt chứng từ.</p></section>
     <section v-if="peopleMode && current && current.mode!=='household'" class="tb-panel" data-testid="people-periods"><div class="tb-section"><h2>Kỳ ghi sổ</h2>
         <label v-if="yearList.length" class="tb-period-year">Năm<select v-model="periodYear" @change="loadPeriods"><option v-for="y in yearList" :key="y" :value="y">{{ y }}</option></select></label></div>
-      <p v-if="!yearList.length" class="tb-help">Đơn vị chưa có năm tài chính.</p>
+      <p v-if="!yearList.length" class="tb-help tb-inset">Đơn vị chưa có năm tài chính.</p>
       <ol v-else class="tb-periods"><li v-for="m in months" :key="m.key" :data-month="m.key">
         <span class="tb-period-name">Tháng {{ m.month }}</span><span :class="['tb-period-state', m.state]">{{ periodText[m.state] }}</span>
         <button v-if="manager" class="tb-link" :disabled="saving" @click="setPeriod(m)">{{ m.state==='open' ? 'Khóa kỳ' : 'Mở kỳ' }}</button></li></ol>
-      <p class="tb-help">Chứng từ chỉ gửi và ghi sổ được vào tháng đang mở. Tháng chưa mở hoặc đã khóa thì không ai ghi được.</p></section>
+      <p class="tb-help tb-inset">Chứng từ chỉ gửi và ghi sổ được vào tháng đang mở. Tháng chưa mở hoặc đã khóa thì không ai ghi được.</p></section>
     <el-dialog :visible="!!dialog" :title="dialog==='grant' ? 'Cấp quyền truy cập' : dialog==='user' ? 'Tạo người dùng' : 'Tạo đơn vị kế toán'" @close="dialog=''; account.password=''">
       <form class="tb-editor" @submit.prevent="save"><template v-if="dialog==='grant'">
         <label>Tên đăng nhập đã có<input v-model.trim="grant.username" required maxlength="120"></label>
@@ -72,8 +78,7 @@ export default {
         if(kind==='assignment')data={username:this.staff,reviewer:this.reviewer,signer:this.current.mode==='enterprise' && this.reviewer && this.signer}
         await request.put('/portal/voucher-reviews/'+kind,data,{localErrors:true})
         this.$message.success('Đã cập nhật sổ kế toán.')
-        if(kind==='period')await this.loadPeriods()
-        else this.people=await request.get('/portal/access/people',{localErrors:true})
+        await this.load()
       } catch(e){ this.$message.error((e.response && e.response.data && e.response.data.message) || 'Chưa cập nhật được.') } finally {this.saving=false}
     },
     async setPeriod(m) {
@@ -128,11 +133,27 @@ export default {
 .tb-unit-start p { flex: 1 1 420px; margin: 0; color: var(--tb-ink); line-height: 1.6; }
 .tb-unit-start strong { color: var(--tb-seal-text); }
 .tb-unit-start a { text-decoration: none; }
+.tb-inset { padding: 0 20px; }
+.tb-panel .tb-notice { margin: 0; border-top: 1px solid var(--tb-line); }
+.tb-notice strong { color: var(--tb-seal-text); }
+.tb-assign { padding-top: 0; }
+.tb-assign select { min-height: 38px; min-width: 180px; }
+.tb-assign-person select { min-width: 280px; }
+.tb-assign-check { display: flex !important; align-items: center; gap: 8px; min-height: 38px; }
+.tb-assign .tb-primary { min-height: 38px; }
+.tb-duties { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0 20px 18px; }
+.tb-duties div { padding: 10px 12px; border-left: 3px solid var(--tb-line); }
+.tb-duties dt { font-weight: 600; color: var(--tb-ink); margin-bottom: 4px; }
+.tb-duties dd { margin: 0; color: var(--tb-muted); font-size: 13px; line-height: 1.5; }
 .tb-period-year { display: flex; align-items: center; gap: 8px; }
-.tb-periods { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.tb-period-year select { min-height: 34px; padding: 4px 8px; border: 1px solid #C3C9D6; border-radius: var(--tb-radius); background: var(--tb-surface); color: var(--tb-ink); }
+.tb-periods { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0 20px; list-style: none; }
+@media (max-width: 1100px) { .tb-periods { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .tb-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tb-periods li { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--tb-surface, #fff); border: 1px solid var(--tb-line, #D5DAE5); border-radius: 4px; }
 .tb-period-name { font-weight: 600; color: var(--tb-ink); }
 .tb-period-state { color: var(--tb-muted, #3D4659); font-size: 13px; }
 .tb-period-state.open { color: var(--tb-ink); font-weight: 600; }
-.tb-periods .tb-link { align-self: flex-start; padding: 0; }
+.tb-periods li:has(.tb-period-state.open) { border-left: 3px solid var(--tb-brand); }
+.tb-periods .tb-link { align-self: flex-start; padding: 0; font-size: 13px; }
 </style>
