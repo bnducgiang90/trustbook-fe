@@ -1,6 +1,7 @@
-// Product completion, wave 2 (spec P6 part 2, P7 part 2, P8, P9, P15) through the API of the disposable server.
+// Product completion, waves 2 and 3 (spec P3 to P9, P15) through the API of the disposable server.
 const assert = require('node:assert/strict')
 const net = require('node:net')
+const crypto = require('node:crypto')
 const zlib = require('node:zlib')
 const { once } = require('node:events')
 const { execFileSync } = require('node:child_process')
@@ -56,8 +57,8 @@ async function waitMail(mails, to, pattern) {
   throw new Error('No mail to ' + to + ' matching ' + pattern)
 }
 
-async function call(method, path, { token, body, unit, form } = {}) {
-  const headers = {}
+async function call(method, path, { token, body, unit, form, headers: extra } = {}) {
+  const headers = { ...extra }
   if (token) headers.Authorization = 'Bearer ' + token
   if (unit) headers['X-Portal-Unit'] = unit
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -93,6 +94,12 @@ function picture(bytes, name) {
   const form = new FormData()
   form.append('file', new Blob([bytes], { type: 'image/png' }), name)
   return form
+}
+// Same rounding as src/views/commerce/offers.js.
+function quote(offer, months) {
+  const gross = offer.monthly * months
+  const net = gross - Math.floor((gross * ({ 1: 0, 6: 5, 12: 10 }[months]) + 50) / 100)
+  return net + Math.floor(net / 10000) * offer.tax_bps + Math.floor(((net % 10000) * offer.tax_bps + 5000) / 10000)
 }
 const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=1', '-c', statement], { env, encoding: 'utf8' }).trim()
 
@@ -231,12 +238,113 @@ const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=
     assert.equal(sql("select du_co_dau_ky from tbldmtaikhoan_chitiet where mst='" + env.E2E_MST + "' and ma_chitiet='03'"), '0')
     sql("delete from portal_v2.unit_access where mst='" + env.E2E_OTHER_MST + "'")
 
+    // ---- Wave 3, spec P4: staff roles and the 12-hour pass from a mailed code ----
+    const qaId = sql("select u_id from k_users where username='account_e2e'")
+    const reviewerId = sql("select u_id from k_users where username='commerce_reviewer'")
+    const staffCall = (method, path, token, pass, body) => call(method, '/commerce/ops' + path, { token, body, headers: { 'X-Staff-Pass': pass } })
+    sql("insert into commerce.staff(user_id,name,roles,added_by) values('" + qaId + "','QA',array['sales'],'e2e') on conflict (user_id) do update set roles=array['sales']")
+    const noPass = await call('GET', '/commerce/ops/quotes', { token: current })
+    assert.equal(noPass.status, 403)
+    assert.equal(noPass.data.message, 'staff_code')
+    assert.equal((await call('POST', '/commerce/ops/verify/code', { token: current, body: {} })).status, 200)
+    const staffCode = (await waitMail(mails, 'qa@example.invalid', /vào khu nội bộ TrustBook/)).match(/(?<!\d)\d{6}(?!\d)/)[0]
+    assert.equal((await call('POST', '/commerce/ops/verify', { token: current, body: { code: staffCode === '000000' ? '111111' : '000000' } })).status, 400)
+    const entered = await call('POST', '/commerce/ops/verify', { token: current, body: { code: staffCode } })
+    assert.equal(entered.status, 200, JSON.stringify(entered.data))
+    const qaPass = entered.data.pass
+    assert.ok(qaPass && entered.headers.get('set-cookie').includes('HttpOnly'))
+    assert.deepEqual((await staffCall('GET', '/me', current, qaPass)).data.roles, ['sales'])
+    // A sales person works on quotes and sees no payments, staff or book checks.
+    assert.equal((await staffCall('GET', '/quotes', current, qaPass)).status, 200)
+    assert.equal((await staffCall('GET', '/payments/orders?code=NONE', current, qaPass)).status, 403)
+    assert.equal((await staffCall('GET', '/book-reviews', current, qaPass)).status, 403)
+    assert.equal((await staffCall('PUT', '/staff', current, qaPass, { email: 'review@example.test', roles: ['ops_approver'] })).status, 403)
+    // An admin adds, changes and removes staff; each change mails the person (I03) and is logged.
+    sql("update commerce.staff set roles=array['admin','legal','ops'] where user_id='" + qaId + "'")
+    const badRole = await staffCall('PUT', '/staff', current, qaPass, { email: 'review@example.test', roles: ['ops_approver', 'nope'] })
+    assert.equal(badRole.status, 400)
+    assert.equal((await staffCall('PUT', '/staff', current, qaPass, { email: 'review@example.test', roles: ['sales'] })).status, 200)
+    await waitMail(mails, 'review@example.test', /Vai trò hiện tại: Kinh doanh/)
+    assert.equal((await staffCall('PUT', '/staff', current, qaPass, { email: 'review@example.test', roles: ['ops_approver'] })).status, 200)
+    const listed = (await staffCall('GET', '/staff', current, qaPass)).data.staff
+    assert.deepEqual(listed.find(m => m.user_id === reviewerId).roles, ['ops_approver'])
+    assert.equal((await staffCall('DELETE', '/staff/' + qaId, current, qaPass)).status, 409)
+    assert.equal((await staffCall('PUT', '/staff', current, qaPass, { email: 'qa@example.invalid', roles: ['ops'] })).status, 409)
+    assert.ok(Number(sql("select count(*) from commerce.ops_log where action in ('staff.add','staff.change') and ref='" + reviewerId + "'")) >= 2)
+
+    // ---- Spec P3: a new account orders with its unit in one step ----
+    sql("insert into k_users(username,email,hash_password,password,fullname,org_id,org_u_id) select u.login,u.mail,hash_password,'',u.label,org_id,org_u_id " +
+      "from k_users, (values ('signup_e2e','signup@example.test','Signup E2E'),('signup2_e2e','signup2@example.test','Signup Second')) u(login,mail,label) where username='account_e2e'")
+    const buyer = (await login('signup@example.test', password)).accessToken
+    const offer = (await call('GET', '/commerce/catalog', { token: buyer })).data.find(o => o.plan === 'Basic')
+    const signup = (mst, name) => ({ requestId: crypto.randomUUID(), plan: 'Basic', months: 1, version: offer.version, termsVersion: offer.terms_version,
+      consent: true, sameBuyer: true, email: 'signup@example.test', phone: '0900000001', total: quote(offer, 1),
+      unit: { mst, name, address: 'Số 1 Phố Thử', mode: 'sme', opened: '2026-01-01' }})
+    // A unit that already has books on TrustBook is not sold again.
+    assert.equal((await call('POST', '/commerce/signup/orders', { token: buyer, body: signup(env.E2E_MST, 'Trùng sổ') })).status, 409)
+    const signed = await call('POST', '/commerce/signup/orders', { token: buyer, body: signup('9900003011', 'Công ty Đăng Ký Ngắn') })
+    assert.equal(signed.status, 200, JSON.stringify(signed.data))
+    const { order, request: openId } = signed.data
+    assert.equal(sql("select status||','||open_now from commerce.unit_request where id='" + openId + "'"), 'awaiting_payment,false')
+    // Ops record the transfer with its statement; a second person approves it and opens the book with the payment.
+    const proof = new FormData()
+    for (const [k, v] of Object.entries({ orderCode: order.transfer_code, bankAccountId: sql("select id from commerce.bank_account where state='active'"),
+      reference: 'FT-SIGNUP-1', amount: String(order.total), paidAt: new Date(Date.now() - 60000).toISOString(), memo: 'CK ' + order.transfer_code })) proof.append(k, v)
+    proof.append('files', new Blob([png(8, 8)], { type: 'image/png' }), 'sao-ke.png')
+    const recorded = await call('POST', '/commerce/ops/payments', { token: current, form: proof, headers: { 'X-Staff-Pass': qaPass } })
+    assert.equal(recorded.status, 200, JSON.stringify(recorded.data))
+    // The reviewer token from the reset above still holds: the decision needs a second person.
+    const approver = reviewer
+    const reviewerPass = crypto.randomBytes(18).toString('hex')
+    sql("insert into commerce.staff_pass(digest,user_id,expires) values(encode(sha256(convert_to('" + reviewerPass + "','UTF8')),'hex'),'" + reviewerId + "',now()+interval '1 hour')")
+    const decided = await staffCall('POST', '/payments/' + recorded.data.id + '/decide', approver, reviewerPass, { approve: true, note: 'Đủ tiền theo sao kê', openBook: true })
+    assert.equal(decided.status, 200, JSON.stringify(decided.data))
+    assert.equal(decided.data.paid, true)
+    let opened = ''
+    for (let i = 0; i < 40 && opened !== 'approved'; i++) { await sleep(250); opened = sql("select status from commerce.unit_request where id='" + openId + "'") }
+    assert.equal(opened, 'approved')
+    assert.equal(sql("select role from portal_v2.unit_access where mst='9900003011'"), 'manager')
+    assert.ok(Number(sql("select count(*) from tbldmtaikhoan where mst='9900003011'")) > 0, 'catalog template copied')
+
+    // ---- Spec P5: the book waits for a check; staff ask for more, the customer answers with a file ----
+    const second = (await login('signup2@example.test', password)).accessToken
+    const asked = await call('POST', '/commerce/signup/orders', { token: second, body: { ...signup('9900003012', 'Hộ Cần Bổ Sung'), email: 'signup2@example.test' }})
+    assert.equal(asked.status, 200, JSON.stringify(asked.data))
+    const settled = await call('POST', '/commerce/settlements', { headers: { 'X-Settlement-Key': env.TRUSTBOOK_SETTLEMENT_KEY },
+      body: { source: 'bank', reference: 'signup-second', memo: asked.data.order.transfer_code, amount: asked.data.order.total, sourceAt: new Date().toISOString() }})
+    assert.equal(settled.status, 200, JSON.stringify(settled.data))
+    const askId = asked.data.request
+    let state = ''
+    for (let i = 0; i < 40 && state !== 'pending'; i++) { await sleep(250); state = sql("select status from commerce.unit_request where id='" + askId + "'") }
+    assert.equal(state, 'pending')
+    assert.equal((await staffCall('POST', '/book-reviews/' + askId + '/take', current, qaPass)).status, 200)
+    assert.equal((await staffCall('POST', '/book-reviews/' + askId + '/need-info', current, qaPass, { message: 'ngắn' })).status, 400)
+    assert.equal((await staffCall('POST', '/book-reviews/' + askId + '/need-info', current, qaPass, { message: 'Gửi giấy đăng ký hộ kinh doanh bản chụp.' })).status, 200)
+    await waitMail(mails, 'signup2@example.test', /Cần bổ sung: Gửi giấy đăng ký hộ kinh doanh bản chụp\./)
+    assert.equal((await staffCall('POST', '/book-reviews/' + askId, current, qaPass, { approve: true, evidence: 'Chưa đủ hồ sơ để duyệt' })).status, 409)
+    const wid = asked.data.workspace
+    const paper = new FormData()
+    paper.append('file', new Blob([png(9, 9)], { type: 'image/png' }), 'giay-dang-ky.png')
+    assert.equal((await call('POST', '/commerce/workspaces/' + wid + '/book-requests/' + askId + '/files', { token: second, form: paper })).status, 200)
+    assert.ok([403, 404].includes((await call('POST', '/commerce/workspaces/' + wid + '/book-requests/' + askId + '/reply', { token: buyer, body: { message: 'Không phải chủ' } })).status))
+    assert.equal((await call('POST', '/commerce/workspaces/' + wid + '/book-requests/' + askId + '/reply', { token: second, body: { message: 'Đã gửi bản chụp giấy đăng ký.' } })).status, 200)
+    const bell = (await staffCall('GET', '/notices', current, qaPass)).data
+    assert.ok(JSON.stringify(bell).includes('Khách đã bổ sung hồ sơ: Hộ Cần Bổ Sung'))
+    const queue = (await staffCall('GET', '/book-reviews', current, qaPass)).data
+    const row = (queue.items || queue).find(r => r.id === askId)
+    assert.equal(row.status, 'in_review')
+    assert.equal(row.info_reply, 'Đã gửi bản chụp giấy đăng ký.')
+    assert.equal(JSON.parse(row.files || '[]').length, 1)
+    assert.equal((await staffCall('POST', '/book-reviews/' + askId, current, qaPass, { approve: true, evidence: 'Giấy đăng ký hộ kinh doanh khớp MST' })).status, 200)
+    assert.equal(sql("select status from commerce.unit_request where id='" + askId + "'"), 'approved')
+    assert.ok(sql("select history::text from commerce.unit_request where id='" + askId + "'").includes('need_info'))
+
     // P15: log out of all devices ends this session too (tokens carry whole seconds, so wait for the next one).
     await sleep(1100)
     const ended = await call('POST', '/account/sessions/end', { token: current })
     assert.equal(ended.status, 200)
     assert.equal((await call('GET', '/account/profile', { token: current })).status, 401)
-    console.log('PASS product wave 2: email sign-in, lockout, profile and picture, password sessions, reset, transfer, catalog import, export, copy')
+    console.log('PASS product waves 2 and 3: email sign-in, lockout, profile and picture, password sessions, reset, transfer, catalog import, export, copy, staff roles and pass, short signup, open with payment, need-info loop')
   } finally {
     server.close()
   }

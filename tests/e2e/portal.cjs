@@ -469,22 +469,29 @@ async function main() {
     assert.equal((await page.request.get(base+'/api/portal/documents',{headers:delegated})).status(),403)
     assert.equal((await board(headers)).find(r=>r.mst===mst).unlisted,2)
     // Operators give a unit its first manager: only to the unit's own users or people already granted, with evidence in the log.
+    // Spec P4: staff work needs a staff role (legal for unit admins) and the 12-hour pass from the mailed code.
+    const staffPass=require('node:crypto').randomBytes(18).toString('hex')
     require('node:child_process').execFileSync(process.env.PSQL,['-Xqw','-v','ON_ERROR_STOP=1','-c',
-      "insert into commerce.operator(user_id,name) select u_id,'QA' from public.k_users where username='account_e2e' on conflict do nothing"])
+      `insert into commerce.staff(user_id,name,roles,added_by) select u_id,'QA',array['legal'],'e2e' from public.k_users where username='account_e2e' on conflict (user_id) do update set roles=array['legal'];
+       insert into commerce.staff_pass(digest,user_id,expires) select encode(sha256(convert_to('${staffPass}','UTF8')),'hex'),u_id,now()+interval '1 hour' from public.k_users where username='account_e2e'`])
     const ops=base+'/api/commerce/ops/unit-admins'
-    assert.equal((await page.request.get(ops,{headers,params:{mst:'9900000077'}})).status(),404)
-    const before=await (await page.request.get(ops,{headers,params:{mst}})).json()
+    const unpassed=await page.request.get(ops,{headers,params:{mst}})
+    assert.equal(unpassed.status(),403)
+    assert.equal((await unpassed.json()).message,'staff_code')
+    const staff={...headers,'X-Staff-Pass':staffPass}
+    assert.equal((await page.request.get(ops,{headers:staff,params:{mst:'9900000077'}})).status(),404)
+    const before=await (await page.request.get(ops,{headers:staff,params:{mst}})).json()
     assert.equal(before.users.find(u=>u.username===memberName).role,null)
-    assert.equal((await page.request.post(ops,{headers,data:{mst,username:memberName,evidence:'ngắn'}})).status(),400)
-    assert.equal((await page.request.post(ops,{headers,data:{mst:'9900000002',username:memberName,evidence:'Yêu cầu của đơn vị qua email'}})).status(),400)
-    assert.equal((await page.request.post(ops,{headers,data:{mst,username:'account_e2e',evidence:'Tự cấp cho chính mình'}})).status(),400)
-    assert.equal((await page.request.post(ops,{headers,data:{mst,username:memberName,evidence:'Yêu cầu của đơn vị qua email'}})).status(),200)
-    assert.equal((await (await page.request.get(ops,{headers,params:{mst}})).json()).users.find(u=>u.username===memberName).role,'manager')
-    const logged=await (await page.request.get(base+'/api/commerce/ops/log',{headers})).json()
+    assert.equal((await page.request.post(ops,{headers:staff,data:{mst,username:memberName,evidence:'ngắn'}})).status(),400)
+    assert.equal((await page.request.post(ops,{headers:staff,data:{mst:'9900000002',username:memberName,evidence:'Yêu cầu của đơn vị qua email'}})).status(),400)
+    assert.equal((await page.request.post(ops,{headers:staff,data:{mst,username:'account_e2e',evidence:'Tự cấp cho chính mình'}})).status(),400)
+    assert.equal((await page.request.post(ops,{headers:staff,data:{mst,username:memberName,evidence:'Yêu cầu của đơn vị qua email'}})).status(),200)
+    assert.equal((await (await page.request.get(ops,{headers:staff,params:{mst}})).json()).users.find(u=>u.username===memberName).role,'manager')
+    const logged=await (await page.request.get(base+'/api/commerce/ops/log',{headers:staff})).json()
     assert.ok(logged.some(r=>r.action==='unit.manager' && r.ref===mst))
     // Revoking the role a home user was given leaves them an accountant of their own unit.
     assert.equal((await page.request.delete(base+'/api/portal/access/people',{headers,params:{username:memberName}})).status(),200)
-    assert.equal((await (await page.request.get(ops,{headers,params:{mst}})).json()).users.find(u=>u.username===memberName).role,null)
+    assert.equal((await (await page.request.get(ops,{headers:staff,params:{mst}})).json()).users.find(u=>u.username===memberName).role,null)
     const people=await (await page.request.get(base+'/api/portal/access/people',{headers})).json()
     assert.equal(people.find(u=>u.username===memberName).reviewer,false)
     // Match one invoice and leave a same-number invoice with a different form pending.

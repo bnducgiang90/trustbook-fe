@@ -62,40 +62,40 @@ module.exports=async function registration(browser,base,env){
     await page.getByLabel('Mật khẩu mới').fill(env.E2E_PASSWORD)
     await page.getByRole('checkbox',{name:/Tôi đồng ý Điều khoản sử dụng/}).check()
     await page.getByRole('button',{name:'Xác thực và tiếp tục'}).click()
-    await page.getByLabel('Tên không gian mới').fill('Không gian người mua mới')
-    await page.getByRole('button',{name:'Tạo không gian'}).click()
+    // Spec P3: a new account orders with the unit in one form; no workspace step, no separate book request.
+    await page.getByRole('heading',{name:'Các bước để bắt đầu ghi sổ'}).waitFor()
+    assert.equal(await page.getByLabel('Tên không gian mới').count(),0)
     assert.equal(await page.getByRole('radio',{name:/^12 tháng/}).isChecked(),true)
-    await page.getByRole('radio',{name:'Cá nhân'}).check()
-    await page.getByLabel('Bên mua',{exact:true}).fill('Hộ kiểm thử mới')
-    await page.getByLabel('Địa chỉ',{exact:true}).fill('Địa chỉ UAT')
+    await page.getByLabel('Mã số thuế đơn vị').fill('9900002011')
+    await page.getByLabel('Tên đơn vị',{exact:true}).fill('Hộ đăng ký lần đầu')
+    await page.getByLabel('Địa chỉ đơn vị').fill('Phố Chợ UAT')
+    await page.getByLabel('Ngày bắt đầu ghi sổ').fill('2026-01-01')
     await page.getByLabel('Email hóa đơn').fill('new-buyer@example.test')
     await page.getByLabel('Số điện thoại liên hệ').fill('0900000000')
-    await page.getByRole('checkbox').check()
-    const placed=page.waitForResponse(r=>r.url().endsWith('/orders') && r.request().method()==='POST')
-    await page.getByRole('button',{name:'Đồng ý và tạo đơn'}).click()
-    const o=await (await placed).json()
+    await page.getByRole('checkbox',{name:/Tôi có quyền đặt hàng/}).check()
+    const placed=page.waitForResponse(r=>r.url().endsWith('/signup/orders') && r.request().method()==='POST')
+    await page.getByRole('button',{name:'Đặt hàng'}).click()
+    const signed=await placed
+    assert.equal(signed.status(),200,await signed.text())
+    const {order:o,request:requestId}=await signed.json()
+    await page.getByText('Chờ thanh toán đơn hàng').first().waitFor({state:'attached'})
     const settle=await page.request.post(base+'/api/commerce/settlements',{headers:{'X-Settlement-Key':env.TRUSTBOOK_SETTLEMENT_KEY},
       data:{source:'bank',reference:'registration-new',memo:o.transfer_code,amount:o.total,sourceAt:new Date().toISOString()}})
     assert.equal(settle.status(),200)
-    await page.getByRole('button',{name:'Kiểm tra trạng thái'}).click()
-    await page.getByRole('tab',{name:'Đơn vị kế toán'}).click()
-    await page.getByText('Mở sổ cho đơn vị mới',{exact:true}).click()
-    await page.getByLabel('Tên đơn vị mới').fill('Hộ đăng ký lần đầu')
-    await page.getByLabel('MST đơn vị mới',{exact:true}).fill('9900002011')
-    await page.getByLabel('Địa chỉ đơn vị').fill('Phố Chợ UAT')
-    await page.getByLabel('Email đơn vị').fill('new-buyer@example.test')
-    await page.getByLabel('Ngày bắt đầu hạch toán').fill('2026-01-01')
-    await page.getByRole('checkbox',{name:/Tôi có quyền đại diện/}).check()
-    const pending=page.waitForResponse(r=>r.url().endsWith('/book-requests'))
-    await page.getByRole('button',{name:'Gửi yêu cầu xác minh và mở sổ'}).click()
-    const req=await (await pending).json()
-    const review=await page.request.post(base+'/api/commerce/book-reviews/'+req.id,{headers:{'X-Enrollment-Key':env.TRUSTBOOK_ENROLLMENT_KEY},
-      data:{approve:true,evidence:'Giấy ủy quyền giả lập UAT'}})
-    assert.equal(review.status(),200)
+    // Without a registry provider the book is not opened at once: it waits for a staff check after payment.
+    let review
+    for(let i=0;i<20;i++){
+      review=await page.request.post(base+'/api/commerce/book-reviews/'+requestId,{headers:{'X-Enrollment-Key':env.TRUSTBOOK_ENROLLMENT_KEY},
+        data:{approve:true,evidence:'Giấy ủy quyền giả lập UAT'}})
+      if(review.status()===200)break
+      await new Promise(r=>setTimeout(r,500))
+    }
+    assert.equal(review.status(),200,await review.text())
     await page.reload()
+    await page.getByRole('tab',{name:'Đơn vị kế toán'}).click()
     await page.getByText(/, Phố Chợ UAT/).first().waitFor()
     await page.getByRole('button',{name:/Vào sổ Hộ đăng ký lần đầu/}).click()
     await page.getByRole('heading',{name:'Sổ thu chi của hộ'}).waitFor()
-    console.log('PASS: public signup, SMTP verification, Mini 12 months, settled order, verified new unit, open household cashbook')
+    console.log('PASS: public signup, SMTP verification, Mini 12 months with the unit in one order, settled order, verified unit, open household cashbook')
   } finally {await context.close();server.close()}
 }

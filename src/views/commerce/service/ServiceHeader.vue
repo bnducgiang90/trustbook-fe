@@ -16,7 +16,8 @@
       <notice-bell v-if="spaces.length" :notices="notices" :read-until="readUntil" @read="$emit('read')" @order="$emit('order', $event)" />
     </div>
     <!-- First visit: the form sits in the page; later it opens in a dialog. -->
-    <form v-if="!spaces.length" class="svc-head__first" @submit.prevent="create">
+    <!-- Spec P3, R3.1: a new customer orders straight away; the workspace is created with the order. -->
+    <form v-if="!spaces.length && !signup" class="svc-head__first" @submit.prevent="create">
       <p>Không gian chứa gói dịch vụ, đơn hàng và các đơn vị kế toán của bạn. Đặt tên theo công ty hoặc hộ kinh doanh.</p>
       <label>Tên không gian mới<input v-model.trim="name" required maxlength="150"></label>
       <button class="svc-btn" :disabled="busy">Tạo không gian</button>
@@ -38,6 +39,7 @@ export default {
   components: { NoticeBell },
   props: {
     spaces: { type: Array, required: true },
+    signup: { type: Boolean, default: false },
     selected: { type: String, default: '' },
     busy: { type: Boolean, default: false },
     notices: { type: Array, default: () => [] },

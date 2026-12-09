@@ -18,7 +18,7 @@
           <el-button size="small" :disabled="busy" @click="decide(false)">Rút đề xuất</el-button>
           <span class="muted">Chờ người khác duyệt</span>
         </template>
-        <template v-else-if="me.canApprove">
+        <template v-else-if="(me.roles || []).some(r => r === 'admin' || r === 'sales_approver')">
           <el-button size="small" type="primary" :disabled="busy" @click="decide(true)">Xuất bản</el-button>
           <el-button size="small" :disabled="busy" @click="decide(false)">Từ chối</el-button>
         </template>

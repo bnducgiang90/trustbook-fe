@@ -43,6 +43,18 @@
           <a :href="url" target="_blank" rel="noopener">Mở trong thẻ mới</a>
         </template>
       </div>
+      <div v-if="book" class="rev-book" data-testid="ops-review-book">
+        <h4>Hồ sơ mở sổ đi kèm đơn</h4>
+        <dl>
+          <dt>Đơn vị</dt><dd>{{ book.name }}, MST <span class="mono">{{ book.mst }}</span></dd>
+          <dt>Địa chỉ</dt><dd>{{ book.address || 'Chưa ghi' }}</dd>
+          <dt>Ngày bắt đầu ghi sổ</dt><dd>{{ day(book.opened) }}</dd>
+          <dt>Tra cứu MST lúc đặt</dt><dd>{{ book.lookup ? book.lookup.name + ', ' + (book.lookup.status === 'active' ? 'đang hoạt động' : book.lookup.status) : 'Chưa tra cứu được' }}</dd>
+        </dl>
+        <p v-if="book.exists" class="rev-warn">MST đã có sổ trên TrustBook. Không mở sổ ngay, chuyển hồ sơ cho pháp chế.</p>
+        <p v-else-if="book.note" class="muted">Chưa đủ điều kiện mở ngay: {{ book.note }}</p>
+        <label v-if="book.status === 'awaiting_payment'" class="rev-open"><input v-model="openBook" type="checkbox" :disabled="book.exists"> Mở sổ ngay khi duyệt đủ tiền. Bỏ chọn thì hồ sơ vào hàng chờ pháp chế.</label>
+      </div>
       <div class="rev-decide">
         <el-input v-model="note" type="textarea" :rows="2" maxlength="500" placeholder="Ghi chú duyệt. Trả lại thì bắt buộc ghi lý do, ít nhất 5 ký tự. Khách không đọc được ghi chú này." />
         <p v-if="error" class="rev-warn" role="alert">{{ error }}</p>
@@ -66,12 +78,17 @@ const STATES = { pending: 'Chờ thanh toán', confirming: 'Đang xác nhận th
 export default {
   name: 'ReviewPaymentDialog',
   props: { entry: { type: Object, default: null }},
-  data: () => ({ ACTIONS, STATES, note: '', error: '', busy: false, current: null, url: '', kind: '', loading: false, fileError: '' }),
-  computed: { files() { return this.entry ? JSON.parse(this.entry.files || '[]') : [] } },
+  data: () => ({ ACTIONS, STATES, note: '', error: '', busy: false, current: null, url: '', kind: '', loading: false, fileError: '', openBook: false }),
+  computed: {
+    files() { return this.entry ? JSON.parse(this.entry.files || '[]') : [] },
+    // Spec P3, R3.3: the book request placed with the order; approving the money can open the books in the same step.
+    book() { try { return this.entry && this.entry.book ? JSON.parse(this.entry.book) : null } catch (e) { return null } }
+  },
   watch: {
     entry(value) {
       this.note = ''
       this.error = ''
+      this.openBook = Boolean(this.book && this.book.openNow && !this.book.exists)
       this.release()
       if (value && this.files.length) this.show(this.files[0])
     }
@@ -80,6 +97,7 @@ export default {
   methods: {
     money(v) { return Number(v || 0).toLocaleString('vi-VN') + ' đ' },
     time(v) { return v ? new Date(v).toLocaleString('vi-VN', { hour12: false }) : '' },
+    day(v) { return v ? new Date(v).toLocaleDateString('vi-VN') : '' },
     release() { if (this.url) URL.revokeObjectURL(this.url); this.url = ''; this.current = null },
     async show(file) {
       this.release()
@@ -99,7 +117,7 @@ export default {
       this.busy = true
       this.error = ''
       try {
-        const r = await request.post('/commerce/ops/payments/' + this.entry.id + '/decide', { approve, note: this.note }, { localErrors: true })
+        const r = await request.post('/commerce/ops/payments/' + this.entry.id + '/decide', { approve, note: this.note, openBook: this.book && this.book.status === 'awaiting_payment' ? this.openBook : null }, { localErrors: true })
         this.$emit('decided', !approve ? 'Đã trả lại ghi nhận.' : r.paid ? 'Đã duyệt. Đơn đã thanh toán đủ.' : 'Đã duyệt. Đơn còn thiếu tiền.')
       } catch (e) {
         this.error = (e.response && e.response.data && e.response.data.message) || 'Không thể hoàn tất.'
@@ -119,7 +137,10 @@ export default {
 .rev-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .rev-img { display: block; max-width: 100%; max-height: 520px; margin-bottom: 6px; }
 .rev-pdf { width: 100%; height: 520px; margin-bottom: 6px; }
-.rev-decide { grid-column: 1 / -1; }
+.rev-decide, .rev-book { grid-column: 1 / -1; }
+.rev-book { padding-top: 6px; border-top: 1px solid #D5DAE5; }
+.rev-open { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-weight: 600; }
+.rev-open input { margin-top: 3px; }
 .rev-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .rev-warn { color: #C9461C; font-weight: 600; }
 .muted { color: #3D4659; }

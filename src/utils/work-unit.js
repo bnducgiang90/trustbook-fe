@@ -23,10 +23,10 @@ export function holdingAccount() {
 export function unassigned() {
   return holdingAccount() && !delegatedUnit()
 }
-export const UNASSIGNED_PATHS = ['/portal/service', '/portal/units', '/van-hanh', '/dang-nhap', '/404', '/401']
+export const UNASSIGNED_PATHS = ['/portal/service', '/portal/units', '/noi-bo', '/dang-nhap', '/404', '/401']
 // Screens a selected unit opens besides its portal pages. Catalog screens work on the selected unit (spec P6);
 // "Danh mục khác" holds shared catalogs and stays with the home unit.
-const UNIT_PATHS = ['/', '/dang-nhap', '/dashboard', '/goi-dich-vu', '/mua-hang/nhap-kho', '/van-hanh']
+const UNIT_PATHS = ['/', '/dang-nhap', '/dashboard', '/goi-dich-vu', '/mua-hang/nhap-kho', '/noi-bo']
 export function unitPath(path) {
   return UNIT_PATHS.includes(path) || (path.startsWith('/dm-') && path !== '/dm-others')
 }

@@ -62,6 +62,9 @@ service.interceptors.response.use(
       }
       return Promise.reject(error)
     }
+    // Spec P4, R4.4: the staff pass ran out; the staff area asks for a new email code.
+    const staffCode = response && response.status === 403 && response.data && response.data.message === 'staff_code'
+    if (staffCode) window.dispatchEvent(new CustomEvent('tb-staff-code'))
     if (error.config && error.config.localErrors && (!response || response.status !== 401 || error.config.preserveEditor)) {
       return Promise.reject(error)
     }
@@ -100,7 +103,7 @@ service.interceptors.response.use(
           })
           break
         case 403:
-          errorMessage = data.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.'
+          errorMessage = staffCode ? 'Nhập mã xác nhận gửi tới email để tiếp tục trong khu nội bộ.' : data.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.'
           break
         case 404:
           errorMessage = 'Tài nguyên không tồn tại'

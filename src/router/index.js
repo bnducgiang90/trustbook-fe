@@ -68,12 +68,14 @@ export const constantRoutes = [
     const { mode, ...query } = to.query
     return mode === 'dang-ky' ? { path: '/dang-ky', query } : { path: '/dang-nhap', query }
   } },
+  // Spec P4: the staff area has its own layout so it is never mistaken for a customer's books. /van-hanh is kept for one release.
+  { path: '/noi-bo', component: () => import('@/views/commerce/ops/StaffArea'), name: 'StaffArea', hidden: true, meta: { title: 'TrustBook nội bộ', buyerArea: true, noCache: true }},
+  { path: '/van-hanh', hidden: true, redirect: to => ({ path: '/noi-bo', query: to.query }) },
   { path: '/goi-dich-vu', component: () => import('@/views/commerce/Landing'), hidden: true, meta: { title: 'Gói kế toán TrustBook' }},
   { path: '/don-hang/:workspace/:order/in', component: () => import('@/views/commerce/OrderPrint'), hidden: true, meta: { title: 'In chứng từ đơn hàng', buyerArea: true }},
   { path: '/dich-vu', component: Layout, children: [
     { path: '/portal/thu-chi/:mst', component: () => import('@/views/commerce/CashBook'), hidden: true, meta: { title: 'Sổ thu chi của hộ', noCache: true }},
     { path: '/portal/service', component: () => import('@/views/commerce/Service'), name: 'ServiceBilling', meta: { title: 'Gói dịch vụ và thanh toán', icon: 'shopping', noCache: true }},
-    { path: '/van-hanh', component: () => import('@/views/commerce/ops/OpsConsole'), name: 'OpsConsole', hidden: true, meta: { title: 'Vận hành TrustBook', noCache: true }},
     // Spec P2: mail and buttons open the books of one unit; works before any unit is selected.
     { path: '/vao-so/:mst', component: () => import('@/views/portal/EnterBook'), name: 'EnterBook', hidden: true, meta: { title: 'Vào sổ kế toán', buyerArea: true, noCache: true }},
     // Spec P8: every account, with or without a unit, reaches its own profile.

@@ -1,5 +1,26 @@
 <template>
   <div class="svc-tab">
+    <section v-if="requests.length" class="svc-box">
+      <h3>Yêu cầu mở sổ</h3>
+      <ul class="svc-list">
+        <li v-for="r in requests" :key="r.id"><strong>{{ r.name }}</strong>, MST {{ r.mst }}<span v-if="r.address">, {{ r.address }}</span>
+          <span class="svc-muted">{{ states[r.status] || r.status }}, mã yêu cầu {{ r.id }}<template v-if="r.transfer_code">, đơn {{ r.transfer_code }}</template></span>
+          <div v-if="r.status === 'need_info'" class="svc-ask">
+            <p><strong>TrustBook cần bổ sung:</strong> {{ r.info_request }}</p>
+            <form v-if="s.space.role === 'owner'" class="svc-form" @submit.prevent="reply(r)">
+              <label>Nội dung bổ sung<textarea v-model.trim="answers[r.id]" rows="3" maxlength="2000" required /></label>
+              <div class="svc-row">
+                <label class="svc-file">Chọn tệp<input type="file" accept=".pdf,.jpg,.jpeg,.png" :disabled="s.busy || r.files.length >= 3" @change="attach(r, $event)"></label>
+                <span class="svc-muted">{{ r.files.length ? r.files.length + ' tệp đã gửi, tối đa 3 tệp, mỗi tệp không quá 5 MB' : 'Chưa chọn tệp. Tối đa 3 tệp PDF hoặc ảnh, mỗi tệp không quá 5 MB.' }}</span>
+              </div>
+              <button class="svc-btn" :disabled="s.busy || !answers[r.id]">Gửi bổ sung</button>
+            </form>
+          </div>
+          <p v-else-if="r.info_reply" class="svc-muted">Đã bổ sung: {{ r.info_reply }}</p>
+          <ul v-if="r.files.length" class="svc-files"><li v-for="f in r.files" :key="f.id">{{ f.name }}</li></ul>
+        </li>
+      </ul>
+    </section>
     <p v-if="!s.space.plan" class="svc-tab__empty">Đơn vị kế toán được mở sau khi gói có hiệu lực.</p>
     <template v-else>
       <section class="svc-box">
@@ -17,14 +38,6 @@
           <button v-for="u in s.details.units.filter(x => s.books.some(b => b.mst === x.mst && b.role === 'manager'))" :key="'export-' + u.mst" type="button" class="svc-btn svc-btn--ghost" :disabled="s.busy" @click="s.exportBook(u)">Xuất dữ liệu {{ u.name }}</button>
         </div>
         <p v-if="!s.details.units.length" class="svc-tab__empty">Chưa có đơn vị nào gắn vào gói.</p>
-      </section>
-
-      <section v-if="s.details.requests && s.details.requests.length" class="svc-box">
-        <h3>Yêu cầu mở sổ</h3>
-        <ul class="svc-list">
-          <li v-for="r in s.details.requests" :key="r.id"><strong>{{ r.name }}</strong>, MST {{ r.mst }}<span v-if="r.address">, {{ r.address }}</span>
-            <span class="svc-muted">{{ { pending: 'Chờ xác minh', approved: 'Đã mở sổ', declined: 'Yêu cầu chưa được duyệt' }[r.status] }}, mã yêu cầu {{ r.id }}</span></li>
-        </ul>
       </section>
 
       <details v-if="s.space.role === 'owner' && !s.expired && s.details.units.length < s.space.unit_limit" id="svc-new-book" class="svc-box"><summary>Mở sổ cho đơn vị mới</summary>
@@ -77,7 +90,32 @@
 
 <script>
 // Unit blocks moved from the single-column page; labels stay the same for the browser scenarios.
-export default { name: 'UnitsTab', inject: { s: 'svc' }}
+// Spec P5: book requests show before the plan is active, with the request for more papers and the reply.
+export const STATES = { awaiting_payment: 'Chờ thanh toán đơn hàng', pending: 'Chờ xác minh', in_review: 'Đang xác minh', need_info: 'Cần bổ sung thông tin',
+  approved: 'Đã mở sổ', declined: 'Yêu cầu chưa được duyệt' }
+
+export default {
+  name: 'UnitsTab',
+  inject: { s: 'svc' },
+  data: () => ({ answers: {}, states: STATES }),
+  computed: {
+    requests() {
+      return ((this.s.details && this.s.details.requests) || []).map(r => ({ ...r, files: typeof r.files === 'string' ? JSON.parse(r.files) : (r.files || []) }))
+    }
+  },
+  methods: {
+    async reply(r) { await this.s.replyBook(r, this.answers[r.id]); if (!this.s.error) this.$set(this.answers, r.id, '') },
+    attach(r, e) { const file = e.target.files[0]; e.target.value = ''; if (file) this.s.attachBook(r, file) }
+  }
+}
 </script>
 
 <style scoped src="./tab.css"></style>
+<style scoped>
+.svc-ask { margin: 10px 0 4px; padding: 12px 14px; border: 1px solid var(--tb-line); border-left: 3px solid var(--tb-seal); background: #fff; }
+.svc-ask p { margin: 0 0 8px; line-height: 1.55; }
+.svc-file { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--tb-brand); border-radius: var(--tb-radius); color: var(--tb-brand); font-weight: 600; cursor: pointer; }
+.svc-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.svc-files { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
+.svc-list .svc-files li { padding: 2px 0; border: 0; }
+</style>

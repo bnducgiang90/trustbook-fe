@@ -19,7 +19,7 @@
         <el-dropdown-item command="password">Đổi mật khẩu</el-dropdown-item>
         <el-dropdown-item command="unit" divided>Đơn vị kế toán</el-dropdown-item>
         <el-dropdown-item command="service">Gói dịch vụ và thanh toán</el-dropdown-item>
-        <el-dropdown-item v-if="operator" command="ops">Vận hành<span v-if="paymentsWaiting">, {{ paymentsWaiting }} thanh toán chờ</span></el-dropdown-item>
+        <el-dropdown-item v-if="operator" command="ops">Chuyển sang khu nội bộ<span v-if="paymentsWaiting">, {{ paymentsWaiting }} thanh toán chờ</span></el-dropdown-item>
         <el-dropdown-item command="logout" divided>Đăng xuất</el-dropdown-item>
       </el-dropdown-menu>
     </el-dropdown>
@@ -103,7 +103,7 @@ export default {
       }
       if (command === 'unit') { if (this.$route.path !== '/portal/units') this.$router.push('/portal/units'); return }
       if (command === 'service') { if (this.$route.path !== '/portal/service') this.$router.push('/portal/service'); return }
-      if (command === 'ops') { if (this.$route.path !== '/van-hanh') this.$router.push('/van-hanh'); return }
+      if (command === 'ops') { this.$router.push('/noi-bo'); return }
       if (!await mayLeaveWork()) return
       setUnit('')
       sessionStorage.removeItem('tb-operator')

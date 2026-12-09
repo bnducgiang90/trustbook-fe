@@ -141,7 +141,7 @@ def main():
             invoice_key = secrets.token_urlsafe(32)
             hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
             run(psql + ['-v', 'app_hash=' + hashed], database, (HERE/'portal-fixture.sql').read_text(encoding='utf-8'))
-            for migration in ['purchase-workflow.sql', 'purchase-ledger.sql','uat-workflow.sql','commerce-v2.sql','commerce-v3.sql','product-v1.sql','catalog-template-tt99.sql','product-v2.sql']:
+            for migration in ['purchase-workflow.sql', 'purchase-ledger.sql','uat-workflow.sql','commerce-v2.sql','commerce-v3.sql','product-v1.sql','catalog-template-tt99.sql','product-v2.sql','product-v3.sql']:
                 run(psql, database, (BE/'src/main/resources/db'/migration).read_text(encoding='utf-8'))
             run(psql, database, (HERE/'commerce-fixture.sql').read_text(encoding='utf-8'))
             db.update(url=f'jdbc:postgresql://127.0.0.1:{pg}/postgres', username='qn_test', password=db_password)
@@ -176,9 +176,16 @@ def main():
                 (export/'login.txt').write_text(password, encoding='ascii')
             if args.review:
                 stop.unlink(missing_ok=True)
+                # The review server has no mailbox for the staff code: the test account gets every staff role and a pass for the day.
+                staff_pass = secrets.token_urlsafe(24)
+                run(psql, database, f"""insert into commerce.staff(user_id,name,roles,added_by)
+                    select u_id,'QA',array['admin','ops_approver','sales_approver','legal','finance'],'review' from k_users where username='account_e2e'
+                    on conflict (user_id) do update set roles=excluded.roles;
+                    insert into commerce.staff_pass(digest,user_id,expires)
+                    select encode(sha256(convert_to('{staff_pass}','UTF8')),'hex'),u_id,now()+interval '24 hours' from k_users where username='account_e2e';""")
                 with session.open('x', encoding='utf-8') as info:
                     info.write(f'TrustBook Cloud · QA local\n{url}/#/dashboard\nMST: 9900000001\nNăm: 2026\n'
-                               f'Tên đăng nhập: account_e2e\nMật khẩu thử: {password}\n')
+                               f'Tên đăng nhập: account_e2e\nMật khẩu thử: {password}\nMã nội bộ thử: {staff_pass}\n')
                 print('Manual UAT:', url, flush=True)
                 try:
                     deadline=time.monotonic()+86400

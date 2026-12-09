@@ -14,7 +14,7 @@
       <dl><dt>Ngân hàng</dt><dd>{{ data.proposed.bank_name }}, BIN {{ data.proposed.bin }}</dd>
         <dt>Số tài khoản</dt><dd class="mono">{{ data.proposed.account_no }}</dd><dt>Chủ tài khoản</dt><dd>{{ data.proposed.holder }}</dd>
         <dt>Người đề xuất</dt><dd>{{ data.proposed.proposed_name }}, {{ time(data.proposed.created_at) }}</dd><dt>Lý do</dt><dd>{{ data.proposed.note }}</dd></dl>
-      <div v-if="me.canApprove && data.proposed.proposed_by !== me.uid" class="bank-actions">
+      <div v-if="(me.roles || []).some(r => r === 'admin' || r === 'ops_approver') && data.proposed.proposed_by !== me.uid" class="bank-actions">
         <el-input v-model="decisionNote" size="small" placeholder="Ghi chú, bắt buộc khi từ chối" />
         <el-button size="small" type="primary" :disabled="busy" @click="decide(true)">Duyệt và dùng tài khoản này</el-button>
         <el-button size="small" :disabled="busy" @click="decide(false)">Từ chối</el-button>

@@ -2,6 +2,7 @@
   <main class="svc">
     <service-header
       :spaces="spaces"
+      :signup="signup"
       :selected="selected"
       :busy="busy"
       :notices="details && details.notices || []"
@@ -17,6 +18,17 @@
       <div><strong>Đang tải thông tin dịch vụ</strong><span>Không gian làm việc, gói đang dùng, đơn hàng và thanh toán.</span></div>
     </section>
     <start-steps />
+    <checkout-form
+      v-if="signupForm"
+      ref="signup"
+      signup
+      :offers="offers"
+      :initial-plan="plan"
+      :initial-months="months"
+      :profile="details && details.profile"
+      :busy="busy"
+      @submit="place"
+    />
     <section v-if="$route.query.invite" class="svc-invite"><h2>Lời mời tham gia không gian</h2>
       <button type="button" class="svc-btn" :disabled="busy" @click="accept">Nhận lời mời bằng tài khoản hiện tại</button>
     </section>
@@ -139,26 +151,34 @@ export default {
       return Boolean(u) && [usageLevel(Number(u.units), Number(u.unitLimit)), usageLevel(Number(u.seats), Number(u.seatLimit))].some(l => l !== 'is-ok')
     },
     space() { return this.spaces.find(s => s.id === this.selected) },
-    // Shown only to a buyer without any accounting unit; the first unfinished step is the current one.
+    // Shown only to a buyer without any accounting unit; the first unfinished step is the current one (spec P3, R3.6).
     steps() {
       const s = this.space; const d = this.details
       const active = Boolean(s && s.plan && !this.expired)
       const order = d && d.orders.find(o => ['pending', 'confirming'].includes(o.state))
-      const pendingBook = d && (d.requests || []).find(r => r.status === 'pending')
-      const declined = d && (d.requests || []).find(r => r.status === 'declined')
+      const book = this.bookRequest
+      const owner = !s || s.role === 'owner' || s.role === 'billing'
+      const bookHint = !book ? 'Điền tên và mã số thuế thật của đơn vị ở mục Mở sổ cho đơn vị mới trong tab Đơn vị kế toán. TrustBook xác minh rồi mở sổ, bạn là quản trị đơn vị.'
+        : book.status === 'need_info' ? 'TrustBook cần bổ sung thông tin cho ' + book.name + ' (' + book.mst + '). Xem nội dung cần bổ sung và trả lời ở tab Đơn vị kế toán.'
+          : book.status === 'declined' ? 'Yêu cầu mở sổ cho ' + book.name + ' chưa được duyệt. Kiểm tra lại thông tin rồi gửi yêu cầu mới.'
+            : 'TrustBook đang xác minh đơn vị ' + book.name + ' (' + book.mst + '). Khi xong, đơn vị hiện ở trang Đơn vị kế toán và có nút Vào sổ.'
+      const bookAction = book && book.status === 'need_info' ? { label: 'Xem yêu cầu bổ sung', run: () => this.setTab('units') }
+        : (!book || book.status === 'declined') && s && s.role === 'owner' && active ? { label: 'Mở biểu mẫu mở sổ', run: this.openNewBook } : null
       return [
-        { key: 'space', title: 'Tạo không gian làm việc', done: this.spaces.length > 0,
-          hint: 'Đặt tên cho không gian ở đầu trang. Gói dịch vụ và các đơn vị kế toán thuộc về không gian này.' },
-        { key: 'plan', title: 'Đăng ký gói và thanh toán', done: active,
-          hint: order ? 'Đơn ' + order.transfer_code + ' đang chờ thanh toán. Quét QR hoặc chuyển khoản đúng số tiền và nội dung ở tab Đơn hàng và thanh toán. Gói có hiệu lực khi TrustBook xác nhận đủ tiền.'
-            : s && s.role !== 'owner' && s.role !== 'billing' ? 'Chủ không gian cần đăng ký gói.' : 'Chọn gói, chu kỳ, điền thông tin bên mua rồi tạo đơn.',
+        { key: 'plan', title: 'Chọn gói', done: true },
+        { key: 'account', title: 'Tạo tài khoản', done: true },
+        { key: 'order', title: 'Thông tin đơn vị và đặt hàng', done: Boolean(order || active),
+          hint: owner ? 'Điền mã số thuế, tên và địa chỉ đơn vị dùng sổ ở biểu mẫu bên dưới rồi bấm Đặt hàng. Không gian làm việc được tạo cùng đơn hàng.' : 'Chủ không gian cần đặt hàng.' },
+        { key: 'pay', title: 'Thanh toán', done: active,
+          hint: order ? 'Đơn ' + order.transfer_code + ' đang chờ thanh toán. Quét QR hoặc chuyển khoản đúng số tiền và nội dung ở tab Đơn hàng và thanh toán. Chờ xác nhận thanh toán (thường dưới 2 giờ trong giờ làm việc).' : 'Đặt hàng để nhận thông tin chuyển khoản.',
           action: order ? { label: 'Xem thông tin chuyển khoản', run: () => this.goOrder(order.id) } : null },
-        { key: 'book', title: 'Mở sổ cho đơn vị kế toán', done: false,
-          hint: pendingBook ? 'Yêu cầu mở sổ cho ' + pendingBook.name + ' (' + pendingBook.mst + ') đang chờ TrustBook xác minh. Khi được duyệt, đơn vị hiện ở trang Đơn vị kế toán.'
-            : declined ? 'Yêu cầu trước chưa được duyệt. Kiểm tra lại thông tin rồi gửi yêu cầu mới.'
-              : 'Điền tên và mã số thuế thật của đơn vị ở mục Mở sổ cho đơn vị mới trong tab Đơn vị kế toán. TrustBook xác minh rồi mở sổ, bạn là quản trị đơn vị.',
-          action: !pendingBook && s && s.role === 'owner' && active ? { label: 'Mở biểu mẫu mở sổ', run: this.openNewBook } : null }
+        { key: 'book', title: 'TrustBook mở sổ', done: false, hint: bookHint, action: bookAction }
       ]
+    },
+    // The request that matters most to the buyer: one that waits for them first, then one in progress.
+    bookRequest() {
+      const list = (this.details && this.details.requests) || []
+      return ['need_info', 'in_review', 'pending', 'awaiting_payment', 'declined'].map(st => list.find(r => r.status === st)).find(Boolean) || null
     },
     stepNow() { const i = this.steps.findIndex(s => !s.done); return i < 0 ? this.steps.length - 1 : i },
     managedBooks() { return this.details ? this.details.units.filter(u => this.books.some(b => b.mst === u.mst && b.role === 'manager')) : [] },
@@ -167,7 +187,10 @@ export default {
     openOrder() { return this.details && (this.details.orders || []).find(o => ['pending', 'confirming'].includes(o.state)) || null },
     // The newest order when it is paid: its period, seal and invoice stay in view (R7.7).
     latestClosed() { const o = this.details && (this.details.orders || [])[0]; return o && !this.openOrder && o.state === 'paid' ? o : null },
-    showCheckout() { return Boolean(this.canBill && !this.openOrder && this.offers.length && (!this.space.plan || this.checkoutOpen)) },
+    showCheckout() { return Boolean(this.canBill && !this.openOrder && this.offers.length && (!this.space.plan || this.checkoutOpen) && !this.signupForm) },
+    // Spec P3: an account without any unit or plan orders with the unit in one step; the workspace comes with the order.
+    signup() { return this.loaded && !this.books.length && !this.spaces.some(s => s.plan) },
+    signupForm() { return Boolean(this.signup && this.offers.length && !this.openOrder && (!this.space || this.space.role === 'owner')) },
     offer() { return this.offers.find(o => o.plan === this.plan) },
     price() { return this.offer && quote(this.offer, this.months) },
     modes() { return solutions.filter(s => this.space.plan === 'Partner' ? s.plan !== 'Partner' : s.plan === this.space.plan) },
@@ -285,8 +308,22 @@ export default {
     place(form) {
       return this.run(async() => {
         if (!this.requestId) this.requestId = crypto.randomUUID()
-        await request.post(this.url + '/orders', { requestId: this.requestId, ...form }, local)
+        if (form.unit) {
+          const r = await request.post('/commerce/signup/orders', { requestId: this.requestId, ...form }, local)
+          this.selected = r.workspace
+        } else await request.post(this.url + '/orders', { requestId: this.requestId, ...form }, local)
         this.requestId = null; this.checkoutOpen = false; await this.load(); this.setTab('orders')
+      })
+    },
+    // Spec P5: the customer answers a request for more papers, and may attach up to 3 files to a book request.
+    replyBook(r, message) {
+      return this.run(async() => { await request.post(this.url + '/book-requests/' + r.id + '/reply', { message }, local); await this.load(); this.$message.success('Đã gửi bổ sung. TrustBook xử lý tiếp yêu cầu mở sổ.') })
+    },
+    attachBook(r, file) {
+      return this.run(async() => {
+        const body = new FormData(); body.append('file', file)
+        await request.post(this.url + '/book-requests/' + r.id + '/files', body, local)
+        await this.load()
       })
     },
     async cancel(o) {

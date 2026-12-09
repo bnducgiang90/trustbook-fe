@@ -3,7 +3,7 @@
     <p>Bạn đã được cấp quyền vào {{ s.books.length }} đơn vị kế toán. Chọn một đơn vị để mở sổ và dùng các chức năng kế toán.</p>
     <router-link to="/portal/units" class="svc-steps__go">Đến Đơn vị kế toán</router-link>
   </section>
-  <section v-else-if="s.noUnit && s.loaded" class="svc-steps" aria-labelledby="steps-title"><h2 id="steps-title">Ba bước để bắt đầu ghi sổ</h2>
+  <section v-else-if="s.noUnit && s.loaded" class="svc-steps" aria-labelledby="steps-title"><h2 id="steps-title">Các bước để bắt đầu ghi sổ</h2>
     <p class="svc-steps__hint">Tài khoản chưa có đơn vị kế toán, nên các chức năng kế toán chưa mở. Làm lần lượt các bước sau.</p>
     <ol>
       <li v-for="(step, i) in s.steps" :key="step.key" :class="{ 'is-done': step.done, 'is-now': i === s.stepNow }" :aria-current="i === s.stepNow ? 'step' : null">
@@ -19,7 +19,7 @@
 </template>
 
 <script>
-// R7.3: the start frame of 07/12, unchanged, above the plan card while the account has no accounting unit.
+// R7.3 and spec P3: the start frame above the plan card while the account has no accounting unit.
 export default { name: 'StartSteps', inject: { s: 'svc' }}
 </script>
 

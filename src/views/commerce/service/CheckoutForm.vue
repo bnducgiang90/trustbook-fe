@@ -1,7 +1,7 @@
 <template>
   <form ref="form" class="svc-checkout" aria-labelledby="svc-checkout-title" @submit.prevent="submit">
     <div class="svc-checkout__main">
-      <h2 id="svc-checkout-title">{{ renewing ? 'Gia hạn gói ' + plan : 'Đặt gói dịch vụ' }}</h2>
+      <h2 id="svc-checkout-title">{{ renewing ? 'Gia hạn gói ' + plan : withUnit ? 'Thông tin đơn vị và đặt hàng' : 'Đặt gói dịch vụ' }}</h2>
       <fieldset>
         <legend><span class="svc-step">1</span> Gói và chu kỳ</legend>
         <label v-if="!renewing" class="svc-field">Gói
@@ -13,8 +13,25 @@
           </label>
         </div>
       </fieldset>
+      <fieldset v-if="withUnit" data-testid="signup-unit">
+        <legend><span class="svc-step">2</span> Đơn vị dùng sổ</legend>
+        <div class="svc-row">
+          <label class="svc-field">Mã số thuế đơn vị<input v-model.trim="unitMst" required pattern="[0-9]{10}(-?[0-9]{3})?" inputmode="numeric"></label>
+          <button type="button" class="svc-btn svc-btn--ghost" :disabled="busy || looking || !unitMst" @click="lookupUnit">Tra cứu</button>
+        </div>
+        <p class="svc-hint" role="status">{{ unitNote }}</p>
+        <label class="svc-field">Tên đơn vị<input v-model.trim="unitName" required maxlength="150" autocomplete="organization"></label>
+        <label class="svc-field">Địa chỉ đơn vị<input v-model.trim="unitAddress" required maxlength="300" autocomplete="street-address"></label>
+        <div class="svc-row svc-row--two">
+          <label class="svc-field">Ngày bắt đầu ghi sổ<input v-model="opened" type="date" required></label>
+          <p class="svc-field svc-field--text"><span>Chế độ kế toán</span>{{ regime }}</p>
+        </div>
+        <label class="svc-check"><input v-model="sameBuyer" type="checkbox"> Đơn vị dùng sổ cũng là bên nhận hóa đơn</label>
+        <p v-if="!sameBuyer" class="svc-hint">Bỏ chọn khi một bên khác trả tiền và nhận hóa đơn, ví dụ đại lý mua hộ.</p>
+      </fieldset>
       <fieldset>
-        <legend><span class="svc-step">2</span> Thông tin xuất hóa đơn</legend>
+        <legend><span class="svc-step">{{ withUnit ? 3 : 2 }}</span> {{ withUnit && sameBuyer ? 'Liên hệ nhận hóa đơn' : 'Thông tin xuất hóa đơn' }}</legend>
+        <template v-if="!(withUnit && sameBuyer)">
         <div class="svc-kinds" role="radiogroup" aria-label="Loại bên mua">
           <label v-for="k in kinds" :key="k.value"><input v-model="buyerKind" type="radio" name="svc-kind" :value="k.value" required> {{ k.label }}</label>
         </div>
@@ -25,20 +42,21 @@
         <p class="svc-hint" role="status">{{ lookupNote }}</p>
         <label class="svc-field">Bên mua<input v-model.trim="buyer" required maxlength="150" autocomplete="organization"></label>
         <label class="svc-field">Địa chỉ<input v-model.trim="address" required maxlength="300" autocomplete="street-address"></label>
+        </template>
         <div class="svc-row svc-row--two">
           <label class="svc-field">Email hóa đơn<input v-model.trim="email" type="email" required maxlength="200" autocomplete="email"></label>
           <label class="svc-field">Số điện thoại liên hệ<input v-model.trim="phone" type="tel" required maxlength="15" inputmode="tel" autocomplete="tel"></label>
         </div>
       </fieldset>
       <fieldset v-if="offer">
-        <legend><span class="svc-step">3</span> Hợp đồng</legend>
+        <legend><span class="svc-step">{{ withUnit ? 4 : 3 }}</span> Hợp đồng</legend>
         <p>Hợp đồng phiên bản {{ offer.terms_version }}.
           <button type="button" class="svc-link" @click="$refs.terms.showModal()">Đọc hợp đồng toàn màn hình</button>
           <router-link :to="'/hop-dong/' + encodeURIComponent(offer.terms_version)" target="_blank">Mở ở trang riêng để in hoặc lưu</router-link>
         </p>
         <dialog ref="terms" class="svc-terms">
           <h2>Hợp đồng {{ offer.terms_version }}</h2>
-          <dl class="svc-dl"><dt>Bên mua</dt><dd>{{ buyer }}</dd><dt>MST</dt><dd>{{ taxCode }}</dd><dt>Gói</dt><dd>{{ plan }}, {{ months }} tháng</dd><dt>Tổng</dt><dd>{{ money(price.total) }}</dd></dl>
+          <dl class="svc-dl"><dt>Bên mua</dt><dd>{{ withUnit && sameBuyer ? unitName : buyer }}</dd><dt>MST</dt><dd>{{ withUnit && sameBuyer ? unitMst : taxCode }}</dd><dt>Gói</dt><dd>{{ plan }}, {{ months }} tháng</dd><dt>Tổng</dt><dd>{{ money(price.total) }}</dd></dl>
           <p class="svc-terms__text">{{ offer.terms }}</p>
           <button type="button" class="svc-btn" @click="$refs.terms.close()">Quay lại đơn hàng</button>
         </dialog>
@@ -46,7 +64,7 @@
       </fieldset>
     </div>
     <order-summary v-if="offer" class="svc-checkout__side" :plan="plan" :months="months" :price="price" :tax-label="offer.tax_label">
-      <button class="svc-btn svc-btn--wide" :disabled="busy || !consent">Đồng ý và tạo đơn</button>
+      <button class="svc-btn svc-btn--wide" :disabled="busy || !consent">{{ withUnit ? 'Đặt hàng' : 'Đồng ý và tạo đơn' }}</button>
       <button v-if="closable" type="button" class="svc-link" @click="$emit('close')">Để sau</button>
     </order-summary>
   </form>
@@ -57,6 +75,12 @@ import request from '@/utils/request'
 import { quote } from '../offers'
 import OrderSummary from './OrderSummary'
 import { BUYER_KINDS, money } from './format'
+
+const UNIT_MODES = { Mini: 'household', Basic: 'sme', Pro: 'enterprise' }
+function firstOfMonth() {
+  const d = new Date()
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01'
+}
 
 // R2.1, R2.2: plan and cycle, invoice details (kept as the default for the next order), contract.
 export default {
@@ -69,7 +93,9 @@ export default {
     renewing: { type: Boolean, default: false },
     profile: { type: Object, default: null },
     busy: { type: Boolean, default: false },
-    closable: { type: Boolean, default: false }
+    closable: { type: Boolean, default: false },
+    // Spec P3: a new customer gives the unit with the order. Partner keeps the old flow (R3.7).
+    signup: { type: Boolean, default: false }
   },
   data() {
     const p = this.profile || {}
@@ -77,16 +103,31 @@ export default {
       plan: this.offers.some(o => o.plan === this.initialPlan) ? this.initialPlan : (this.offers[0] || {}).plan,
       months: [1, 6, 12].includes(this.initialMonths) ? this.initialMonths : 1,
       buyerKind: p.buyer_kind || '', taxCode: p.buyer_tax || '', buyer: p.buyer_name || '', address: p.address || '',
-      email: p.email || '', phone: p.phone || '', consent: false, looking: false, lookupNote: '', kinds: BUYER_KINDS
+      email: p.email || '', phone: p.phone || '', consent: false, looking: false, lookupNote: '', kinds: BUYER_KINDS,
+      unitMst: '', unitName: '', unitAddress: '', unitNote: '', sameBuyer: true, opened: firstOfMonth()
     }
   },
   computed: {
+    withUnit() { return this.signup && this.plan !== 'Partner' },
+    mode() { return UNIT_MODES[this.plan] },
+    regime() { return this.mode === 'household' ? 'Sổ thu chi của hộ kinh doanh' : 'Thông tư 99, hệ thống tài khoản mẫu có sẵn khi mở sổ' },
     offer() { return this.offers.find(o => o.plan === this.plan) },
     price() { return this.offer ? quote(this.offer, this.months) : { gross: 0, discount: 0, tax: 0, total: 0 } }
   },
   watch: { plan() { this.consent = false }, months() { this.consent = false } },
   methods: {
     money,
+    async lookupUnit() {
+      this.looking = true
+      try {
+        const r = await request.get('/commerce/tax/' + encodeURIComponent(this.unitMst), { localErrors: true })
+        this.unitNote = !r.found ? 'Chưa tra được MST. Vui lòng nhập tên và địa chỉ.'
+          : r.record.status === 'ceased' ? 'MST đã ngừng hoạt động. Kiểm tra trước khi đặt hàng.' : 'Đã tra cứu. Bạn có thể chỉnh sửa.'
+        if (r.found) { this.unitName = r.record.name; this.unitAddress = r.record.address }
+      } catch {
+        this.unitNote = 'Chưa tra được MST. Vui lòng nhập tên và địa chỉ.'
+      } finally { this.looking = false }
+    },
     async lookup() {
       this.looking = true
       try {
@@ -99,6 +140,16 @@ export default {
       } finally { this.looking = false }
     },
     submit() {
+      if (this.withUnit) {
+        const unit = { mst: this.unitMst, name: this.unitName, address: this.unitAddress, mode: this.mode, opened: this.opened }
+        if (!this.sameBuyer && !this.buyerKind) { this.lookupNote = 'Chọn loại bên mua.'; return }
+        this.$emit('submit', {
+          plan: this.plan, months: this.months, version: this.offer.version, termsVersion: this.offer.terms_version, consent: this.consent,
+          sameBuyer: this.sameBuyer, unit, buyerKind: this.buyerKind, taxCode: this.taxCode, buyer: this.buyer, address: this.address,
+          email: this.email, phone: this.phone, total: this.price.total
+        })
+        return
+      }
       if (!this.buyerKind) { this.lookupNote = 'Chọn loại bên mua.'; return }
       this.$emit('submit', {
         plan: this.plan, months: this.months, version: this.offer.version, termsVersion: this.offer.terms_version, consent: this.consent,
@@ -132,7 +183,12 @@ legend { padding: 0 6px; font-weight: 700; font-size: 16px; }
 .svc-seg label:focus-within { outline: 2px solid var(--tb-focus); outline-offset: -4px; }
 .svc-kinds { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 4px 0 8px; }
 .svc-kinds label { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+.svc-field--text { margin: 8px 0; }
+.svc-field--text span { display: block; margin-bottom: 5px; }
+.svc-field--text { font-weight: 400; }
+.svc-field--text span { font-weight: 600; }
 .svc-hint { margin: 2px 0; min-height: 18px; font-size: 13.5px; color: var(--tb-muted); }
+.svc-hint:empty { min-height: 0; margin: 0; }
 .svc-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-weight: 600; }
 .svc-check input { margin-top: 4px; }
 .svc-link { padding: 0; border: 0; background: none; color: var(--tb-link); font: inherit; text-decoration: underline; cursor: pointer; margin-right: 10px; }
