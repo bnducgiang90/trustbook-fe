@@ -1,6 +1,6 @@
 <template>
   <div class="books">
-    <p class="tab-help">Nhận xử lý trước khi kiểm tra. Cần thêm giấy tờ thì bấm Cần bổ sung: khách nhận thư E19 và trả lời ngay trên trang Gói dịch vụ.</p>
+    <p class="tab-help">Sổ của khách mới mở ngay sau thanh toán hoặc khi bắt đầu dùng thử. Chỉ các yêu cầu dưới đây cần kiểm tra trước. Nhận xử lý trước khi kiểm tra. Cần thêm giấy tờ thì bấm Cần bổ sung: khách nhận thư E19 và trả lời ngay trên trang Gói dịch vụ.</p>
     <el-table :data="rows" size="small" row-key="id" empty-text="Không có yêu cầu mở sổ" data-testid="ops-books">
       <el-table-column type="expand">
         <template slot-scope="{row}">
@@ -61,6 +61,37 @@
       </el-table-column>
     </el-table>
 
+    <h3 class="later-title">Đối chiếu sau mở sổ</h3>
+    <p class="tab-help">Các sổ dưới đây đã mở ngay cho khách. Đối chiếu từng điểm rồi ghi kết quả. Chọn Có vấn đề thì khách nhận thông báo và nhân viên liên hệ qua email.</p>
+    <el-table :data="later" size="small" row-key="id" empty-text="Không có sổ cần đối chiếu" data-testid="ops-check-later">
+      <el-table-column label="MST" width="130"><template slot-scope="{row}"><span class="mono">{{ row.mst }}</span></template></el-table-column>
+      <el-table-column label="Đơn vị" min-width="200">
+        <template slot-scope="{row}">{{ row.name }}<span v-if="row.trial" class="muted">, dùng thử</span>
+          <p class="muted">{{ row.address }}</p>
+          <p class="warn">{{ row.verify_note }}</p>
+        </template>
+      </el-table-column>
+      <el-table-column label="Bên mua" min-width="160"><template slot-scope="{row}">{{ row.buyer || row.workspace_name }}<span v-if="row.buyer_tax" class="muted"><br>MST {{ row.buyer_tax }}</span></template></el-table-column>
+      <el-table-column label="Mở sổ lúc" width="150"><template slot-scope="{row}">{{ time(row.reviewed_at) }}</template></el-table-column>
+      <el-table-column min-width="200">
+        <template slot-scope="{row}">
+          <el-button size="mini" :disabled="busy" @click="lookupLater(row)">Tra cứu lại</el-button>
+          <el-button size="mini" type="primary" :disabled="busy" @click="check(row, 'ok')">Khớp</el-button>
+          <el-button size="mini" :disabled="busy" @click="check(row, 'problem')">Có vấn đề</el-button>
+          <p v-if="fresh[row.id]" class="muted">{{ fresh[row.id] }}</p>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <el-dialog :visible.sync="checking" :title="result === 'ok' ? 'Ghi nhận đã đối chiếu' : 'Ghi nhận có vấn đề'" width="520px" append-to-body>
+      <label class="field" for="book-check-note">{{ result === 'ok' ? 'Đã đối chiếu những gì' : 'Vấn đề cần làm rõ với khách' }}</label>
+      <el-input id="book-check-note" v-model="note" type="textarea" :rows="3" maxlength="500" show-word-limit />
+      <span slot="footer">
+        <el-button size="small" @click="checking = false">Hủy</el-button>
+        <el-button size="small" type="primary" :disabled="busy || note.trim().length < 5" @click="sendCheck">Lưu kết quả</el-button>
+      </span>
+    </el-dialog>
+
     <el-dialog :visible.sync="asking" title="Yêu cầu khách bổ sung hồ sơ" width="520px" append-to-body>
       <label class="field" for="book-info-message">Nội dung khách cần bổ sung (khách đọc được trong thư và trên trang Gói dịch vụ)</label>
       <el-input id="book-info-message" v-model="message" type="textarea" :rows="4" maxlength="1000" show-word-limit />
@@ -87,8 +118,24 @@ function parse(text, fallback) { try { return text ? JSON.parse(text) : fallback
 export default {
   name: 'BookQueue',
   props: { rows: { type: Array, required: true }, me: { type: Object, required: true }, busy: { type: Boolean, default: false }},
-  data: () => ({ STATES, fresh: {}, asking: false, message: '', row: null }),
+  data: () => ({ STATES, fresh: {}, asking: false, message: '', row: null, later: [], checking: false, result: 'ok', note: '' }),
+  created() { this.loadLater() },
   methods: {
+    // Open first, check after: books that opened at once and still need a staff check.
+    async loadLater() {
+      try { this.later = await request.get('/commerce/ops/book-reviews/check-later', local) } catch (e) { this.later = [] }
+    },
+    lookupLater(row) { this.lookupNow(row) },
+    check(row, result) { this.row = row; this.result = result; this.note = ''; this.checking = true },
+    sendCheck() {
+      const row = this.row
+      this.$emit('run', async() => {
+        await request.post('/commerce/ops/book-reviews/' + row.id + '/checked', { result: this.result, note: this.note }, local)
+        this.checking = false
+        await this.loadLater()
+        return this.result === 'ok' ? 'Đã ghi nhận đối chiếu.' : 'Đã ghi nhận vấn đề và báo cho khách.'
+      })
+    },
     time(v) { return v ? new Date(v).toLocaleString('vi-VN', { hour12: false }) : '' },
     size(n) { return Math.max(1, Math.round(Number(n) / 1024)) + ' KB' },
     lookupOf(row) { return parse(row.lookup, null) },
@@ -127,4 +174,5 @@ export default {
 .mono { font-family: 'IBM Plex Mono', monospace; }
 .link { padding: 0; border: 0; background: none; color: #1B2E6E; text-decoration: underline; cursor: pointer; font: inherit; }
 .field { display: block; margin-bottom: 6px; font-weight: 600; }
+.later-title { margin: 24px 0 6px; font-size: 15px; color: #1B2E6E; }
 </style>

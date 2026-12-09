@@ -20,6 +20,7 @@
           <button type="button" class="svc-btn svc-btn--ghost" :disabled="busy || looking || !unitMst" @click="lookupUnit">Tra cứu</button>
         </div>
         <p class="svc-hint" role="status">{{ unitNote }}</p>
+        <p v-if="mstWarning" class="svc-hint svc-hint--warn" data-testid="mst-warning">{{ mstWarning }}</p>
         <label class="svc-field">Tên đơn vị<input v-model.trim="unitName" required maxlength="150" autocomplete="organization"></label>
         <label class="svc-field">Địa chỉ đơn vị<input v-model.trim="unitAddress" required maxlength="300" autocomplete="street-address"></label>
         <div class="svc-row svc-row--two">
@@ -86,6 +87,14 @@ function firstOfMonth() {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01'
 }
 
+// The tenth digit of a Vietnamese tax code is 10 minus the weighted sum of the first nine, modulo 11.
+export function mstCheckDigit(mst) {
+  const d = String(mst || '').replace('-', '')
+  if (!/^\d{10}(\d{3})?$/.test(d)) return false
+  const sum = [31, 29, 23, 19, 17, 13, 7, 5, 3].reduce((t, w, i) => t + w * Number(d[i]), 0)
+  return 10 - sum % 11 === Number(d[9])
+}
+
 // R2.1, R2.2: plan and cycle, invoice details (kept as the default for the next order), contract.
 export default {
   name: 'CheckoutForm',
@@ -114,6 +123,11 @@ export default {
     }
   },
   computed: {
+    // A typo in the tax code is caught here; the order still goes through and staff check it after the book opens.
+    mstWarning() {
+      const digits = this.unitMst.replace('-', '')
+      return /^\d{10}(\d{3})?$/.test(digits) && !mstCheckDigit(digits) ? 'Số cuối của mã số thuế không khớp số kiểm tra. Kiểm tra lại xem có gõ nhầm không.' : ''
+    },
     withUnit() { return this.signup && this.plan !== 'Partner' },
     mode() { return UNIT_MODES[this.plan] },
     regime() { return this.mode === 'household' ? 'Sổ thu chi của hộ kinh doanh' : 'Thông tư 99, hệ thống tài khoản mẫu có sẵn khi mở sổ' },
@@ -200,6 +214,7 @@ legend { padding: 0 6px; font-weight: 700; font-size: 16px; }
 .svc-field--text span { font-weight: 600; }
 .svc-hint { margin: 2px 0; min-height: 18px; font-size: 13.5px; color: var(--tb-muted); }
 .svc-trial-hint { margin-top: 8px; line-height: 1.5; }
+.svc-hint--warn { color: var(--tb-seal-text, #C9461C); font-weight: 600; }
 .svc-hint:empty { min-height: 0; margin: 0; }
 .svc-trial { margin-top: 10px; }
 .svc-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-weight: 600; }

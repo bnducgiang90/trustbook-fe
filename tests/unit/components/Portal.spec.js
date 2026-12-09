@@ -22,6 +22,22 @@ test('số cuối kỳ chỉ cộng tài khoản lá và để trống nếu thi
   expect(directCashFlow([{opposite:'334',debit:'0',credit:'31.75'}])).toEqual({'03':'-31.75'})
 })
 
+test('mẫu B01-DN và B02-DN khớp mã số Phụ lục IV Thông tư 99', () => {
+  const codes = key => forms.forms[key].rows.map(row => row[0])
+  for (const key of Object.keys(forms.forms)) expect(new Set(codes(key)).size).toBe(codes(key).length)
+  const b01 = codes('dn-b01')
+  expect(b01.slice(b01.indexOf('400'))).toEqual(['400','411','411a','411b','412','413','414','415','416','417','418','419','420','420a','420b','440'])
+  expect(forms.forms['dn-b01'].rows.find(row => row[0] === '440')[1]).toContain('440 = 300 + 400')
+  expect(codes('hn-b01').slice(-3)).toEqual(['420b','429','440'])
+  for (const code of ['124','125','126','136','137','142','151','161','162','216','238','242','266','271','313','319','337']) expect(b01).toContain(code)
+  expect(forms.forms['dn-b01'].rows.find(row => row[0] === '162')[1]).toContain('Thuế GTGT được khấu trừ')
+  expect(codes('dn-b02')).toEqual(['01','02','10','11','20','21','22','23','24','25','26','30','31','32','40','50','51','52','60','70','71'])
+  expect(forms.forms['dn-b02'].rows.find(row => row[0] === '30')[1]).toContain('30 = 20 + 21 + 22 - (23 + 25 + 26)')
+  const position = financialPosition([{account:'1331',closing:'7'},{account:'1111',closing:'5'}],'dn-b01')
+  expect(position).toEqual({'111':'5','162':'7'})
+  for (const code of Object.keys(position)) expect(b01).toContain(code)
+})
+
 test('ô CSV giữ nguyên dấu thập phân và thoát ký tự trong nội dung', () => {
   expect(csvCell('-123.45')).toBe('"-123.45"')
   expect(csvCell('=SUM(1)')).toBe('"\'=SUM(1)"')

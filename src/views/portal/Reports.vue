@@ -10,7 +10,7 @@
     </section>
     <p v-if="error" role="alert" class="tb-notice">{{ error }}</p>
     <section v-if="sheet" class="tb-panel">
-      <div class="tb-section"><div><h2>{{ sheet.title }}</h2><p>{{ sheet.details.from }} - {{ sheet.details.to }} · {{ template.code }}</p></div>
+      <div class="tb-section"><div><h2>{{ sheet.title }}</h2><p>{{ dayRange(sheet.details.from, sheet.details.to) }} · {{ template.code }}</p></div>
         <div class="tb-actions"><router-link class="tb-secondary" :to="sourceLink">Đối chiếu nguồn</router-link><button class="tb-secondary" @click="printSheet">In / PDF</button><button class="tb-primary" :disabled="busy" @click="save">Lưu bản làm việc</button></div></div>
       <label v-if="tax">Tiến độ hồ sơ<select v-model="sheet.details.filingState"><option value="draft">Đang lập</option><option value="checked">Đã rà soát</option><option value="ready">Sẵn sàng bàn giao</option></select></label>
       <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th :class="{ numeric: template.kind !== 'notes' }">Giá trị</th><th>Nguồn</th></tr></thead><tbody>
@@ -31,11 +31,12 @@
       <div v-if="tax" class="tb-filters"><label>Biểu mẫu<select v-model="filterForm"><option value="">Tất cả</option><option v-for="f in options" :key="f.key" :value="f.key">{{ f.code }}</option></select></label>
         <label>Ngày trong kỳ<input v-model="filterDate" type="date"></label><label>Tiến độ<select v-model="filterState"><option value="">Tất cả</option><option value="draft">Đang lập</option><option value="checked">Đã rà soát</option><option value="ready">Sẵn sàng bàn giao</option></select></label></div>
       <p v-if="!filingResults.length" class="tb-notice">Chưa có bản làm việc đã lưu.</p>
-      <div v-for="item in filingResults" :key="item.id" class="tb-listrow"><button class="tb-link" @click="open(item)">{{ item.title }}</button><span>{{ item.details.from }} - {{ item.details.to }}</span></div>
+      <div v-for="item in filingResults" :key="item.id" class="tb-listrow"><button class="tb-link" @click="open(item)">{{ item.title }}</button><span>{{ dayRange(item.details.from, item.details.to) }}</span></div>
     </section>
   </main>
 </template>
 <script>
+import { dayRange } from '@/utils/day-range'
 import source from './report-forms.json'
 const householdForm = { key:'tax-household', code:'Hộ kinh doanh', title:'Bảng làm việc kê khai thuế hộ', family:'tax', kind:'household',
   rows:[['THU','Thu ghi nhận trong sổ hộ'],['CHI','Chi ghi nhận trong sổ hộ'],['DT','Doanh thu tính thuế đã rà soát'],['GTGT','Thuế GTGT theo hồ sơ'],['TNCN','Thuế TNCN theo hồ sơ']] }
@@ -92,6 +93,7 @@ export default {
     next()
   },
   methods: {
+    dayRange,
     async confirmLeave(nextQuery) {
       if (this.busy) return false
       if (nextQuery) nextQuery.form = this.selected

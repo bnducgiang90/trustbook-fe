@@ -162,7 +162,8 @@ export default {
       const bookHint = !book ? 'Điền tên và mã số thuế thật của đơn vị ở mục Mở sổ cho đơn vị mới trong tab Đơn vị kế toán. TrustBook xác minh rồi mở sổ, bạn là quản trị đơn vị.'
         : book.status === 'need_info' ? 'TrustBook cần bổ sung thông tin cho ' + book.name + ' (' + book.mst + '). Xem nội dung cần bổ sung và trả lời ở tab Đơn vị kế toán.'
           : book.status === 'declined' ? 'Yêu cầu mở sổ cho ' + book.name + ' chưa được duyệt. Kiểm tra lại thông tin rồi gửi yêu cầu mới.'
-            : 'TrustBook đang xác minh đơn vị ' + book.name + ' (' + book.mst + '). Khi xong, đơn vị hiện ở trang Đơn vị kế toán và có nút Vào sổ.'
+            : book.status === 'awaiting_payment' ? 'Sổ của ' + book.name + ' (' + book.mst + ') mở ngay khi TrustBook xác nhận thanh toán. Bạn là quản trị đơn vị và vào sổ được luôn.'
+              : 'TrustBook đang xác minh đơn vị ' + book.name + ' (' + book.mst + '). Khi xong, đơn vị hiện ở trang Đơn vị kế toán và có nút Vào sổ.'
       const bookAction = book && book.status === 'need_info' ? { label: 'Xem yêu cầu bổ sung', run: () => this.setTab('units') }
         : (!book || book.status === 'declined') && s && s.role === 'owner' && active ? { label: 'Mở biểu mẫu mở sổ', run: this.openNewBook } : null
       return [

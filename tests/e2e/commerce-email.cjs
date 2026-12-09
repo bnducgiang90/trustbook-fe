@@ -82,17 +82,13 @@ module.exports=async function registration(browser,base,env){
     const settle=await page.request.post(base+'/api/commerce/settlements',{headers:{'X-Settlement-Key':env.TRUSTBOOK_SETTLEMENT_KEY},
       data:{source:'bank',reference:'registration-new',memo:o.transfer_code,amount:o.total,sourceAt:new Date().toISOString()}})
     assert.equal(settle.status(),200)
-    // Without a registry provider the book is not opened at once: it waits for a staff check after payment.
-    let review
+    // Open first, check after: without a registry provider the book still opens with the payment; staff check the tax code later.
+    const enter=page.getByRole('button',{name:/Vào sổ Hộ đăng ký lần đầu/})
     for(let i=0;i<20;i++){
-      review=await page.request.post(base+'/api/commerce/book-reviews/'+requestId,{headers:{'X-Enrollment-Key':env.TRUSTBOOK_ENROLLMENT_KEY},
-        data:{approve:true,evidence:'Giấy ủy quyền giả lập UAT'}})
-      if(review.status()===200)break
-      await new Promise(r=>setTimeout(r,500))
+      await page.reload()
+      await page.getByRole('tab',{name:'Đơn vị kế toán'}).click()
+      if(await enter.waitFor({timeout:1500}).then(()=>true,()=>false))break
     }
-    assert.equal(review.status(),200,await review.text())
-    await page.reload()
-    await page.getByRole('tab',{name:'Đơn vị kế toán'}).click()
     await page.getByText(/, Phố Chợ UAT/).first().waitFor()
     await page.getByRole('button',{name:/Vào sổ Hộ đăng ký lần đầu/}).click()
     await page.getByRole('heading',{name:'Sổ thu chi của hộ'}).waitFor()

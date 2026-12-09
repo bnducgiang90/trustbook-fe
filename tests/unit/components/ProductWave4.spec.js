@@ -146,3 +146,34 @@ describe('Header grid theo màu thương hiệu', () => {
     expect(popup).toMatch(/headerColor: \{ type: String, default: '#1B2E6E' \}/)
   })
 })
+
+describe('Khoảng ngày dễ đọc', () => {
+  const { day, dayRange } = require('@/utils/day-range')
+  test('ngày viết dd/mm/yyyy, khoảng nối bằng chữ "đến"', () => {
+    expect(day('2024-01-01')).toBe('01/01/2024')
+    expect(dayRange('2024-01-01', '2024-12-31')).toBe('01/01/2024 đến 31/12/2024')
+    expect(dayRange('2024-01-01', '')).toBe('từ 01/01/2024')
+    expect(dayRange('', '')).toBe('')
+    expect(day('31/12/2024')).toBe('31/12/2024')
+  })
+})
+
+describe('Mở sổ trước, đối chiếu sau', () => {
+  const { mstCheckDigit } = require('@/views/commerce/service/CheckoutForm.vue')
+  test('số kiểm tra MST giống phía máy chủ', () => {
+    expect(mstCheckDigit('5701750144')).toBe(true)
+    expect(mstCheckDigit('5701750144-001')).toBe(true)
+    expect(mstCheckDigit('5701750145')).toBe(false)
+    expect(mstCheckDigit('12345')).toBe(false)
+  })
+
+  test('gõ nhầm MST thì có cảnh báo nhưng vẫn đặt được hàng', async() => {
+    const wrapper = mount(CheckoutForm, { propsData: { offers, initialPlan: 'Basic', signup: true }, stubs: { 'router-link': true, 'order-summary': slot }})
+    wrapper.vm.unitMst = '5701750145'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="mst-warning"]').text()).toMatch('không khớp số kiểm tra')
+    wrapper.vm.unitMst = '5701750144'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="mst-warning"]').exists()).toBe(false)
+  })
+})

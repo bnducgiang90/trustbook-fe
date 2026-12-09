@@ -101,7 +101,8 @@ function quote(offer, months) {
   const net = gross - Math.floor((gross * ({ 1: 0, 6: 5, 12: 10 }[months]) + 50) / 100)
   return net + Math.floor(net / 10000) * offer.tax_bps + Math.floor(((net % 10000) * offer.tax_bps + 5000) / 10000)
 }
-const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=1', '-c', statement], { env, encoding: 'utf8' }).trim()
+// The statement goes through stdin: Windows passes -c arguments in the ANSI code page and breaks Vietnamese text.
+const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=1'], { env: { ...env, PGCLIENTENCODING: 'UTF8' }, input: statement + ';\n', encoding: 'utf8' }).trim()
 
 ;(async() => {
   const { server, mails } = sink()
@@ -285,7 +286,9 @@ const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=
     const signed = await call('POST', '/commerce/signup/orders', { token: buyer, body: signup('9900003011', 'Công ty Đăng Ký Ngắn') })
     assert.equal(signed.status, 200, JSON.stringify(signed.data))
     const { order, request: openId } = signed.data
-    assert.equal(sql("select status||','||open_now from commerce.unit_request where id='" + openId + "'"), 'awaiting_payment,false')
+    // Open first, check after: no registry here, so the book still opens with the payment and staff check the tax code later.
+    assert.equal(sql("select status||','||open_now from commerce.unit_request where id='" + openId + "'"), 'awaiting_payment,true')
+    assert.match(sql("select verify_note from commerce.unit_request where id='" + openId + "'"), /Chưa tra cứu được MST/)
     // Ops record the transfer with its statement; a second person approves it and opens the book with the payment.
     const proof = new FormData()
     for (const [k, v] of Object.entries({ orderCode: order.transfer_code, bankAccountId: sql("select id from commerce.bank_account where state='active'"),
@@ -310,6 +313,8 @@ const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=
     const second = (await login('signup2@example.test', password)).accessToken
     const asked = await call('POST', '/commerce/signup/orders', { token: second, body: { ...signup('9900003012', 'Hộ Cần Bổ Sung'), email: 'signup2@example.test' }})
     assert.equal(asked.status, 200, JSON.stringify(asked.data))
+    // The one case that still waits for staff: the registry says the tax code is not active (simulated, there is no registry here).
+    sql("update commerce.unit_request set open_now=false,open_note='Tra cứu MST không báo đang hoạt động.' where id='" + asked.data.request + "'")
     const settled = await call('POST', '/commerce/settlements', { headers: { 'X-Settlement-Key': env.TRUSTBOOK_SETTLEMENT_KEY },
       body: { source: 'bank', reference: 'signup-second', memo: asked.data.order.transfer_code, amount: asked.data.order.total, sourceAt: new Date().toISOString() }})
     assert.equal(settled.status, 200, JSON.stringify(settled.data))
@@ -445,9 +450,19 @@ const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=
     assert.equal((await call('POST', '/commerce/signup/trial', { token: trialUser, body: trial('9900003014') })).status, 409)
     const trialOther = (await login('trial2@example.test', password)).accessToken
     assert.equal((await call('POST', '/commerce/signup/trial', { token: trialOther, body: trial('9900003013') })).status, 409)
-    let trialState = ''
-    for (let i = 0; i < 40 && !['pending', 'approved'].includes(trialState); i++) { await sleep(250); trialState = sql("select status from commerce.unit_request where id='" + started.data.request + "'") }
-    assert.ok(['pending', 'approved'].includes(trialState), trialState)
+    // The trial book opens at once; the missing registry answer and the check digit go to the check-after list.
+    assert.equal(started.data.status, 'approved')
+    assert.equal(sql("select role from portal_v2.unit_access where mst='9900003013'"), 'manager')
+    const later = (await staffCall('GET', '/book-reviews/check-later', current, qaPass)).data
+    const trialRow = later.find(r => r.id === started.data.request)
+    assert.ok(trialRow && trialRow.trial && /số kiểm tra/.test(trialRow.verify_note), JSON.stringify(later))
+    assert.ok(later.some(r => r.mst === '9900003011'), 'the paid signup is in the check-after list too')
+    assert.equal((await staffCall('POST', '/book-reviews/' + trialRow.id + '/checked', current, qaPass, { result: 'ok', note: 'x' })).status, 400)
+    assert.equal((await staffCall('POST', '/book-reviews/' + trialRow.id + '/checked', current, qaPass, { result: 'problem', note: 'Tên đơn vị khác với đăng ký thuế' })).status, 200)
+    assert.equal((await staffCall('POST', '/book-reviews/' + trialRow.id + '/checked', current, qaPass, { result: 'ok', note: 'Đã đối chiếu lại' })).status, 409)
+    assert.ok(!(await staffCall('GET', '/book-reviews/check-later', current, qaPass)).data.some(r => r.id === trialRow.id))
+    const trialNotices = (await call('GET', '/portal/notices', { token: trialUser })).data.items
+    assert.ok(trialNotices.some(n => /cần đối chiếu thêm thông tin đơn vị/.test(n.title)), JSON.stringify(trialNotices))
 
     // P15: log out of all devices ends this session too (tokens carry whole seconds, so wait for the next one).
     await sleep(1100)

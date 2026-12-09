@@ -71,7 +71,7 @@ export function financialPosition(rows, form) {
   } else if (form === 'dnn-b01b') {
     amount('221',['211']); amount('222',['214']); amount('151',['133']); amount('511',['411'],-1)
   } else if (form === 'dn-b01') {
-    amount('111',['111','112','113']); amount('151',['133']); amount('222',['211']); amount('223',['2141'])
+    amount('111',['111','112','113']); amount('162',['133']); amount('222',['211']); amount('223',['2141'])
   }
   return result
 }

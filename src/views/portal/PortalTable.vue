@@ -62,6 +62,7 @@
   </main>
 </template>
 <script>
+import { dayRange } from '@/utils/day-range'
 import TablePager from '@/components/TablePager'
 import request from '@/utils/request'
 import { views, columnLabel, isNumericColumn, displayValue, csvCell } from './catalog'
@@ -143,7 +144,7 @@ export default {
           for (const r of data.rows) if (r.status === 'Chênh lệch') lines.push([r.account,r.debit,r.entry_debit,r.credit,r.entry_credit].join(' · '))
           page++
         } while ((page-1)*500 < data.total)
-        await saveWork('reconciliations',{ id:crypto.randomUUID(), version:0,date:dateToday(),title:'Đối chiếu ' + data.from + ' - ' + data.to,
+        await saveWork('reconciliations',{ id:crypto.randomUUID(), version:0,date:dateToday(),title:'Đối chiếu ' + dayRange(data.from, data.to),
           details:{note: data.total + ' tài khoản · ' + lines.length + ' chênh lệch',lines, search:this.applied.search} })
         this.$message.success('Đã lưu vào lịch sử đối chiếu')
       } catch { this.$message.error('Chưa lưu được kết quả đối chiếu.') } finally { this.exporting=false }

@@ -1,6 +1,6 @@
 <template>
   <main class="tb-page">
-    <header class="tb-heading tb-dashboard-heading"><div><h1>Tổng quan</h1><p v-if="scope.mst"><strong class="tb-mst">MST {{ scope.mst }}</strong> · {{ scope.from }} - {{ scope.to }}</p></div><div class="tb-actions"><router-link class="tb-primary" to="/portal/drafts?new=1">Lập chứng từ</router-link><router-link class="tb-secondary" to="/portal/drafts">Tiếp tục bản nháp</router-link></div></header>
+    <header class="tb-heading tb-dashboard-heading"><div><h1>Tổng quan</h1><p v-if="scope.mst"><strong class="tb-mst">MST {{ scope.mst }}</strong> <span class="tb-period">Kỳ {{ dayRange(scope.from, scope.to) }}</span></p></div><div class="tb-actions"><router-link class="tb-primary" to="/portal/drafts?new=1">Lập chứng từ</router-link><router-link class="tb-secondary" to="/portal/drafts">Tiếp tục bản nháp</router-link></div></header>
     <onboarding-checklist />
     <p v-if="error" role="alert" class="tb-notice">Không tải được tổng quan. <button @click="load">Thử lại</button></p>
     <div v-else v-loading="loading" class="tb-stats"><router-link v-for="card in cards" :key="card[0]" :to="card[2]" class="tb-stat"><span>{{ card[1] }}</span><strong>{{ money(metrics[card[0]]) }}</strong></router-link></div>
@@ -26,6 +26,7 @@
   </main>
 </template>
 <script>
+import { dayRange } from '@/utils/day-range'
 import RevenueCostChart from './RevenueCostChart'
 import OnboardingChecklist from './OnboardingChecklist'
 import request from '@/utils/request'
@@ -51,6 +52,7 @@ export default {
     }
   },
   methods: {
+    dayRange,
     money(value) { return displayValue('amount',value) },
     async load() {
       this.error = false

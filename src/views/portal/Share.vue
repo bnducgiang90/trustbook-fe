@@ -2,7 +2,7 @@
   <main class="tb-page"><header class="tb-heading"><h1>Xuất báo cáo & chia sẻ</h1></header>
     <p v-if="error" role="alert" class="tb-notice">{{ error }}</p>
     <template v-if="!$route.query.id">
-      <form class="tb-panel tb-form" @submit.prevent="publish"><label>Bản làm việc đã lưu<select v-model="report" required><option disabled value="">Chọn báo cáo</option><option v-for="r in reports" :key="r.id" :value="r.id">{{ r.title }} · {{ r.details.from }} - {{ r.details.to }}</option></select></label>
+      <form class="tb-panel tb-form" @submit.prevent="publish"><label>Bản làm việc đã lưu<select v-model="report" required><option disabled value="">Chọn báo cáo</option><option v-for="r in reports" :key="r.id" :value="r.id">{{ r.title }} · {{ dayRange(r.details.from, r.details.to) }}</option></select></label>
         <label>Email người nhận<input v-model.trim="recipient" type="email"></label>
         <label>Cho phép xem đến<input v-model="expiry" type="date" required></label><button class="tb-primary" :disabled="busy || !report">Tạo liên kết nội bộ</button></form>
       <p class="tb-help">Gói Partner yêu cầu email người nhận được phân công vào đơn vị. Với gói khác, bỏ trống để chia sẻ trong cùng đơn vị.</p>
@@ -10,12 +10,13 @@
         <div v-for="link in links" :key="link.id" class="tb-listrow"><router-link class="tb-link" :to="{query:{id:link.id}}">{{ link.title }}</router-link><span>{{ link.valid_until }}</span><button @click="copy(link.id)">Sao chép</button><button @click="revoke(link.id)">Thu hồi</button></div>
         <p v-if="!links.length" class="tb-notice">Chưa có liên kết.</p></section>
     </template>
-    <section v-else-if="shared" class="tb-panel"><div class="tb-section"><h2>{{ shared.title }}</h2><button @click="printSheet">In / PDF</button></div><p class="tb-help">{{ shared.details.from }} - {{ shared.details.to }}</p>
+    <section v-else-if="shared" class="tb-panel"><div class="tb-section"><h2>{{ shared.title }}</h2><button @click="printSheet">In / PDF</button></div><p class="tb-help">{{ dayRange(shared.details.from, shared.details.to) }}</p>
       <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th :class="{ numeric: shared.details.lines.some(line => reportLineUnit(shared.details.form, line)) }">Giá trị</th><th>Nguồn</th></tr></thead><tbody><tr v-for="(r,i) in shared.details.lines" :key="i"><td>{{r.code}}</td><td>{{ reportLineLabel(shared.details.form, r) }}</td><td :class="{ numeric: reportLineUnit(shared.details.form, r) }">{{r.value}}</td><td>{{r.source}}</td></tr></tbody></table>
     </section>
   </main>
 </template>
 <script>
+import { dayRange } from '@/utils/day-range'
 import { reportLineLabel, reportLineUnit } from './report-values'
 import request from '@/utils/request'
 import { dateToday, readWork } from './work'
@@ -23,6 +24,7 @@ export default {
   data() { return { error:'', reports:[], links:[], shared:null, report:'', recipient:'', expiry:dateToday(), busy:false } },
   watch: { '$route.fullPath': { immediate:true, handler:'load' } },
   methods: {
+    dayRange,
     reportLineLabel, reportLineUnit,
     async load() {
       this.error=''; this.shared=null
