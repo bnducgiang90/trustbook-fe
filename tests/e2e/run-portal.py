@@ -143,7 +143,7 @@ def main():
             invoice_key = secrets.token_urlsafe(32)
             hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
             run(psql + ['-v', 'app_hash=' + hashed], database, (HERE/'portal-fixture.sql').read_text(encoding='utf-8'))
-            for migration in ['purchase-workflow.sql', 'purchase-ledger.sql','uat-workflow.sql','commerce-v2.sql','commerce-v3.sql','product-v1.sql','catalog-template-tt99.sql','product-v2.sql','product-v3.sql','product-v4.sql']:
+            for migration in ['purchase-workflow.sql', 'purchase-ledger.sql','uat-workflow.sql','commerce-v2.sql','commerce-v3.sql','product-v1.sql','catalog-template-tt99.sql','product-v2.sql','product-v3.sql','product-v4.sql','product-v5.sql']:
                 run(psql, database, (BE/'src/main/resources/db'/migration).read_text(encoding='utf-8'))
             run(psql, database, (HERE/'commerce-fixture.sql').read_text(encoding='utf-8'))
             db.update(url=f'jdbc:postgresql://127.0.0.1:{pg}/postgres', username='qn_test', password=db_password)

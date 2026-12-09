@@ -122,6 +122,14 @@ const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=
     assert.equal(locked.status, 429)
     assert.equal(locked.data.code, 'login_locked')
 
+    // SEC SP-1: a user made through /auth/register keeps no plain text password; the old write paths are gone.
+    const registered = await call('POST', '/auth/register', { token: manager, body: { username: 'sec_sp1_probe', password: crypto.randomBytes(18).toString('base64url'), email: 'sec-sp1@example.invalid', fullname: 'Sec Probe', org_id: 1, org_u_id: 'unused' } })
+    assert.equal(registered.status, 201, JSON.stringify(registered.data))
+    assert.equal(sql("select coalesce(password,'<null>') from public.k_users where username='sec_sp1_probe'"), '')
+    assert.equal(sql("select (hash_password ~ '^\\$2[aby]\\$')::text from public.k_users where username='sec_sp1_probe'"), 'true')
+    assert.equal(sql("select count(*) from public.k_users where coalesce(password,'')<>''"), '0')
+    assert.equal(sql("select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in ('sp_users_insert','sp_user_create_item','update_item','get_categories_by_id')"), '0')
+
     // P8: profile, picture checked by decoding it, served to signed-in users only.
     const profile = await call('PUT', '/account/profile', { token: manager, body: { fullName: '  Kế toán   Kiểm thử ', phone: '0900 000.000', address: '', title: 'Kế toán trưởng' } })
     assert.equal(profile.status, 200, JSON.stringify(profile.data))
