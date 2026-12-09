@@ -4,7 +4,7 @@
     <el-table :data="rows" size="small" empty-text="Đơn chưa có thư">
       <el-table-column label="Mẫu" width="80"><template slot-scope="{row}"><span class="mono">{{ row.template }}</span></template></el-table-column>
       <el-table-column label="Người nhận" min-width="180" prop="recipient" />
-      <el-table-column label="Trạng thái" width="140"><template slot-scope="{row}">{{ STATES[row.state] }}<span v-if="row.resend">, gửi lại</span></template></el-table-column>
+      <el-table-column label="Trạng thái" width="140"><template slot-scope="{row}"><status-text :text="STATES[row.state]" /><span v-if="row.resend">, gửi lại</span></template></el-table-column>
       <el-table-column label="Thời điểm" width="150"><template slot-scope="{row}">{{ time(row.sent_at || row.created_at) }}</template></el-table-column>
     </el-table>
     <div class="mlog-actions">
@@ -16,12 +16,14 @@
 
 <script>
 import request from '@/utils/request'
+import StatusText from '@/components/StatusText'
 
 const STATES = { queued: 'Đang chờ gửi', sent: 'Đã gửi', failed: 'Lỗi', skipped: 'Bỏ qua' }
 const NAMES = { E05: 'Thông tin chuyển khoản', E10: 'Thanh toán thành công', E14: 'Hóa đơn' }
 
 // R5.3.5: mail history of one order and resend of the order, payment and invoice mails.
 export default {
+  components: { StatusText },
   name: 'OrderMailLog',
   props: { orderId: { type: String, required: true }},
   data: () => ({ STATES, NAMES, RESEND: ['E05', 'E10', 'E14'], rows: [], busy: false, error: '' }),

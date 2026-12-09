@@ -35,7 +35,7 @@
     <h3>Lịch sử</h3>
     <el-table :data="data.history" size="small" empty-text="Chưa có lịch sử">
       <el-table-column label="Tài khoản" min-width="200"><template slot-scope="{row}">{{ row.bank_name }} <span class="mono">{{ row.account_no }}</span></template></el-table-column>
-      <el-table-column label="Trạng thái" width="120"><template slot-scope="{row}">{{ { active: 'Đang dùng', proposed: 'Chờ duyệt', retired: 'Đã thay', rejected: 'Bị từ chối' }[row.state] }}</template></el-table-column>
+      <el-table-column label="Trạng thái" width="120"><template slot-scope="{row}"><status-text :text="{ active: 'Đang dùng', proposed: 'Chờ duyệt', retired: 'Đã thay', rejected: 'Bị từ chối' }[row.state]" /></template></el-table-column>
       <el-table-column label="Đề xuất" min-width="150"><template slot-scope="{row}">{{ row.proposed_name }}<br>{{ time(row.created_at) }}</template></el-table-column>
       <el-table-column label="Quyết định" min-width="170"><template slot-scope="{row}">{{ row.decided_name }}<span v-if="row.decision_note"><br>{{ row.decision_note }}</span></template></el-table-column>
     </el-table>
@@ -44,12 +44,14 @@
 
 <script>
 import request from '@/utils/request'
+import StatusText from '@/components/StatusText'
 
 const local = { localErrors: true }
 const blank = () => ({ bin: '', bankName: '', accountNo: '', holder: '', note: '' })
 
 // R2.6: receiving account with two-person approval, the same flow as the plan descriptions.
 export default {
+  components: { StatusText },
   name: 'BankAccounts',
   props: { me: { type: Object, required: true }},
   data: () => ({ data: { active: null, proposed: null, history: [] }, form: blank(), decisionNote: '', busy: false, error: '' }),

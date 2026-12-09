@@ -43,19 +43,19 @@
       <el-table-column label="Ngày mở sổ" width="105" prop="opened" />
       <el-table-column label="Trạng thái" min-width="160">
         <template slot-scope="{row}">
-          <strong>{{ STATES[row.status] }}</strong>
+          <status-text tag="strong" :text="STATES[row.status]" />
           <span v-if="row.assignee_name" class="muted"><br>{{ row.assignee === me.uid ? 'Bạn' : row.assignee_name }} xử lý</span>
           <span class="muted"><br>Gửi {{ time(row.created_at) }}</span>
         </template>
       </el-table-column>
-      <el-table-column min-width="250">
+      <el-table-column label="Thao tác" width="150" align="center">
         <template slot-scope="{row}">
-          <el-button v-if="row.status === 'pending'" size="mini" type="primary" :disabled="busy" @click="take(row)">Nhận xử lý</el-button>
-          <template v-if="['pending', 'in_review'].includes(row.status)">
-            <el-button size="mini" :disabled="busy" @click="$emit('decide', row, true)">Mở sổ</el-button>
-            <el-button size="mini" :disabled="busy" @click="$emit('decide', row, false)">Từ chối</el-button>
-            <el-button size="mini" :disabled="busy" @click="ask(row)">Cần bổ sung</el-button>
-          </template>
+          <span v-if="['pending', 'in_review'].includes(row.status)" class="row-actions">
+            <row-action v-if="row.status === 'pending'" icon="el-icon-s-claim" label="Nhận xử lý" :disabled="busy" @click="take(row)" />
+            <row-action icon="el-icon-circle-check" label="Mở sổ" :disabled="busy" @click="$emit('decide', row, true)" />
+            <row-action icon="el-icon-circle-close" label="Từ chối" tone="danger" :disabled="busy" @click="$emit('decide', row, false)" />
+            <row-action icon="el-icon-document-add" label="Cần bổ sung" :disabled="busy" @click="ask(row)" />
+          </span>
           <span v-else-if="row.status === 'need_info'" class="muted">Chờ khách bổ sung</span>
         </template>
       </el-table-column>
@@ -73,11 +73,13 @@
       </el-table-column>
       <el-table-column label="Bên mua" min-width="160"><template slot-scope="{row}">{{ row.buyer || row.workspace_name }}<span v-if="row.buyer_tax" class="muted"><br>MST {{ row.buyer_tax }}</span></template></el-table-column>
       <el-table-column label="Mở sổ lúc" width="150"><template slot-scope="{row}">{{ time(row.reviewed_at) }}</template></el-table-column>
-      <el-table-column min-width="200">
+      <el-table-column label="Thao tác" width="130" align="center">
         <template slot-scope="{row}">
-          <el-button size="mini" :disabled="busy" @click="lookupLater(row)">Tra cứu lại</el-button>
-          <el-button size="mini" type="primary" :disabled="busy" @click="check(row, 'ok')">Khớp</el-button>
-          <el-button size="mini" :disabled="busy" @click="check(row, 'problem')">Có vấn đề</el-button>
+          <span class="row-actions">
+            <row-action icon="el-icon-refresh" label="Tra cứu lại" :disabled="busy" @click="lookupLater(row)" />
+            <row-action icon="el-icon-check" label="Khớp" :disabled="busy" @click="check(row, 'ok')" />
+            <row-action icon="el-icon-warning-outline" label="Có vấn đề" tone="danger" :disabled="busy" @click="check(row, 'problem')" />
+          </span>
           <p v-if="fresh[row.id]" class="muted">{{ fresh[row.id] }}</p>
         </template>
       </el-table-column>
@@ -106,6 +108,8 @@
 <script>
 import request from '@/utils/request'
 import { openFile } from './files'
+import RowAction from '@/components/RowAction'
+import StatusText from '@/components/StatusText'
 
 const local = { localErrors: true }
 export const STATES = {
@@ -116,6 +120,7 @@ function parse(text, fallback) { try { return text ? JSON.parse(text) : fallback
 
 // Spec P5, R5.3: the legal queue of book requests.
 export default {
+  components: { StatusText, RowAction },
   name: 'BookQueue',
   props: { rows: { type: Array, required: true }, me: { type: Object, required: true }, busy: { type: Boolean, default: false }},
   data: () => ({ STATES, fresh: {}, asking: false, message: '', row: null, later: [], checking: false, result: 'ok', note: '' }),

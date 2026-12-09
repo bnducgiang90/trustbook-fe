@@ -3,8 +3,8 @@
     <section class="tb-panel"><div class="tb-section"><div><h2>API tiếp nhận hóa đơn</h2><p>POST <code>/api/integrations/invoices</code></p></div><router-link class="tb-link" to="/portal/inbox">Hộp thư hóa đơn</router-link></div>
       <form v-if="manager" class="tb-form" @submit.prevent="create"><label>Tên kết nối<input v-model.trim="title" required maxlength="160" placeholder="Tên nhà cung cấp hoặc hệ thống"></label>
         <label>Số ngày hiệu lực<input v-model.number="days" type="number" required min="1" max="365"></label><button class="tb-primary" :disabled="busy">Tạo khóa tiếp nhận</button></form>
-      <el-table :data="connections" empty-text="Chưa có kết nối API"><el-table-column prop="title" label="Hệ thống"/><el-table-column prop="status" label="Trạng thái"/><el-table-column prop="expiry" label="Hạn dùng"/><el-table-column prop="received" label="Hóa đơn mới"/><el-table-column prop="last_received" label="Lần nhận gần nhất" min-width="170"/>
-        <el-table-column v-if="manager"><template slot-scope="{row}"><button v-if="row.status==='Đang nhận'" class="tb-link" @click="revoke(row)">Thu hồi</button></template></el-table-column></el-table>
+      <el-table :data="connections" empty-text="Chưa có kết nối API"><el-table-column prop="title" label="Hệ thống"/><el-table-column label="Trạng thái"><template slot-scope="{row}"><status-text :text="row.status" /></template></el-table-column><el-table-column prop="expiry" label="Hạn dùng"/><el-table-column prop="received" label="Hóa đơn mới"/><el-table-column prop="last_received" label="Lần nhận gần nhất" min-width="170"/>
+        <el-table-column v-if="manager" label="Thao tác" width="84" align="center"><template slot-scope="{row}"><row-action v-if="row.status==='Đang nhận'" icon="el-icon-remove-outline" label="Thu hồi" tone="danger" @click="revoke(row)" /></template></el-table-column></el-table>
     </section>
     <p v-if="error" class="tb-notice" role="alert">{{error}}</p>
     <el-dialog :visible="!!secret" title="Khóa tiếp nhận hóa đơn" width="min(600px,94vw)" @close="secret=''"><p>Khóa chỉ hiển thị một lần. Hệ thống gửi dùng tiêu đề Authorization với giá trị Bearer và khóa này.</p><input aria-label="Khóa tiếp nhận" :value="secret" readonly @focus="$event.target.select()"></el-dialog>
@@ -14,7 +14,10 @@
 <script>
 import request from '@/utils/request'
 import {selectedUnit} from '@/utils/work-unit'
+import RowAction from '@/components/RowAction'
+import StatusText from '@/components/StatusText'
 export default {
+  components: { StatusText, RowAction },
   data(){return {connections:[],manager:false,title:'',days:30,secret:'',error:'',busy:false}},
   created(){this.load()},
   methods:{

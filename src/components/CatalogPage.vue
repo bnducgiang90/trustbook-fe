@@ -72,6 +72,6 @@ export default {
 .catalog-page__filters .tb-keyword-filter input { width: 100%; }
 .catalog-page__count { margin-left: auto; align-self: center; color: var(--tb-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .catalog-page ::v-deep .el-table { border-top: 1px solid var(--tb-line); }
-.catalog-page ::v-deep .catalog-state { font-weight: 600; }
-.catalog-page ::v-deep .catalog-state--off { color: var(--tb-muted); font-weight: 400; }
+.catalog-page ::v-deep .catalog-state { font-weight: 600; color: #13643A; }
+.catalog-page ::v-deep .catalog-state--off { color: #B42318; font-weight: 600; }
 </style>

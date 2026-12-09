@@ -1526,6 +1526,6 @@ export default {
 }
 .toolbar-add:hover:not(:disabled) { background: var(--tb-action-hover); }
 .toolbar-add:disabled { opacity: .5; cursor: default; }
-.catalog-state { font-weight: 600; }
-.catalog-state--off { color: var(--tb-muted); font-weight: 400; }
+.catalog-state { font-weight: 600; color: #13643A; }
+.catalog-state--off { color: #B42318; font-weight: 600; }
 </style>

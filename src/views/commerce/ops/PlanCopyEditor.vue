@@ -62,9 +62,11 @@
                   </td>
                 </template>
                 <td class="copy-row-actions">
-                  <el-button size="mini" :disabled="r === 0" @click="move(group.rows, r, -1)">Lên</el-button>
-                  <el-button size="mini" :disabled="r === group.rows.length - 1" @click="move(group.rows, r, 1)">Xuống</el-button>
-                  <el-button size="mini" :disabled="group.rows.length === 1" @click="group.rows.splice(r, 1)">Xóa</el-button>
+                  <span class="row-actions">
+                    <row-action icon="el-icon-top" label="Lên" :disabled="r === 0" @click="move(group.rows, r, -1)" />
+                    <row-action icon="el-icon-bottom" label="Xuống" :disabled="r === group.rows.length - 1" @click="move(group.rows, r, 1)" />
+                    <row-action icon="el-icon-delete" label="Xóa" tone="danger" :disabled="group.rows.length === 1" @click="group.rows.splice(r, 1)" />
+                  </span>
                 </td>
               </tr>
             </tbody>
@@ -89,7 +91,7 @@
       <h3>Lịch sử phiên bản</h3>
       <el-table :data="history" size="small" empty-text="Chưa có phiên bản">
         <el-table-column label="Phiên bản" prop="version" width="90" />
-        <el-table-column label="Trạng thái" width="120"><template slot-scope="{row}">{{ STATES[row.state] || row.state }}</template></el-table-column>
+        <el-table-column label="Trạng thái" width="120"><template slot-scope="{row}"><status-text :text="STATES[row.state] || row.state" /></template></el-table-column>
         <el-table-column label="Đề xuất" width="150"><template slot-scope="{row}">{{ row.proposed_name || row.proposed_by }}</template></el-table-column>
         <el-table-column label="Quyết định" width="150"><template slot-scope="{row}">{{ row.decided_name || row.decided_by }}</template></el-table-column>
         <el-table-column label="Lúc" width="160"><template slot-scope="{row}">{{ time(row.decided_at || row.created_at) }}</template></el-table-column>
@@ -107,6 +109,8 @@ import { contentOf } from '@/views/commerce/site/planCopy'
 import { loadCatalog } from '@/views/commerce/site/catalog'
 // Site tokens are scoped under .tb-site, so the preview looks the same as on the pricing page.
 import '@/views/commerce/site/site.scss'
+import RowAction from '@/components/RowAction'
+import StatusText from '@/components/StatusText'
 
 const local = { localErrors: true }
 const KINDS = { text: 'Mô tả', inc: 'Bao gồm', quote: 'Hạn mức hoặc báo giá', no: 'Chưa cung cấp', pending: 'Chưa chốt' }
@@ -114,7 +118,7 @@ const STATES = { proposed: 'Chờ duyệt', published: 'Đang hiển thị', sup
 
 export default {
   name: 'PlanCopyEditor',
-  components: { CompareTable },
+  components: { StatusText, RowAction, CompareTable },
   props: { me: { type: Object, required: true }},
   data: () => ({ KINDS, STATES, published: null, proposed: null, history: [], draft: null, note: '', preview: '', busy: false, offers: {} }),
   created() {

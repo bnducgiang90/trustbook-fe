@@ -112,7 +112,7 @@
             </template>
           </div>
         </details>
-        <div class="section-tabs" aria-label="Phần chứng từ">
+        <div class="section-tabs tb-tabbar" aria-label="Phần chứng từ">
           <button v-for="s in tabs" :key="s" type="button" :aria-pressed="tab === s" @click="switchTab(s)">
             {{ sections[s][0] }}
           </button>
@@ -1093,28 +1093,7 @@ export default {
   font-size: 13px;
   color: var(--tb-muted);
 }
-.section-tabs {
-  border-bottom: 1px solid var(--tb-line);
-}
-/* Section tabs: text tabs closed by an ink rule, like the tabs of a ledger. */
-.voucher .section-tabs button {
-  margin-bottom: -1px;
-  padding: 10px 16px 9px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--tb-muted);
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-}
-.voucher .section-tabs button:hover { color: var(--tb-link); }
-.voucher .section-tabs [aria-pressed='true'] {
-  background: transparent;
-  color: var(--tb-link);
-  border-bottom-color: var(--tb-link);
-}
+/* Section tabs: global brand tabs (.tb-tabbar in styles/portal.scss). */
 .grid-head h2 { margin: 0; }
 .grid-count { margin: 4px 0 0; font-size: 13px; color: var(--tb-muted); }
 .grid-actions {

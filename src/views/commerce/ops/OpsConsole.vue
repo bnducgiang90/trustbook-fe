@@ -39,13 +39,13 @@
                   <template slot-scope="{row}">
                     <div v-if="row.case_id" class="case">
                       <p>{{ row.case_action==='allocate' ? 'Đề xuất ghi vào đơn ' + row.case_code : 'Đề xuất hoàn tiền' }}. Căn cứ: {{ row.case_evidence }}</p>
-                      <template v-if="me.canApprove && row.case_by !== me.uid">
-                        <el-button size="mini" type="primary" :disabled="busy" @click="decideReceipt(row.case_id, true)">Duyệt</el-button>
-                        <el-button size="mini" :disabled="busy" @click="decideReceipt(row.case_id, false)">Từ chối</el-button>
-                      </template>
+                      <span v-if="me.canApprove && row.case_by !== me.uid" class="row-actions">
+                        <row-action icon="el-icon-circle-check" label="Duyệt" :disabled="busy" @click="decideReceipt(row.case_id, true)" />
+                        <row-action icon="el-icon-circle-close" label="Từ chối" tone="danger" :disabled="busy" @click="decideReceipt(row.case_id, false)" />
+                      </span>
                       <span v-else class="muted">Chờ người khác duyệt</span>
                     </div>
-                    <el-button v-else size="mini" :disabled="busy" @click="openProposal(row)">Đề xuất xử lý</el-button>
+                    <row-action v-else icon="el-icon-edit-outline" label="Đề xuất xử lý" :disabled="busy" @click="openProposal(row)" />
                   </template>
                 </el-table-column>
               </el-table>
@@ -62,13 +62,13 @@
             <el-table-column label="Hiệu lực" width="150"><template slot-scope="{row}">{{ row.effective_at ? time(row.effective_at) : 'Ngay khi đủ tiền' }}</template></el-table-column>
             <el-table-column label="Tình trạng" min-width="200">
               <template slot-scope="{row}">
-                <span v-if="row.recovery_hold">Chờ xác nhận khôi phục dữ liệu</span>
-                <span v-else-if="isLate(row.paid_at, target('activations'))" class="late">Chậm {{ ageText(minutesSince(row.paid_at)) }}</span>
-                <span v-else>Đang chờ</span>
+                <status-text v-if="row.recovery_hold" text="Chờ xác nhận khôi phục dữ liệu" />
+                <status-text v-else-if="isLate(row.paid_at, target('activations'))" class="late" :text="'Chậm ' + ageText(minutesSince(row.paid_at))" />
+                <status-text v-else text="Đang chờ" />
                 <p v-if="retryMessage[row.id]" class="muted">{{ retryMessage[row.id] }}</p>
               </template>
             </el-table-column>
-            <el-table-column width="110"><template slot-scope="{row}"><el-button size="mini" :disabled="busy" @click="retry(row.id)">Thử lại</el-button></template></el-table-column>
+            <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{row}"><row-action icon="el-icon-refresh-right" label="Thử lại" :disabled="busy" @click="retry(row.id)" /></template></el-table-column>
           </el-table>
         </el-tab-pane>
 
@@ -82,15 +82,17 @@
             <el-table-column label="Chờ từ" width="150"><template slot-scope="{row}">{{ time(row.created_at) }}</template></el-table-column>
             <el-table-column label="Trạng thái" min-width="190">
               <template slot-scope="{row}">
-                <span v-if="row.state==='issued'">Đã ghi nhận {{ row.series }} số {{ row.number }}<br><span class="muted">{{ row.issued_by_name }}, {{ time(row.recorded_at) }}</span></span>
-                <span v-else :class="{late: row.state==='error'}">{{ row.state==='error' ? 'Nhà cung cấp báo lỗi' : 'Đang chờ phát hành' }}</span>
+                <span v-if="row.state==='issued'"><status-text :text="'Đã ghi nhận ' + row.series + ' số ' + row.number" /><br><span class="muted">{{ row.issued_by_name }}, {{ time(row.recorded_at) }}</span></span>
+                <status-text v-else :text="row.state==='error' ? 'Nhà cung cấp báo lỗi' : 'Đang chờ phát hành'" />
               </template>
             </el-table-column>
-            <el-table-column min-width="220">
+            <el-table-column label="Thao tác" width="110" align="center">
               <template slot-scope="{row}">
-                <el-button v-if="row.state==='issued'" size="mini" :disabled="busy" @click="issuing=row">Sửa</el-button>
-                <el-button v-else size="mini" type="primary" :disabled="busy" data-testid="invoice-issue" @click="issuing=row">Ghi nhận đã phát hành</el-button>
-                <el-button v-if="row.state==='error'" size="mini" :disabled="busy" @click="requeue(row.order_id)">Gửi lại</el-button>
+                <span class="row-actions">
+                  <row-action v-if="row.state==='issued'" icon="el-icon-edit" label="Sửa" :disabled="busy" @click="issuing=row" />
+                  <row-action v-else icon="el-icon-document-checked" label="Ghi nhận đã phát hành" :disabled="busy" data-testid="invoice-issue" @click="issuing=row" />
+                  <row-action v-if="row.state==='error'" icon="el-icon-message" label="Gửi lại" :disabled="busy" @click="requeue(row.order_id)" />
+                </span>
               </template>
             </el-table-column>
           </el-table>
@@ -102,18 +104,20 @@
             <el-table-column label="Loại" width="150"><template slot-scope="{row}">{{ REQUEST_KINDS[row.kind] || row.kind }}</template></el-table-column>
             <el-table-column label="Khách" min-width="180"><template slot-scope="{row}">{{ row.workspace_name || 'Khách chưa đăng ký' }}<br>{{ row.email }}<span v-if="row.plan">, gói {{ row.plan }}</span></template></el-table-column>
             <el-table-column label="Nội dung" prop="description" min-width="220" />
-            <el-table-column label="Trạng thái" width="110"><template slot-scope="{row}">{{ row.state==='open' ? 'Mới' : 'Đang xử lý' }}</template></el-table-column>
-            <el-table-column label="Xử lý" min-width="240">
+            <el-table-column label="Trạng thái" width="110"><template slot-scope="{row}"><status-text :text="row.state==='open' ? 'Mới' : 'Đang xử lý'" /></template></el-table-column>
+            <el-table-column label="Thao tác" width="110" align="center">
               <template slot-scope="{row}">
-                <el-button v-if="row.state==='open'" size="mini" :disabled="busy" @click="step(row, 'working')">Nhận xử lý</el-button>
-                <template v-else-if="row.kind==='retention'">
-                  <el-button v-if="can('legal')" size="mini" :disabled="busy" @click="openRecover(row)">Xác nhận khôi phục</el-button>
-                </template>
-                <template v-else-if="row.kind==='handover'">
-                  <el-button v-if="can('legal')" size="mini" :disabled="busy" @click="openHandover(row)">Bàn giao sổ</el-button>
-                </template>
-                <el-button v-else size="mini" :disabled="busy" @click="openResolve(row)">Đóng yêu cầu</el-button>
-                <el-button v-if="row.kind==='change' && row.workspace && can('sales')" size="mini" :disabled="busy" @click="openQuote(row)">Lập báo giá</el-button>
+                <span class="row-actions">
+                  <row-action v-if="row.state==='open'" icon="el-icon-s-claim" label="Nhận xử lý" :disabled="busy" @click="step(row, 'working')" />
+                  <template v-else-if="row.kind==='retention'">
+                    <row-action v-if="can('legal')" icon="el-icon-refresh-left" label="Xác nhận khôi phục" :disabled="busy" @click="openRecover(row)" />
+                  </template>
+                  <template v-else-if="row.kind==='handover'">
+                    <row-action v-if="can('legal')" icon="el-icon-s-promotion" label="Bàn giao sổ" :disabled="busy" @click="openHandover(row)" />
+                  </template>
+                  <row-action v-else icon="el-icon-folder-checked" label="Đóng yêu cầu" :disabled="busy" @click="openResolve(row)" />
+                  <row-action v-if="row.kind==='change' && row.workspace && can('sales')" icon="el-icon-tickets" label="Lập báo giá" :disabled="busy" @click="openQuote(row)" />
+                </span>
               </template>
             </el-table-column>
           </el-table>
@@ -130,12 +134,14 @@
             <el-table-column label="Không gian" prop="workspace_name" min-width="160" />
             <el-table-column label="Nội dung" min-width="200"><template slot-scope="{row}">{{ row.kind==='addon' ? 'Mua thêm' : 'Đổi gói' }} {{ row.from_plan }} sang {{ row.to_plan }}, {{ row.units }} đơn vị, {{ row.seats }} người dùng</template></el-table-column>
             <el-table-column label="Tổng" width="120" align="right"><template slot-scope="{row}"><span class="num">{{ money(row.total) }}</span></template></el-table-column>
-            <el-table-column label="Trạng thái" width="120"><template slot-scope="{row}">{{ QUOTE_STATES[row.state] }}</template></el-table-column>
-            <el-table-column min-width="170">
+            <el-table-column label="Trạng thái" width="120"><template slot-scope="{row}"><status-text :text="QUOTE_STATES[row.state]" /></template></el-table-column>
+            <el-table-column label="Thao tác" width="150" align="center">
               <template slot-scope="{row}">
-                <el-button v-if="row.state==='draft' && can('sales_approver') && row.prepared_by !== me.uid" size="mini" type="primary" :disabled="busy" @click="quoteAction(row.id, 'approve')">Duyệt và gửi</el-button>
-                <span v-else-if="row.state==='draft'" class="muted">Chờ người khác duyệt</span>
-                <el-button v-if="['draft','sent'].includes(row.state) && can('sales')" size="mini" :disabled="busy" @click="quoteAction(row.id, 'withdraw')">Rút</el-button>
+                <span class="row-actions">
+                  <row-action v-if="row.state==='draft' && can('sales_approver') && row.prepared_by !== me.uid" icon="el-icon-s-promotion" label="Duyệt và gửi" :disabled="busy" @click="quoteAction(row.id, 'approve')" />
+                  <span v-else-if="row.state==='draft'" class="muted">Chờ người khác duyệt</span>
+                  <row-action v-if="['draft','sent'].includes(row.state) && can('sales')" icon="el-icon-back" label="Rút" tone="danger" :disabled="busy" @click="quoteAction(row.id, 'withdraw')" />
+                </span>
               </template>
             </el-table-column>
           </el-table>
@@ -247,6 +253,8 @@ import StaffBell from './StaffBell'
 import BookQueue from './BookQueue'
 import StaffMembers from './StaffMembers'
 import CustomerLookup from './CustomerLookup'
+import RowAction from '@/components/RowAction'
+import StatusText from '@/components/StatusText'
 
 const local = { localErrors: true }
 const QUOTE_STATES = { draft: 'Nháp', sent: 'Đã gửi khách', accepted: 'Khách đã chấp thuận', expired: 'Hết hạn', withdrawn: 'Đã rút' }
@@ -268,7 +276,7 @@ const blank = () => ({ open: false, kind: '', title: '', submit: '', noteLabel: 
 
 export default {
   name: 'OpsConsole',
-  components: { PlanCopyEditor, MailTemplates, PaymentsTab, BankAccounts, UnitAdmins, OrderMailLog, IssueInvoiceDialog, StaffBell, BookQueue, StaffMembers, CustomerLookup },
+  components: { StatusText, RowAction, PlanCopyEditor, MailTemplates, PaymentsTab, BankAccounts, UnitAdmins, OrderMailLog, IssueInvoiceDialog, StaffBell, BookQueue, StaffMembers, CustomerLookup },
   props: { staff: { type: Object, default: null }},
   data() {
     return { QUEUES, REQUEST_KINDS, QUOTE_STATES, PLANS, me: this.staff, denied: false, error: '', busy: false, tab: tabFor(this.$route.query.tab), paymentsCount: 0,
@@ -399,20 +407,5 @@ export default {
 .tab-help { margin: 0 0 10px; color: #3D4659; font-size: 13px; }
 .reason { margin: 6px 0 0; line-height: 1.5; }
 .quote-line { display: grid; grid-template-columns: 1fr 150px 120px; gap: 6px; margin-bottom: 6px; }
-/* The tab row is the console's main navigation. Like the sidebar, the open tab is an ink-blue fill with a seal-orange rule. */
-.ops-tabs ::v-deep > .el-tabs__header { margin: 0 0 18px; background: #E8ECF5; border: 1px solid #D5DAE5; border-radius: 4px; padding: 4px; }
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__nav-wrap { margin-bottom: 0; }
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__nav-wrap::after,
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__active-bar { display: none; }
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top,
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top:nth-child(2),
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top:last-child {
-  height: 42px; line-height: 42px; padding: 0 18px; margin-right: 4px; border-radius: 4px;
-  font-size: 15px; font-weight: 500; color: #13235A;
-}
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top:hover { background: #fff; color: #1B2E6E; }
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top.is-active {
-  background: #1B2E6E; color: #fff; font-weight: 700; box-shadow: inset 0 -3px 0 #EF5A24;
-}
-.ops-tabs ::v-deep > .el-tabs__header .el-tabs__item.is-top:focus-visible { outline: 2px solid #EF5A24; outline-offset: 1px; }
+/* Tab row: global brand tabs in styles/portal.scss. */
 </style>

@@ -7,17 +7,17 @@
     <p class="tb-help">Tháng đã khóa không nhận thêm, sửa hay xóa chứng từ có ngày trong tháng, ở mọi màn nhập. Chỉ quản trị đơn vị khóa và mở khóa được. Mở khóa cần ghi lý do.</p>
     <section class="tb-panel">
       <table class="tb-grid" data-testid="book-periods">
-        <thead><tr><th>Tháng</th><th class="numeric">Chứng từ</th><th>Trạng thái</th><th>Người khóa</th><th /></tr></thead>
+        <thead><tr><th>Tháng</th><th class="numeric">Chứng từ</th><th>Trạng thái</th><th>Người khóa</th><th class="bp-act">Thao tác</th></tr></thead>
         <tbody>
           <tr v-for="m in months" :key="m.month" :data-month="m.month.slice(0, 7)">
             <td>Tháng {{ Number(m.month.slice(5, 7)) }}/{{ m.month.slice(0, 4) }}</td>
             <td class="numeric">{{ m.vouchers }}</td>
-            <td><span :class="['bp-state', m.locked_at ? 'is-locked' : 'is-open']">{{ m.locked_at ? 'Đã khóa sổ' : 'Đang mở' }}</span></td>
+            <td><status-text :class="['bp-state', m.locked_at ? 'is-locked' : 'is-open']" :text="m.locked_at ? 'Đã khóa sổ' : 'Đang mở'" /></td>
             <td>{{ m.locked_at ? m.locked_by + ', ' + time(m.locked_at) : '' }}</td>
             <td class="bp-act">
               <template v-if="manager">
-                <button v-if="!m.locked_at" type="button" class="tb-secondary" :disabled="busy || future(m)" @click="lock(m)">Khóa sổ</button>
-                <button v-else type="button" class="tb-secondary" :disabled="busy" @click="ask(m)">Mở khóa</button>
+                <row-action v-if="!m.locked_at" icon="el-icon-lock" label="Khóa sổ" :disabled="busy || future(m)" @click="lock(m)" />
+                <row-action v-else icon="el-icon-unlock" label="Mở khóa" :disabled="busy" @click="ask(m)" />
               </template>
             </td>
           </tr>
@@ -42,10 +42,13 @@
 
 <script>
 import request from '@/utils/request'
+import RowAction from '@/components/RowAction'
+import StatusText from '@/components/StatusText'
 const local = { localErrors: true }
 
 // Spec P12: monthly lock of the books for the selected unit.
 export default {
+  components: { StatusText, RowAction },
   name: 'BookPeriods',
   data: () => ({ year: new Date().getFullYear(), months: [], log: [], manager: false, busy: false, error: '', opening: null, reason: '' }),
   computed: {
@@ -85,8 +88,6 @@ export default {
 <style scoped>
 .tb-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bp-year select { margin-left: 8px; min-height: 36px; }
-.bp-state.is-locked { font-weight: 700; color: var(--tb-ink); }
-.bp-state.is-open { color: var(--tb-muted); }
 .bp-act { text-align: right; }
 .bp-log { margin: 0; padding: 8px 20px 14px; list-style: none; }
 .bp-log li { padding: 6px 0; border-bottom: 1px solid var(--tb-line); }

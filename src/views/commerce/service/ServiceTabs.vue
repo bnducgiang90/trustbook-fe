@@ -41,6 +41,4 @@ export default {
 </script>
 
 <style scoped>
-.svc-tabs ::v-deep .el-tabs__item { font-size: 15px; font-weight: 600; height: 46px; line-height: 46px; }
-.svc-tabs ::v-deep .el-tabs__nav-wrap::after { height: 1px; background: var(--tb-line); }
 </style>

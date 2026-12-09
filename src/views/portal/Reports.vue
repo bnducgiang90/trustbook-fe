@@ -18,7 +18,7 @@
           <textarea v-if="template.kind==='notes'" v-model="line.value" :aria-label="reportLineLabel(sheet.details.form, line)" @input="line.source='Nhập tay'" />
           <input v-else v-model="line.value" :aria-label="reportLineLabel(sheet.details.form, line)" :placeholder="line.source === 'Tiêu đề' ? '' : 'Chưa có số liệu'" :readonly="!['Chưa nhập','Nhập tay'].includes(line.source)" :disabled="line.source === 'Tiêu đề'" @input="line.source='Nhập tay'">
           <span class="tb-print-value">{{line.value}}</span>
-        </td><td><router-link v-if="mappedAccount(line)" class="tb-link" :to="{path:'/portal/trial',query:{ref:mappedAccount(line),from:sheet.details.from,to:sheet.details.to}}">{{ line.source }}</router-link><router-link v-else-if="!['Chưa nhập','Nhập tay','Tiêu đề'].includes(line.source)" class="tb-link" :to="sourceLink">{{ line.source }}</router-link><template v-else>{{ line.source }}</template> <button v-if="template.kind!=='notes' && line.source!=='Tiêu đề'" type="button" class="tb-link" @click="selectSource(line)">Lấy từ sổ</button></td></tr>
+        </td><td><router-link v-if="mappedAccount(line)" class="tb-link" :to="{path:'/portal/trial',query:{ref:mappedAccount(line),from:sheet.details.from,to:sheet.details.to}}">{{ line.source }}</router-link><router-link v-else-if="!['Chưa nhập','Nhập tay','Tiêu đề'].includes(line.source)" class="tb-link" :to="sourceLink">{{ line.source }}</router-link><template v-else>{{ line.source }}</template> <row-action v-if="template.kind!=='notes' && line.source!=='Tiêu đề'" icon="el-icon-download" label="Lấy từ sổ" @click="selectSource(line)" /></td></tr>
       </tbody></table>
     </section>
     <el-dialog title="Lấy chỉ tiêu từ sổ tài khoản" :visible.sync="mapping" width="min(520px,94vw)">
@@ -45,11 +45,12 @@ import OpeningWarning from './OpeningWarning'
 import { dateToday, readWork, saveWork, saveFailure } from './work'
 import { reportLineLabel, reportLineUnit, incomeStatement, financialPosition, directCashFlow } from './report-values'
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
+import RowAction from '@/components/RowAction'
 
 let sourceReturn = null
 export default {
   name: 'ReportForms',
-  components: { OpeningWarning },
+  components: { RowAction, OpeningWarning },
   props: { tax: Boolean },
   data() { return { selected: '', start: '', end: '', scope: '', records: [], sheet: null, busy: false, error: '', revision: 0,
     filterForm:'', filterDate:'', filterState:'', mapping:false, mappedLine:null, account:'', metric:'closing', reverse:false, cashMethod:'direct' } },

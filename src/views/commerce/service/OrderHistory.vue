@@ -12,7 +12,7 @@
           <td data-label="Mã đơn"><span class="mono">{{ o.transfer_code }}</span></td>
           <td data-label="Gói và chu kỳ">{{ orderTitle(o) }}</td>
           <td data-label="Số tiền" class="num">{{ money(o.total) }}</td>
-          <td data-label="Trạng thái"><span :class="'svc-state svc-state--' + o.state">{{ stateText(o) }}</span></td>
+          <td data-label="Trạng thái"><status-text :class="'svc-state svc-state--' + o.state" :text="stateText(o)" /></td>
           <td data-label="Ngày tạo">{{ date(o.accepted_at) }}</td>
         </tr>
       </tbody>
@@ -22,9 +22,11 @@
 
 <script>
 import { ORDER_STATES, date, money, orderTitle } from './format'
+import StatusText from '@/components/StatusText'
 
 // R7.6: orders as a table; on a phone each row becomes a card. A row opens the order detail.
 export default {
+  components: { StatusText },
   name: 'OrderHistory',
   props: { orders: { type: Array, required: true }, highlight: { type: String, default: '' }},
   methods: {

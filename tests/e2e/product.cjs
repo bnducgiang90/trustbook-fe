@@ -247,9 +247,18 @@ const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=
     const noPass = await call('GET', '/commerce/ops/quotes', { token: current })
     assert.equal(noPass.status, 403)
     assert.equal(noPass.data.message, 'staff_code')
+    assert.equal((await call('POST', '/commerce/ops/verify/code', { token: current, body: { email: 'not-an-email' } })).status, 400)
     assert.equal((await call('POST', '/commerce/ops/verify/code', { token: current, body: {} })).status, 200)
-    const staffCode = (await waitMail(mails, 'qa@example.invalid', /vào khu nội bộ TrustBook/)).match(/(?<!\d)\d{6}(?!\d)/)[0]
-    assert.equal((await call('POST', '/commerce/ops/verify', { token: current, body: { code: staffCode === '000000' ? '111111' : '000000' } })).status, 400)
+    const firstCode = (await waitMail(mails, 'qa@example.invalid', /vào khu nội bộ TrustBook/)).match(/(?<!\d)\d{6}(?!\d)/)[0]
+    // PO 2026-12-09: the code may go to another address; the account email is told and the change is logged.
+    const elsewhere = await call('POST', '/commerce/ops/verify/code', { token: current, body: { email: 'qa-other@example.invalid' } })
+    assert.equal(elsewhere.status, 200, JSON.stringify(elsewhere.data))
+    assert.equal(elsewhere.data.sentTo, 'q***@example.invalid')
+    const staffCode = (await waitMail(mails, 'qa-other@example.invalid', /vào khu nội bộ TrustBook/)).match(/(?<!\d)\d{6}(?!\d)/)[0]
+    await waitMail(mails, 'qa@example.invalid', /vừa được gửi tới q\*\*\*@example\.invalid/)
+    assert.equal(sql("select detail->>'to' from commerce.ops_log where actor='" + qaId + "' and action='staff.code.elsewhere' order by at desc limit 1"), 'qa-other@example.invalid')
+    const staleCode = firstCode !== staffCode ? firstCode : (staffCode === '000000' ? '111111' : '000000')
+    assert.equal((await call('POST', '/commerce/ops/verify', { token: current, body: { code: staleCode } })).status, 400)
     const entered = await call('POST', '/commerce/ops/verify', { token: current, body: { code: staffCode } })
     assert.equal(entered.status, 200, JSON.stringify(entered.data))
     const qaPass = entered.data.pass

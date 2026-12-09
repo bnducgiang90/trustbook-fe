@@ -2,7 +2,7 @@
   <main class="tb-page sample">
     <header class="tb-heading"><h1>Đơn vị mẫu</h1></header>
     <p class="sample-note" role="note"><strong>{{ SAMPLE.name }}.</strong> Sổ chỉ đọc, tháng {{ SAMPLE.month }}. Số liệu là giả, dùng để xem trước cách TrustBook ghi sổ và lập báo cáo. Không có nút ghi hay sửa trên trang này.</p>
-    <div class="sample-tabs" role="tablist" aria-label="Phần xem">
+    <div class="sample-tabs tb-tabbar" role="tablist" aria-label="Phần xem">
       <button v-for="t in tabs" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key ? 'true' : 'false'" :class="{ 'is-on': tab === t.key }" @click="tab = t.key">{{ t.label }}</button>
     </div>
 
@@ -69,9 +69,7 @@ export default {
 
 <style scoped>
 .sample-note { padding: 12px 16px; border: 1px solid var(--tb-line); border-left: 3px solid var(--tb-seal); background: var(--tb-surface); line-height: 1.6; }
-.sample-tabs { display: flex; flex-wrap: wrap; margin: 12px 0; border-bottom: 1px solid var(--tb-line); }
-.sample-tabs button { padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-weight: 600; color: var(--tb-muted); cursor: pointer; }
-.sample-tabs button.is-on { color: var(--tb-brand); border-bottom-color: var(--tb-seal); }
+.sample-tabs { margin: 12px 0; }
 .sample-wrap { overflow-x: auto; }
 .sample-wrap table { min-width: 720px; }
 .sample-wrap th, .sample-wrap td.numeric, .sample-wrap td:first-child { white-space: nowrap; overflow-wrap: normal; }

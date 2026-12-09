@@ -23,7 +23,12 @@
         <h1 id="staff-code-title">Xác nhận vào khu nội bộ</h1>
         <p>Mỗi {{ me.passHours || 12 }} giờ, khu nội bộ cần một mã gửi tới email của bạn. Mã có hiệu lực 10 phút.</p>
         <p v-if="error" class="staff-error" role="alert">{{ error }}</p>
-        <button v-if="!sentTo" type="button" class="tb-primary" :disabled="busy" @click="sendCode">Gửi mã tới email</button>
+        <form v-if="!sentTo" class="staff-code" @submit.prevent="sendCode">
+          <label for="staff-code-email">Email nhận mã</label>
+          <input id="staff-code-email" v-model.trim="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="staff-code-email-hint">
+          <p id="staff-code-email-hint" class="staff-hint">Mặc định là email của tài khoản. Nếu gửi tới email khác, TrustBook báo cho email tài khoản biết.</p>
+          <button class="tb-primary" :disabled="busy">Gửi mã tới email</button>
+        </form>
         <form v-else class="staff-code" @submit.prevent="verify">
           <p>Mã gồm 6 chữ số đã gửi tới {{ sentTo }}.</p>
           <label for="staff-code-input">Mã xác nhận</label>
@@ -31,6 +36,7 @@
           <div class="staff-actions">
             <button class="tb-primary" :disabled="busy">Vào khu nội bộ</button>
             <button type="button" class="tb-link" :disabled="busy" @click="sendCode">Gửi lại mã</button>
+            <button type="button" class="tb-link" :disabled="busy" @click="changeEmail">Đổi email nhận mã</button>
           </div>
         </form>
       </section>
@@ -52,7 +58,7 @@ const local = { localErrors: true }
 export default {
   name: 'StaffArea',
   components: { OpsConsole, UserAvatar },
-  data() { return { loading: true, denied: false, me: null, busy: false, error: '', sentTo: '', code: '', profile } },
+  data() { return { loading: true, denied: false, me: null, busy: false, error: '', sentTo: '', code: '', email: '', profile } },
   computed: { person() { return displayName(this.profile.data) || (this.me && this.me.name) || '' } },
   created() {
     loadProfile().catch(() => {})
@@ -63,14 +69,15 @@ export default {
   methods: {
     async load() {
       this.loading = true
-      try { this.me = await request.get('/commerce/ops/me', local) } catch (e) { this.denied = true } finally { this.loading = false }
+      try { this.me = await request.get('/commerce/ops/me', local); if (!this.email) this.email = this.me.email || '' } catch (e) { this.denied = true } finally { this.loading = false }
     },
     expired() { if (this.me && this.me.verified) { this.me = { ...this.me, verified: false }; this.sentTo = ''; this.code = '' } },
     message(e, fallback) { return (e.response && e.response.data && e.response.data.message) || fallback },
     async sendCode() {
       this.busy = true; this.error = ''
-      try { this.sentTo = (await request.post('/commerce/ops/verify/code', {}, local)).sentTo; this.code = '' } catch (e) { this.error = this.message(e, 'Chưa gửi được mã. Thử lại sau ít phút.') } finally { this.busy = false }
+      try { this.sentTo = (await request.post('/commerce/ops/verify/code', this.email ? { email: this.email } : {}, local)).sentTo; this.code = '' } catch (e) { this.error = this.message(e, 'Chưa gửi được mã. Thử lại sau ít phút.') } finally { this.busy = false }
     },
+    changeEmail() { this.sentTo = ''; this.code = ''; this.error = '' },
     async verify() {
       this.busy = true; this.error = ''
       try {
@@ -105,6 +112,8 @@ export default {
 .staff-gate h1 { margin: 0 0 10px; font-size: 22px; color: #1B2E6E; }
 .staff-gate p { margin: 0 0 14px; line-height: 1.55; }
 .staff-code label { display: block; margin-bottom: 6px; font-weight: 600; }
+.staff-hint { margin: 6px 0 14px !important; color: #475467; font-size: 13px; }
+#staff-code-email { letter-spacing: normal; font-size: 16px; }
 .staff-code input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #A9B1C2; border-radius: 6px; font: inherit; font-size: 20px; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
 .staff-actions { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .staff-error { color: #B42318; font-weight: 600; }

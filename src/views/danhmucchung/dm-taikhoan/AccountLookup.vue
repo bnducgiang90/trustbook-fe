@@ -48,7 +48,7 @@
             </template>
           </el-table-column>
           <el-table-column label="Trạng thái" width="145">
-            <template slot-scope="{ row }">{{ status(row.trang_thai) }}</template>
+            <template slot-scope="{ row }"><status-text :text="status(row.trang_thai)" /></template>
           </el-table-column>
         </el-table>
         <table-pager v-if="matches.length > pageSize" :page="page" :page-size="pageSize" :total="matches.length" @change="page = $event" />
@@ -93,6 +93,7 @@ import { delegatedUnit } from '@/utils/work-unit'
 import AccountForm from './components/AccountForm'
 import TemplateAccounts from './TemplateAccounts'
 import CatalogTransfer from '@/components/CatalogTransfer'
+import StatusText from '@/components/StatusText'
 
 function normalize(value) {
   return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim()
@@ -100,7 +101,7 @@ function normalize(value) {
 
 export default {
   name: 'AccountLookup',
-  components: { TablePager, AccountForm, TemplateAccounts, CatalogTransfer },
+  components: { StatusText, TablePager, AccountForm, TemplateAccounts, CatalogTransfer },
   data() {
     return {
       mst: '', accounts: [], query: '', page: 1, pageSize: 20, tree:false, creating:false,

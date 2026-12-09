@@ -9,6 +9,9 @@ import { parseAmount, TABS } from '@/views/portal/OpeningBalances.vue'
 import { pairChanges, FIELDS } from '@/views/nhapchungtu/VoucherHistory.vue'
 import { TOPICS, topicFor } from '@/views/help/topics'
 import { SAMPLE, trialBalance, income } from '@/views/help/sample'
+import RowAction from '@/components/RowAction.vue'
+import StaffArea from '@/views/commerce/ops/StaffArea.vue'
+import { statusTone } from '@/utils/status-tone'
 
 jest.mock('@/utils/request', () => ({ get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() }))
 
@@ -175,5 +178,76 @@ describe('Mở sổ trước, đối chiếu sau', () => {
     wrapper.vm.unitMst = '5701750144'
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="mst-warning"]').exists()).toBe(false)
+  })
+})
+
+describe('Thao tác trên dòng dạng icon', () => {
+  test('nút icon giữ tên thao tác cho trình đọc màn hình và tooltip', async() => {
+    const wrapper = mount(RowAction, { propsData: { icon: 'el-icon-edit', label: 'Sửa' }, attrs: { 'data-testid': 'x' } })
+    const button = wrapper.find('button')
+    expect(button.attributes('aria-label')).toBe('Sửa')
+    expect(button.attributes('title')).toBe('Sửa')
+    expect(button.attributes('data-testid')).toBe('x')
+    expect(button.find('i.el-icon-edit').exists()).toBe(true)
+    expect(button.text()).toBe('')
+    await button.trigger('click')
+    expect(wrapper.emitted().click).toHaveLength(1)
+  })
+
+  test('các bảng chính không còn nút chữ trong cột thao tác', () => {
+    const read = f => fs.readFileSync(path.join(__dirname, '../../../src', f), 'utf8')
+    for (const [file, labels] of [
+      ['views/portal/PortalTable.vue', ['>Chi tiết<']],
+      ['views/portal/Units.vue', ['>Thu hồi quyền<', "'Áp dụng'}}"]],
+      ['views/commerce/ops/BookQueue.vue', ['>Khớp<', '>Mở sổ<']],
+      ['views/commerce/ops/PaymentsTab.vue', ['>Ghi nhận<', '>Xem và duyệt<']],
+      ['components/TableData/index.vue', ['>Sửa</el-button']]
+    ]) for (const label of labels) expect(read(file)).not.toContain(label)
+  })
+})
+
+describe('Email nhận mã khu nội bộ', () => {
+  const stubs = { 'ops-console': true, 'user-avatar': true, 'el-dropdown': true, 'el-dropdown-menu': true, 'el-dropdown-item': true, 'router-link': true }
+  test('mặc định là email tài khoản, cho nhập email khác', async() => {
+    request.get.mockImplementation(url => Promise.resolve(url === '/commerce/ops/me' ? { uid: 'u1', name: 'A', roles: ['ops'], verified: false, email: 'a@openx.test' } : {}))
+    request.post.mockResolvedValueOnce({ sentTo: 'k***@example.test' })
+    const wrapper = mount(StaffArea, { stubs, mocks: { $store: { dispatch: jest.fn() }, $router: { push: jest.fn(), replace: jest.fn() } } })
+    await new Promise(r => setTimeout(r))
+    const input = wrapper.find('#staff-code-email')
+    expect(input.element.value).toBe('a@openx.test')
+    await input.setValue('khac@example.test')
+    await wrapper.find('form').trigger('submit')
+    await new Promise(r => setTimeout(r))
+    expect(request.post).toHaveBeenCalledWith('/commerce/ops/verify/code', { email: 'khac@example.test' }, expect.anything())
+    expect(wrapper.text()).toContain('Mã gồm 6 chữ số đã gửi tới k***@example.test')
+    const change = wrapper.findAll('button').filter(b => b.text() === 'Đổi email nhận mã')
+    await change.at(0).trigger('click')
+    expect(wrapper.find('#staff-code-email').element.value).toBe('khac@example.test')
+  })
+})
+
+describe('Màu trạng thái, thanh tab và dropdown đồng nhất', () => {
+  test('mỗi nhóm trạng thái có một màu', () => {
+    expect(statusTone('Hoạt động')).toBe('ok')
+    expect(statusTone('Ngừng sử dụng')).toBe('bad')
+    expect(statusTone('Hủy kích hoạt')).toBe('bad')
+    expect(statusTone('Chờ duyệt')).toBe('warn')
+    expect(statusTone('Chưa duyệt')).toBe('warn')
+    expect(statusTone('Đã duyệt')).toBe('ok')
+    expect(statusTone('Bị từ chối')).toBe('bad')
+    expect(statusTone('Đã khóa sổ')).toBe('muted')
+    expect(statusTone('Đang mở')).toBe('ok')
+    expect(statusTone('Chênh lệch')).toBe('bad')
+    expect(statusTone('Khớp')).toBe('ok')
+    expect(statusTone('-')).toBe('')
+  })
+
+  test('mọi thanh tab dùng kiểu của khu nội bộ, dropdown trong bộ lọc cao như ô nhập', () => {
+    const read = f => fs.readFileSync(path.join(__dirname, '../../../src', f), 'utf8')
+    const css = read('styles/portal.scss')
+    expect(css).toMatch(/#app \.el-tabs--top:not\(\.el-tabs--card\):not\(\.el-tabs--border-card\) > \.el-tabs__header/)
+    expect(css).toMatch(/\.tb-filters input, \.tb-filters select \{[^}]*min-height: 40px/)
+    for (const f of ['views/portal/Drafts.vue', 'views/portal/OpeningBalances.vue', 'views/help/SampleUnit.vue']) expect(read(f)).toContain('tb-tabbar')
+    expect(read('views/commerce/ops/OpsConsole.vue')).not.toContain('.ops-tabs ::v-deep')
   })
 })

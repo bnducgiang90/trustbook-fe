@@ -24,7 +24,7 @@
     </section>
 
     <section class="tb-panel">
-      <div class="ob-tabs" role="tablist" aria-label="Loại số dư">
+      <div class="ob-tabs tb-tabbar" role="tablist" aria-label="Loại số dư">
         <button v-for="t in TABS" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key ? 'true' : 'false'" :class="{ 'is-on': tab === t.key }" @click="tab = t.key">{{ t.label }}</button>
       </div>
       <div class="ob-tools">
@@ -179,9 +179,6 @@ export default {
 .ob-issues li { color: var(--tb-ink); }
 .ob-ok { margin: 0; padding: 4px 20px 14px; color: var(--tb-ok); font-weight: 600; }
 .ob-pad { padding: 0 20px 12px; margin: 0; }
-.ob-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--tb-line); }
-.ob-tabs button { padding: 12px 18px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-weight: 600; color: var(--tb-muted); cursor: pointer; }
-.ob-tabs button.is-on { color: var(--tb-brand); border-bottom-color: var(--tb-seal); }
 .ob-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 20px; }
 .ob-find { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 .ob-find input { min-height: 36px; padding: 4px 10px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); }

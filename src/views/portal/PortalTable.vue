@@ -37,9 +37,9 @@
           <button v-else-if="spec.period" type="button" @click="$refs.from.focus()">Đổi kỳ</button></p>
         <el-table v-loading="loading" :border="fields.length >= 5 || fields.some(isNumericColumn)" :data="rows" :empty-text="loading ? 'Đang tải…' : '-'">
           <el-table-column v-for="field in fields" :key="field" :label="columnLabel(view, field)" :align="isNumericColumn(field) ? 'right' : 'left'" :min-width="['description','name','supplier_name','partner','address'].includes(field) ? 210 : 120">
-            <template slot-scope="{ row, $index }"><a v-if="amountLink(row,field)" class="tb-link" :href="$router.resolve(amountLink(row,field)).href" @click.left.exact.prevent="followAmount(row,field,$index)">{{ display(field,row[field]) }}</a><template v-else>{{ display(field,row[field]) }}</template><span v-if="['inbox','unlisted'].includes(view) && ['net','tax','gross'].includes(field) && row[field] != null && row[field] !== ''"> ({{ row.currency || 'chưa rõ đơn vị' }})</span></template>
+            <template slot-scope="{ row, $index }"><a v-if="amountLink(row,field)" class="tb-link" :href="$router.resolve(amountLink(row,field)).href" @click.left.exact.prevent="followAmount(row,field,$index)">{{ display(field,row[field]) }}</a><status-text v-else-if="field==='status'" :text="display(field,row[field])" /><template v-else>{{ display(field,row[field]) }}</template><span v-if="['inbox','unlisted'].includes(view) && ['net','tax','gross'].includes(field) && row[field] != null && row[field] !== ''"> ({{ row.currency || 'chưa rõ đơn vị' }})</span></template>
           </el-table-column>
-          <el-table-column label="" width="100" fixed="right"><template slot-scope="{ row, $index }"><button class="tb-link" :data-detail="$index" @click="open(row,$index)">Chi tiết</button></template></el-table-column>
+          <el-table-column label="Thao tác" width="84" align="center" fixed="right"><template slot-scope="{ row, $index }"><row-action icon="el-icon-view" label="Chi tiết" :data-detail="$index" @click="open(row,$index)" /></template></el-table-column>
         </el-table>
         <table-pager :page="page" :page-size="25" :total="total" @change="changePage" />
       </template>
@@ -71,11 +71,13 @@ import { delegatedUnit } from '@/utils/work-unit'
 import { voucherContext } from './voucher-session'
 import DocumentFilter from './DocumentFilter'
 import OpeningWarning from './OpeningWarning'
+import RowAction from '@/components/RowAction'
+import StatusText from '@/components/StatusText'
 
 const lastRowByView = new Map()
 export default {
   name: 'PortalTable',
-  components: { TablePager, DocumentFilter, OpeningWarning },
+  components: { StatusText, RowAction, TablePager, DocumentFilter, OpeningWarning },
   props: { view: { type: String, required: true } },
   data() {
     return { page: 1, total: 0, rows: [], loading: true, error: '', term: '', start: '', end: '',

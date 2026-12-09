@@ -16,7 +16,7 @@
       <el-table v-loading="loading" :data="recent" :empty-text="error ? 'Không tải được dữ liệu' : 'Chưa có chứng từ trong kỳ'">
         <el-table-column prop="date" label="Ngày chứng từ" width="145" /><el-table-column prop="code" label="Ký hiệu" width="120" />
         <el-table-column prop="description" label="Nội dung" min-width="200" />
-        <el-table-column label="" width="115"><template slot-scope="{ row }"><router-link class="tb-link" :to="{path:'/portal/entries', query:{ref:row.document_id}}">Hạch toán</router-link></template></el-table-column>
+        <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{ row }"><row-action icon="el-icon-notebook-2" label="Hạch toán" :to="{path:'/portal/entries', query:{ref:row.document_id}}" /></template></el-table-column>
       </el-table>
     </section>
     <section class="tb-panel"><div class="tb-section"><h2>Báo cáo gần đây</h2><router-link class="tb-link" to="/portal/reports">Mở báo cáo</router-link></div>
@@ -32,9 +32,10 @@ import OnboardingChecklist from './OnboardingChecklist'
 import request from '@/utils/request'
 import { displayValue } from './catalog'
 import { readWork } from './work'
+import RowAction from '@/components/RowAction'
 export default {
   name: 'WorkspaceOverview',
-  components: { RevenueCostChart, OnboardingChecklist },
+  components: { RowAction, RevenueCostChart, OnboardingChecklist },
   data() {
     return { scope: {}, metrics: {}, recent: [], monthly:[], upcoming:[], recentReports:[], mode:'', error: false, loading: true,
       cards: [['documents','Chứng từ trong kỳ','/portal/documents'],['linked_documents','Chứng từ có phát sinh sổ','/portal/ledger'],

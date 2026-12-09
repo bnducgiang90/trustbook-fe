@@ -120,7 +120,7 @@
 
       <el-table-column
         label="Thao tác"
-        min-width="200"
+        width="100"
         fixed="right"
         align="center"
       >
@@ -135,18 +135,16 @@
               )
             "
           >
-            <el-button size="mini" type="primary" @click="editRow(scope.row)"
-              >Sửa</el-button
-            >
-            <el-button size="mini" type="danger" @click="deleteRow(scope.row)"
-              >Xóa</el-button
-            >
+            <span class="row-actions">
+              <row-action icon="el-icon-edit" label="Sửa" @click="editRow(scope.row)" />
+              <row-action icon="el-icon-delete" label="Xóa" tone="danger" @click="deleteRow(scope.row)" />
+            </span>
           </template>
           <template v-else>
-            <el-button size="mini" type="success" @click="saveRow(scope.row)"
-              >Lưu</el-button
-            >
-            <el-button size="mini" type="danger" @click="cancel(scope.row)">Hủy</el-button>
+            <span class="row-actions">
+              <row-action icon="el-icon-check" label="Lưu" @click="saveRow(scope.row)" />
+              <row-action icon="el-icon-close" label="Hủy" tone="danger" @click="cancel(scope.row)" />
+            </span>
           </template>
         </template>
       </el-table-column>
@@ -161,7 +159,9 @@
 
 <script>
 import { formatVndAmount } from '@/utils/amount'
+import RowAction from '@/components/RowAction'
 export default {
+  components: { RowAction },
   props: {
     columns: { type: Array, required: true },
     data: { type: Array, required: true },

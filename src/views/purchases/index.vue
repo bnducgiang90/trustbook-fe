@@ -195,7 +195,7 @@
                   </td>
                   <td class="right">{{ money(p.amount) }}</td>
                   <td class="right">{{ money(p.remaining) }}</td>
-                  <td><button v-if="scope && scope.reviewer && p.remaining>0" @click="beginPayment(p)">Lập thanh toán</button>
+                  <td><row-action v-if="scope && scope.reviewer && p.remaining>0" icon="el-icon-money" label="Lập thanh toán" @click="beginPayment(p)" />
                     <span v-for="item in p.payments" :key="item.id">{{ item.header_id }} · {{ money(item.amount) }} </span></td>
                 </tr>
               </tbody>
@@ -226,6 +226,7 @@
 import settings from '@/settings'
 import request from '@/utils/request'
 import ReceiptForm from './ReceiptForm'
+import RowAction from '@/components/RowAction'
 const empty = () => ({
   docs: [],
   partners: [],
@@ -241,7 +242,7 @@ const labels = {
 }
 export default {
   name: 'PurchaseWorkspace',
-  components: { ReceiptForm },
+  components: { RowAction, ReceiptForm },
   data() {
     return {
       productName: settings.title,

@@ -54,7 +54,7 @@
           <el-table-column prop="name" label="Đơn vị" min-width="200" />
           <el-table-column label="Mã số thuế" width="160"><template slot-scope="{row}"><span class="tb-profile-mst">{{ row.mst }}</span></template></el-table-column>
           <el-table-column label="Vai trò" width="160"><template slot-scope="{row}">{{ row.role === 'manager' ? 'Quản trị đơn vị' : 'Kế toán' }}</template></el-table-column>
-          <el-table-column width="120"><template slot-scope="{row}"><router-link class="tb-link" :to="'/vao-so/' + row.mst">Vào sổ</router-link></template></el-table-column>
+          <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{row}"><row-action icon="el-icon-right" label="Vào sổ" :to="'/vao-so/' + row.mst" /></template></el-table-column>
         </el-table>
       </section>
 
@@ -85,6 +85,7 @@ import UserAvatar from '@/components/UserAvatar'
 import { profile, loadProfile, setProfile, clearProfile } from '@/utils/profile'
 import { preferences } from '@/layout/components/Sidebar/navigation'
 import { setUnit } from '@/utils/work-unit'
+import RowAction from '@/components/RowAction'
 
 // The JDK on the server reads PNG and JPEG; WebP is turned into PNG here before it is sent.
 export function toPng(file) {
@@ -106,7 +107,7 @@ export function toPng(file) {
 
 export default {
   name: 'Profile',
-  components: { UserAvatar },
+  components: { RowAction, UserAvatar },
   data() {
     return {
       profile, prefs: preferences, loadError: false, units: [],

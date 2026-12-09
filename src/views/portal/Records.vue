@@ -4,7 +4,7 @@
     <p v-if="error" role="alert" class="tb-notice">{{ error }} <button @click="load">Tải lại</button></p>
     <section class="tb-panel"><form class="tb-filters" @submit.prevent><label>Tìm kiếm<input v-model="search" type="search" placeholder="Tên hoặc nội dung"></label></form>
       <el-table v-loading="busy" :data="filtered" empty-text="Chưa có bản ghi"><el-table-column prop="date" :label="category==='schedules' ? 'Hạn báo cáo' : 'Ngày'" width="140" /><el-table-column prop="title" label="Tên" min-width="180" /><el-table-column prop="details.note" label="Nội dung" min-width="200" />
-        <el-table-column width="110"><template slot-scope="{row}"><button class="tb-link" @click="edit(row)">{{ config.edit ? 'Chỉnh sửa' : 'Xem' }}</button></template></el-table-column>
+        <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{row}"><row-action :icon="config.edit ? 'el-icon-edit' : 'el-icon-view'" :label="config.edit ? 'Chỉnh sửa' : 'Xem'" @click="edit(row)" /></template></el-table-column>
       </el-table></section>
     <el-dialog :custom-class="config.edit ? '' : 'tb-detail-dialog'" :visible.sync="visible" :title="config.title" width="min(600px,94vw)">
       <template v-if="draft && !config.edit">
@@ -28,6 +28,7 @@
 </template>
 <script>
 import { readWork, saveWork, removeWork, dateToday, saveFailure } from './work'
+import RowAction from '@/components/RowAction'
 const configs = {
   schedules: { title: 'Lịch báo cáo của tôi', edit: true, add: 'Thêm lịch' },
   policies: { title: 'Sổ tay nguyên tắc hạch toán', edit: true, add: 'Thêm nguyên tắc', note: 'Ghi lại nguyên tắc hạch toán bạn dùng tại đơn vị này.' },
@@ -36,6 +37,7 @@ const configs = {
   reconciliations: { title: 'Lịch sử đối chiếu' }
 }
 export default {
+  components: { RowAction },
   props: { category: { type:String, required:true } },
   data() { return { rows: [], error: '', search: '', busy: true, visible: false, saving: false, draft: null } },
   computed: {

@@ -15,8 +15,8 @@
         <el-table-column label="Email" prop="email" min-width="180" />
         <el-table-column label="Quan hệ với đơn vị" min-width="150"><template slot-scope="{row}">{{ row.home ? 'Người dùng của đơn vị' : 'Được cấp quyền' }}</template></el-table-column>
         <el-table-column label="Quyền" width="140"><template slot-scope="{row}">{{ row.role === 'manager' ? 'Quản trị đơn vị' : 'Kế toán' }}</template></el-table-column>
-        <el-table-column width="170"><template slot-scope="{row}">
-          <el-button v-if="row.role !== 'manager'" size="mini" :disabled="busy" @click="open(row)">Cấp quyền quản trị</el-button>
+        <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{row}">
+          <row-action v-if="row.role !== 'manager'" icon="el-icon-key" label="Cấp quyền quản trị" :disabled="busy" @click="open(row)" />
         </template></el-table-column>
       </el-table>
     </template>
@@ -35,11 +35,13 @@
 
 <script>
 import request from '@/utils/request'
+import RowAction from '@/components/RowAction'
 
 const local = { localErrors: true }
 
 // The first manager of a unit carried over from the older system is granted here, with evidence in the ops log.
 export default {
+  components: { RowAction },
   name: 'UnitAdmins',
   data: () => ({ mst: '', unit: null, busy: false, error: '', dialog: false, target: null, evidence: '' }),
   computed: { hasManager() { return this.unit && this.unit.users.some(u => u.role === 'manager') } },

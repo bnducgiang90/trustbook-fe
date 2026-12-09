@@ -85,7 +85,9 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
 .draft-dialog-actions { justify-content: flex-end; }
 .tb-filters { background: var(--tb-tint); border-bottom: 1px solid var(--tb-line); }
 .tb-filters label { display: grid; gap: 6px; font-size: 13px; color: var(--tb-muted); }
-.tb-filters input { padding: 9px 12px; min-height: 36px; border: 1px solid #C3C9D6; border-radius: var(--tb-radius); color: var(--tb-ink); background: var(--tb-surface); max-width: 100%; }
+.tb-filters input, .tb-filters select { box-sizing: border-box; padding: 9px 12px; min-height: 40px; border: 1px solid #C3C9D6; border-radius: var(--tb-radius); color: var(--tb-ink); background: var(--tb-surface); max-width: 100%; font-size: 14px; }
+/* Native selects in filters and forms match the text inputs next to them (PO 09/12/2026). */
+.tb-filters select { min-width: 11rem; padding-right: 28px; }
 .tb-filters .tb-keyword-filter { flex: 1 1 22rem; max-width: min(100%, 34rem); }
 .tb-filters .tb-document-filter { flex: 0 1 20rem; }
 .tb-filters .tb-keyword-filter input { width: 100%; }
@@ -429,7 +431,7 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     .lookup-results button[aria-selected='true'] { outline-color: #FF8A5C; }
     .el-select-dropdown__item.selected { color: #B4C3EE; }
     .lookup-label input, .tb-page .tb-form input, .tb-page .tb-form select,
-    .tb-page .tb-grid input, .tb-page .tb-grid textarea, .tb-page .tb-filters input,
+    .tb-page .tb-grid input, .tb-page .tb-grid textarea, .tb-page .tb-filters input, .tb-page .tb-filters select,
     .tb-page .tb-editor input, .tb-page .tb-editor textarea, .tb-page .tb-editor select {
       color-scheme: dark;
       background: #0E1A3F;
@@ -469,3 +471,53 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
 }
 .el-input-number.catalog-number { width: 100%; }
 .el-input-number.catalog-number .el-input__inner { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Brand tabs (PO 09/12/2026): every tab row looks like the staff area. A tinted bar, the open tab
+   in ink blue with a seal-orange rule. Element tabs get it globally; button tab rows use .tb-tabbar. */
+@media screen {
+  #app .el-tabs--top:not(.el-tabs--card):not(.el-tabs--border-card) > .el-tabs__header,
+  .tb-tabbar {
+    margin: 0 0 18px; padding: 4px; background: var(--tb-head); border: 1px solid var(--tb-line); border-radius: 4px;
+  }
+  #app .el-tabs--top:not(.el-tabs--card):not(.el-tabs--border-card) > .el-tabs__header {
+    .el-tabs__nav-wrap { margin-bottom: 0; }
+    .el-tabs__nav-wrap::after, .el-tabs__active-bar { display: none; }
+    .el-tabs__item.is-top, .el-tabs__item.is-top:nth-child(2), .el-tabs__item.is-top:last-child {
+      height: 42px; line-height: 42px; padding: 0 18px; margin-right: 4px; border-radius: 4px;
+      font-size: 15px; font-weight: 500; color: var(--tb-brand-ink);
+    }
+    .el-tabs__item.is-top:hover { background: var(--tb-surface); color: var(--tb-brand); }
+    .el-tabs__item.is-top.is-active { background: var(--tb-grid-head); color: #fff; font-weight: 700; box-shadow: inset 0 -3px 0 var(--tb-seal); }
+    .el-tabs__item.is-top:focus-visible { outline: 2px solid var(--tb-seal); outline-offset: 1px; }
+  }
+  .tb-tabbar { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tb-tabbar > button {
+    min-height: 42px; margin: 0; padding: 0 18px; border: 0; border-radius: 4px; background: transparent;
+    font: inherit; font-size: 15px; font-weight: 500; color: var(--tb-brand-ink); cursor: pointer;
+  }
+  .tb-tabbar > button:hover { background: var(--tb-surface); color: var(--tb-brand); }
+  .tb-tabbar > button[aria-selected='true'], .tb-tabbar > button[aria-pressed='true'], .tb-tabbar > button.is-on {
+    background: var(--tb-grid-head); color: #fff; font-weight: 700; box-shadow: inset 0 -3px 0 var(--tb-seal);
+  }
+  .tb-tabbar > button:focus-visible { outline: 2px solid var(--tb-seal); outline-offset: 1px; }
+  .tb-dark #app .el-tabs--top:not(.el-tabs--card):not(.el-tabs--border-card) > .el-tabs__header .el-tabs__item.is-top:not(.is-active),
+  .tb-dark .tb-tabbar > button:not([aria-selected='true']):not([aria-pressed='true']):not(.is-on) { color: var(--tb-link); }
+  .tb-dark #app .el-tabs--top > .el-tabs__header .el-tabs__item.is-top:hover:not(.is-active),
+  .tb-dark .tb-tabbar > button:hover:not(.is-on) { background: var(--tb-tint); }
+}
+
+/* Status text in grids (src/utils/status-tone.js): colour only, no fills. */
+.tb-status { font-weight: 600; }
+.tb-status--ok { color: #13643A; }
+.tb-status--warn { color: #8A4B00; }
+.tb-status--bad { color: #B42318; }
+.tb-status--info { color: var(--tb-brand); }
+.tb-status--muted { color: var(--tb-muted); font-weight: 500; }
+@media screen {
+  .tb-dark .tb-status--ok { color: #7BD8A2; }
+  .tb-dark .tb-status--warn { color: #F2C46B; }
+  .tb-dark .tb-status--bad { color: #FF9A8F; }
+  .tb-dark .tb-status--info { color: #B4C3EE; }
+  .tb-dark #app .catalog-state { color: #7BD8A2; }
+  .tb-dark #app .catalog-state--off { color: #FF9A8F; }
+}

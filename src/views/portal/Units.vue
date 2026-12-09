@@ -6,7 +6,7 @@
     <p v-if="error" class="tb-notice" role="alert">{{error}} <button @click="load">Tải lại</button></p>
     <section v-if="peopleMode" class="tb-panel"><el-table v-loading="busy" :data="people"><el-table-column prop="username" label="Tên đăng nhập"/><el-table-column prop="fullname" label="Họ tên"/><el-table-column prop="email" label="Email" min-width="200"/><el-table-column label="Quyền truy cập"><template slot-scope="{row}">{{ roleName(row.role) }}</template></el-table-column>
       <el-table-column v-if="current && current.mode!=='household'" label="Phân công chứng từ" min-width="150"><template slot-scope="{row}">{{ duty(row) }}</template></el-table-column>
-      <el-table-column v-if="manager" label="" width="170"><template slot-scope="{row}"><span v-if="row.self" class="tb-muted">Bạn</span><span v-else-if="row.owner" class="tb-muted">Chủ gói dịch vụ</span><button v-else-if="!row.home || row.role==='manager'" class="tb-link" @click="revoke(row)">Thu hồi quyền</button></template></el-table-column>
+      <el-table-column v-if="manager" label="Thao tác" width="140" align="center"><template slot-scope="{row}"><span v-if="row.self" class="tb-muted">Bạn</span><span v-else-if="row.owner" class="tb-muted">Chủ gói dịch vụ</span><row-action v-else-if="!row.home || row.role==='manager'" icon="el-icon-remove-outline" label="Thu hồi quyền" tone="danger" @click="revoke(row)" /></template></el-table-column>
     </el-table><p class="tb-help tb-inset">Quản trị đơn vị có thể cấp và thu hồi quyền truy cập. Mỗi người dùng luôn có quyền kế toán tại đơn vị gốc.</p>
       <p v-if="!busy && current && !current.has_manager" class="tb-notice" data-testid="people-no-manager"><strong>Đơn vị chưa có Quản trị đơn vị.</strong> Chưa ai cấp quyền, phân công hay mở kỳ ghi sổ được. Liên hệ TrustBook để cấp quyền quản trị cho người phụ trách của đơn vị.</p>
       <p v-else-if="!busy && !manager" class="tb-help tb-inset" data-testid="people-readonly"><strong>Bạn đang xem với quyền {{ current ? roleName(current.role) : 'Kế toán' }}.</strong> Cấp quyền, tạo người dùng, thu hồi quyền, phân công người lập và người duyệt, mở hoặc khóa kỳ ghi sổ do Quản trị đơn vị thực hiện.</p></section>
@@ -19,7 +19,7 @@
     <section v-if="!peopleMode && !(noUnit && !units.length)" class="tb-panel"><div class="tb-filters"><label>Tìm đơn vị<input v-model="term" type="search" placeholder="Tên hoặc MST"></label></div><el-table v-loading="busy" :data="filtered">
       <el-table-column prop="name" label="Tên đơn vị" min-width="190"/><el-table-column prop="mst" label="Mã số thuế"/><el-table-column label="Quyền"><template slot-scope="{row}">{{roleName(row.role)}}</template></el-table-column>
       <el-table-column label="Năm tài chính"><template slot-scope="{row}"><select v-if="row.years" v-model="years[row.mst]" :aria-label="'Năm của ' + row.mst"><option v-for="y in row.years.split(',')" :key="y">{{y}}</option></select></template></el-table-column>
-      <el-table-column><template slot-scope="{row}"><button class="tb-link" :disabled="row.mst===active && years[row.mst]===activeYear" @click="choose(row.mst)">{{row.mst===active && years[row.mst]===activeYear ? 'Đang làm việc' : 'Áp dụng'}}</button></template></el-table-column>
+      <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{row}"><row-action v-if="row.mst===active && years[row.mst]===activeYear" icon="el-icon-circle-check" label="Đang làm việc" tone="current" disabled /><row-action v-else icon="el-icon-right" label="Áp dụng" @click="choose(row.mst)" /></template></el-table-column>
     </el-table></section>
     <unit-workload v-if="!peopleMode && activeYear && !noUnit" :year="activeYear" />
     <section v-if="!peopleMode && current" class="tb-panel"><div class="tb-section"><h2>Không gian làm việc của đơn vị</h2></div>
@@ -57,8 +57,9 @@ import request from '@/utils/request'
 import { selectedUnit, selectedYear, setUnit, unassigned } from '@/utils/work-unit'
 import UnitWorkload from './UnitWorkload'
 import AccessChanges from './AccessChanges'
+import RowAction from '@/components/RowAction'
 export default {
-  components: { UnitWorkload, AccessChanges },
+  components: { RowAction, UnitWorkload, AccessChanges },
   props: { peopleMode:Boolean },
   data() { return { active:selectedUnit(), notice:'', units:[],people:[],term:'',busy:true,saving:false,dialog:'',error:'',
     staff:'',signer:false,reviewer:false,periods:[],periodYear:'',periodText:{open:'Đang mở',locked:'Đã khóa',none:'Chưa mở'},mode:'',modes:{household:'Hộ kinh doanh, gói Mini',sme:'Doanh nghiệp nhỏ, gói Basic',enterprise:'Doanh nghiệp lớn hoặc tập đoàn, gói Pro',agency:'Đại lý kế toán, thuế, gói Partner'},

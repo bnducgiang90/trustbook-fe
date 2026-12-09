@@ -19,10 +19,12 @@
       <el-table-column label="Email" prop="email" min-width="200" />
       <el-table-column label="Vai trò" min-width="260"><template slot-scope="{row}">{{ row.roles.map(r => roleNames[r] || r).join(', ') }}</template></el-table-column>
       <el-table-column label="Cập nhật" width="150"><template slot-scope="{row}">{{ time(row.updated_at) }}</template></el-table-column>
-      <el-table-column min-width="150">
+      <el-table-column label="Thao tác" width="100" align="center">
         <template slot-scope="{row}">
-          <el-button size="mini" :disabled="busy" @click="edit(row)">Sửa vai trò</el-button>
-          <el-button v-if="row.user_id !== me.uid" size="mini" :disabled="busy" @click="remove(row)">Gỡ</el-button>
+          <span class="row-actions">
+            <row-action icon="el-icon-edit" label="Sửa vai trò" :disabled="busy" @click="edit(row)" />
+            <row-action v-if="row.user_id !== me.uid" icon="el-icon-delete" label="Gỡ" tone="danger" :disabled="busy" @click="remove(row)" />
+          </span>
         </template>
       </el-table-column>
     </el-table>
@@ -31,10 +33,12 @@
 
 <script>
 import request from '@/utils/request'
+import RowAction from '@/components/RowAction'
 
 const local = { localErrors: true }
 // Spec P4, R4.3: admin adds staff by email and sets their roles.
 export default {
+  components: { RowAction },
   name: 'StaffMembers',
   props: { me: { type: Object, required: true }},
   data: () => ({ staff: [], roleNames: {}, email: '', roles: [], editing: false, busy: false, error: '' }),

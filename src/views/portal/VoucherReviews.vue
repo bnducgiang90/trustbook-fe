@@ -4,7 +4,7 @@
       <button class="tb-secondary" :disabled="busy" @click="load">Tải lại</button></header>
     <p v-if="error" class="tb-notice" role="alert">{{ error }}</p>
     <section class="tb-panel"><label>Trạng thái <select v-model="filter"><option value="">Tất cả</option><option v-for="state in ['pending','approved','returned','posted']" :key="state" :value="state">{{ labels[state] }}</option></select></label><table class="tb-grid"><thead><tr><th>Ngày</th><th>Chứng từ</th><th>Trạng thái</th></tr></thead>
-      <tbody><tr v-for="row in visibleRows" :key="row.id"><td>{{ row.day }}</td><td><button class="tb-link" @click="selected=row.id; reason=''">{{ row.title }}</button></td><td>{{ labels[row.state] }}</td></tr></tbody></table>
+      <tbody><tr v-for="row in visibleRows" :key="row.id"><td>{{ row.day }}</td><td><button class="tb-link" @click="selected=row.id; reason=''">{{ row.title }}</button></td><td><status-text :text="labels[row.state]" /></td></tr></tbody></table>
       <p v-if="!busy && !visibleRows.length">Chưa có chứng từ trong năm làm việc.</p></section>
     <section v-if="detail" class="tb-panel"><h2>{{ detail.title }}</h2><p>{{ detail.day }} · {{ labels[detail.state] }}</p>
       <table class="tb-grid"><thead><tr><th>Nợ</th><th>Có</th><th>Số tiền (VND)</th><th>Diễn giải</th></tr></thead><tbody>
@@ -26,7 +26,9 @@
 <script>
 import request from '@/utils/request'
 import { voucherContext } from './voucher-session'
+import StatusText from '@/components/StatusText'
 export default {
+  components: { StatusText },
   name: 'VoucherReviews',
   data() {
     return { filter:'', rows: [], selected: this.$route.query.id, busy: false, error: '', reason: '', context: voucherContext(),
