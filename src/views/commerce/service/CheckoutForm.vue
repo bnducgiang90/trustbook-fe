@@ -32,16 +32,16 @@
       <fieldset>
         <legend><span class="svc-step">{{ withUnit ? 3 : 2 }}</span> {{ withUnit && sameBuyer ? 'Liên hệ nhận hóa đơn' : 'Thông tin xuất hóa đơn' }}</legend>
         <template v-if="!(withUnit && sameBuyer)">
-        <div class="svc-kinds" role="radiogroup" aria-label="Loại bên mua">
-          <label v-for="k in kinds" :key="k.value"><input v-model="buyerKind" type="radio" name="svc-kind" :value="k.value" required> {{ k.label }}</label>
-        </div>
-        <div class="svc-row">
-          <label class="svc-field">MST bên mua<input v-model.trim="taxCode" :required="buyerKind !== 'person'" pattern="[0-9]{10}(-?[0-9]{3})?" inputmode="numeric"></label>
-          <button type="button" class="svc-btn svc-btn--ghost" :disabled="busy || looking || !taxCode" @click="lookup">Tra cứu MST bên mua</button>
-        </div>
-        <p class="svc-hint" role="status">{{ lookupNote }}</p>
-        <label class="svc-field">Bên mua<input v-model.trim="buyer" required maxlength="150" autocomplete="organization"></label>
-        <label class="svc-field">Địa chỉ<input v-model.trim="address" required maxlength="300" autocomplete="street-address"></label>
+          <div class="svc-kinds" role="radiogroup" aria-label="Loại bên mua">
+            <label v-for="k in kinds" :key="k.value"><input v-model="buyerKind" type="radio" name="svc-kind" :value="k.value" required> {{ k.label }}</label>
+          </div>
+          <div class="svc-row">
+            <label class="svc-field">MST bên mua<input v-model.trim="taxCode" :required="buyerKind !== 'person'" pattern="[0-9]{10}(-?[0-9]{3})?" inputmode="numeric"></label>
+            <button type="button" class="svc-btn svc-btn--ghost" :disabled="busy || looking || !taxCode" @click="lookup">Tra cứu MST bên mua</button>
+          </div>
+          <p class="svc-hint" role="status">{{ lookupNote }}</p>
+          <label class="svc-field">Bên mua<input v-model.trim="buyer" required maxlength="150" autocomplete="organization"></label>
+          <label class="svc-field">Địa chỉ<input v-model.trim="address" required maxlength="300" autocomplete="street-address"></label>
         </template>
         <div class="svc-row svc-row--two">
           <label class="svc-field">Email hóa đơn<input v-model.trim="email" type="email" required maxlength="200" autocomplete="email"></label>
@@ -65,6 +65,10 @@
     </div>
     <order-summary v-if="offer" class="svc-checkout__side" :plan="plan" :months="months" :price="price" :tax-label="offer.tax_label">
       <button class="svc-btn svc-btn--wide" :disabled="busy || !consent">{{ withUnit ? 'Đặt hàng' : 'Đồng ý và tạo đơn' }}</button>
+      <template v-if="withUnit && trialAllowed">
+        <button type="button" class="svc-btn svc-btn--ghost svc-btn--wide svc-trial" :disabled="busy || !consent" @click="startTrial">Dùng thử miễn phí 14 ngày</button>
+        <p class="svc-hint svc-trial-hint">Dùng thử 1 đơn vị, 2 người dùng, không cần thanh toán. Mỗi mã số thuế và mỗi email dùng thử một lần.</p>
+      </template>
       <button v-if="closable" type="button" class="svc-link" @click="$emit('close')">Để sau</button>
     </order-summary>
   </form>
@@ -95,7 +99,9 @@ export default {
     busy: { type: Boolean, default: false },
     closable: { type: Boolean, default: false },
     // Spec P3: a new customer gives the unit with the order. Partner keeps the old flow (R3.7).
-    signup: { type: Boolean, default: false }
+    signup: { type: Boolean, default: false },
+    // Spec P14: offered with the short signup only.
+    trialAllowed: { type: Boolean, default: true }
   },
   data() {
     const p = this.profile || {}
@@ -138,6 +144,11 @@ export default {
       } catch {
         this.lookupNote = 'Chưa tra được MST. Vui lòng nhập thủ công.'
       } finally { this.looking = false }
+    },
+    startTrial() {
+      if (this.$refs.form && !this.$refs.form.reportValidity()) return
+      this.$emit('trial', { plan: this.plan, termsVersion: this.offer.terms_version, consent: this.consent, phone: this.phone,
+        unit: { mst: this.unitMst, name: this.unitName, address: this.unitAddress, mode: this.mode, opened: this.opened }})
     },
     submit() {
       if (this.withUnit) {
@@ -188,7 +199,9 @@ legend { padding: 0 6px; font-weight: 700; font-size: 16px; }
 .svc-field--text { font-weight: 400; }
 .svc-field--text span { font-weight: 600; }
 .svc-hint { margin: 2px 0; min-height: 18px; font-size: 13.5px; color: var(--tb-muted); }
+.svc-trial-hint { margin-top: 8px; line-height: 1.5; }
 .svc-hint:empty { min-height: 0; margin: 0; }
+.svc-trial { margin-top: 10px; }
 .svc-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-weight: 600; }
 .svc-check input { margin-top: 4px; }
 .svc-link { padding: 0; border: 0; background: none; color: var(--tb-link); font: inherit; text-decoration: underline; cursor: pointer; margin-right: 10px; }

@@ -68,7 +68,7 @@ export default {
     fullscreen: { type: Boolean, default: false },
     tableData: { type: Array, required: true },
     columns: { type: Array, required: true },
-    headerColor: { type: String, default: '#ff6600' }
+    headerColor: { type: String, default: '#1B2E6E' }
   },
   data() {
     return {

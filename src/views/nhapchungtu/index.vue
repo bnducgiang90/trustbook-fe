@@ -17,6 +17,7 @@
         v-if="activeTab === 'TAB_HOA_DON_BAN_RA'"
         :popup-ref="popupRef"
       />
+      <VoucherHistory v-if="activeTab === 'TAB_LICH_SU' && hdrId" :hdr-id="hdrId" />
     </div>
 
     <div class="grp-control">
@@ -51,6 +52,12 @@
           :class="{ 'active-tab': activeTab === 'TAB_HOA_DON_BAN_RA' }"
           >Hóa đơn bán ra</span
         >
+        <span
+          v-if="hdrId"
+          @click="activeTab = 'TAB_LICH_SU'"
+          :class="{ 'active-tab': activeTab === 'TAB_LICH_SU' }"
+          >Lịch sử</span
+        >
       </div>
       <div class="grp-control-button">
         <el-button type="primary" @click="sendData">Ghi và gửi duyệt</el-button>
@@ -76,6 +83,7 @@ import HoaDonMuaVao from "./HoaDonMuaVao";
 import HoaDonBanRa from "./HoaDonBanRa";
 import { mapState, mapActions } from "vuex";
 import TablePopup from "@/components/TablePopup";
+import VoucherHistory from './VoucherHistory'
 
 export default {
   components: {
@@ -86,6 +94,7 @@ export default {
     HoaDonMuaVao,
     HoaDonBanRa,
     TablePopup,
+    VoucherHistory,
   },
   data() {
     return {
@@ -106,6 +115,11 @@ export default {
       "lstNhaCungCap",
       "lstTaiKhoan",
     ]),
+    // Spec P12: a saved voucher shows its edit history.
+    hdrId() {
+      const c = this.nhatKyChung && this.nhatKyChung.chungTu;
+      return c && c.hdr_id ? String(c.hdr_id) : "";
+    },
     popupData() {
       return this.popup.data;
     },

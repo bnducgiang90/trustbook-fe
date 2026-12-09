@@ -12,6 +12,8 @@
         <option v-for="option in years" :key="option" :value="option" :selected="option === year">{{ option }}</option>
       </select>
     </label>
+    <router-link v-if="helpTopic" class="identity nav-help" :to="'/huong-dan/' + helpTopic" aria-label="Hướng dẫn" title="Hướng dẫn"><i class="el-icon-question" /><span>Hướng dẫn</span></router-link>
+    <customer-bell />
     <el-dropdown trigger="click" @command="onCommand">
       <button class="identity identity--person" aria-label="Tài khoản của tôi"><user-avatar :url="profile.avatarUrl" :name="person" :size="28" /> <span>{{ person }}</span> <i class="el-icon-arrow-down" /></button>
       <el-dropdown-menu slot="dropdown">
@@ -19,6 +21,7 @@
         <el-dropdown-item command="password">Đổi mật khẩu</el-dropdown-item>
         <el-dropdown-item command="unit" divided>Đơn vị kế toán</el-dropdown-item>
         <el-dropdown-item command="service">Gói dịch vụ và thanh toán</el-dropdown-item>
+        <el-dropdown-item command="help">Hướng dẫn</el-dropdown-item>
         <el-dropdown-item v-if="operator" command="ops">Chuyển sang khu nội bộ<span v-if="paymentsWaiting">, {{ paymentsWaiting }} thanh toán chờ</span></el-dropdown-item>
         <el-dropdown-item command="logout" divided>Đăng xuất</el-dropdown-item>
       </el-dropdown-menu>
@@ -33,9 +36,11 @@ import Breadcrumb from '@/components/Breadcrumb'
 import { selectedUnit, selectedYear, setUnit, unassigned } from '@/utils/work-unit'
 import { preferences } from './Sidebar/navigation'
 import UserAvatar from '@/components/UserAvatar'
+import CustomerBell from './CustomerBell'
+import { topicFor } from '@/views/help/topics'
 import { profile, loadProfile, displayName, clearProfile } from '@/utils/profile'
 export default {
-  components: { Hamburger, Breadcrumb, UserAvatar },
+  components: { Hamburger, Breadcrumb, UserAvatar, CustomerBell },
   data() { return { profile, prefs: preferences, years: [], loadingYears: false, yearsFailed: false, switching: false, operator: sessionStorage.getItem('tb-operator') === '1', paymentsWaiting: 0 } },
   computed: {
     sidebar() { return this.$store.getters.sidebar },
@@ -44,7 +49,8 @@ export default {
     person() { return displayName(this.profile.data) || this.unit.email || '' },
     mst() { return selectedUnit() },
     noUnit() { return unassigned() },
-    year() { return String(selectedYear() || this.session.financialYear || '') }
+    year() { return String(selectedYear() || this.session.financialYear || '') },
+    helpTopic() { return topicFor(this.$route.path) }
   },
   created() { if (this.mst && !this.noUnit) this.loadYears(); this.checkOperator(); loadProfile().catch(() => {}) },
   methods: {
@@ -104,6 +110,7 @@ export default {
       if (command === 'unit') { if (this.$route.path !== '/portal/units') this.$router.push('/portal/units'); return }
       if (command === 'service') { if (this.$route.path !== '/portal/service') this.$router.push('/portal/service'); return }
       if (command === 'ops') { this.$router.push('/noi-bo'); return }
+      if (command === 'help') { const to = '/huong-dan/' + (this.helpTopic || 'bat-dau'); if (this.$route.path !== to) this.$router.push(to); return }
       if (!await mayLeaveWork()) return
       setUnit('')
       sessionStorage.removeItem('tb-operator')
@@ -128,6 +135,7 @@ export default {
 .identity { border: 0; background: transparent; cursor: pointer; padding: 6px; font: inherit; font-size: 14px; }
 .identity--person { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; color: var(--tb-ink); }
 .identity--person span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.nav-help { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; text-decoration: none; }
 @media (max-width: 760px) {
   .year-label { display: none; }
   .short-year-label { display: inline; }
@@ -142,5 +150,6 @@ export default {
   .identity { padding: 5px 3px; }
   .unit { margin-left: auto; padding: 2px; }
   .work-year { padding: 4px 2px; gap: 2px; }
+  .nav-help { display: none; }
 }
 </style>

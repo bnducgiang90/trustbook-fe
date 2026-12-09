@@ -10,6 +10,10 @@
   --tb-tint: #F3F5FA;
   --tb-line: #D5DAE5;
   --tb-head: #E8ECF5;
+  // Grid headers carry the brand ink: white text on Mực xanh.
+  --tb-grid-head: #1B2E6E;
+  --tb-grid-head-ink: #fff;
+  --tb-grid-head-line: #33478A;
   --tb-ink: #101828;
   --tb-muted: #3D4659;
   --tb-chart-revenue: #1B2E6E;
@@ -34,6 +38,8 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     --tb-tint: #18244F;
     --tb-line: #3A4A7E;
     --tb-head: #1E2C5C;
+    --tb-grid-head: #2D4592;
+    --tb-grid-head-line: #4459A6;
     --tb-ink: #E8ECF7;
     --tb-muted: #C2CAE3;
     --tb-chart-revenue: #9FB2EA;
@@ -92,7 +98,6 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
 .tb-shortcuts a { padding: 14px 18px; color: var(--tb-link); }
 .tb-shortcuts a:hover { border-color: var(--tb-brand); }
 .tb-page .el-button--primary { background: var(--tb-action); border-color: var(--tb-action); }
-.tb-page .el-table th { background: var(--tb-head); color: var(--tb-ink); }
 .tb-page .el-table td { color: var(--tb-ink); }
 .tb-page button:not([class]), .tb-page .tb-primary, .tb-dialog .tb-primary { padding: 8px 12px; border: 1px solid #C3C9D6; border-radius: var(--tb-radius); background: var(--tb-surface); color: var(--tb-brand); cursor: pointer; }
 .tb-page button:not([class]):hover:not(:disabled) { border-color: var(--tb-brand); }
@@ -108,7 +113,6 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
 .tb-editor { display: grid; gap: 15px; }
 .tb-grid { border-collapse: collapse; width: 100%; }
 .tb-grid td, .tb-grid th { padding: 10px; text-align: left; border-bottom: 1px solid var(--tb-line); overflow-wrap: anywhere; }
-.tb-grid th { background: var(--tb-head); }
 .tb-help { color: var(--tb-muted); margin: 16px 0; }
 .tb-source { color: var(--tb-muted); padding:0 20px; font-size:13px; }
 .tb-audit { max-height: 45vh; overflow: auto; }
@@ -118,7 +122,7 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
   .tb-panel,.tb-stat,.sheet,.el-dialog,.el-table,.el-table__row td,.tb-shortcuts a { background:var(--tb-surface) !important; border-color:var(--tb-line); color:var(--tb-ink) !important; }
   .tb-stat strong,.sidebar-title,.unit { color:var(--tb-ink) !important; }
   .tb-stat span,.tb-heading p,.tb-help { color:var(--tb-muted); }
-  .tb-filters,.tb-grid th,.el-table th,.tb-sidebar-unit,.identity,.unit,.manage { background:var(--tb-head) !important; color:var(--tb-ink); }
+  .tb-filters,.tb-sidebar-unit,.identity,.unit,.manage { background:var(--tb-head) !important; color:var(--tb-ink); }
   .tb-filters label,.tb-dl dt { color:var(--tb-muted); }
 }
 #app .sidebar-container { border-right:1px solid var(--tb-line); }
@@ -221,10 +225,25 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     background: var(--tb-action-hover);
   }
   .tb-link, .tb-shortcuts a, .catalog .link { color: var(--tb-link); }
-  .tb-page .tb-grid th, .app-main .el-table th, .tb-page .tb-filters {
+  .tb-page .tb-filters {
     background: var(--tb-head);
     color: var(--tb-ink);
   }
+  // Every grid header, in pages, dialogs and popovers: brand ink with white text. Print keeps the light page.
+  #app thead th, .el-dialog__wrapper thead th, .el-popover thead th, .el-drawer__wrapper thead th,
+  #app .el-table th.gutter, .el-dialog__wrapper .el-table th.gutter {
+    background: var(--tb-grid-head) !important;
+    color: var(--tb-grid-head-ink) !important;
+    border-color: var(--tb-grid-head-line) !important;
+    font-weight: 600;
+  }
+  #app thead th .cell, .el-dialog__wrapper thead th .cell, .el-popover thead th .cell,
+  #app thead th a, #app thead th button:not(.el-button), .el-dialog__wrapper thead th a, .el-dialog__wrapper thead th button:not(.el-button) { color: inherit; }
+  .el-table .sort-caret.ascending { border-bottom-color: rgba(255, 255, 255, .5); }
+  .el-table .sort-caret.descending { border-top-color: rgba(255, 255, 255, .5); }
+  .el-table .ascending .sort-caret.ascending { border-bottom-color: var(--tb-seal); }
+  .el-table .descending .sort-caret.descending { border-top-color: var(--tb-seal); }
+  .el-table__column-filter-trigger i { color: rgba(255, 255, 255, .8); }
   .tb-page .tb-grid tr:focus-within td { background: var(--tb-tint); }
   .tb-page input, .tb-page select { accent-color: var(--tb-action); }
   .tb-page .tb-panel .section-tabs button[aria-pressed='true'] {

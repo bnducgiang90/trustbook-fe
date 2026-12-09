@@ -15,6 +15,7 @@
       </li>
     </ol>
     <p class="svc-steps__hint">Đơn vị đã dùng TrustBook? Nhờ quản trị đơn vị cấp quyền cho email này, hoặc mở liên kết trong thư mời.</p>
+    <p class="svc-steps__hint">Muốn xem trước một tháng sổ sách? Mở <router-link to="/don-vi-mau" data-testid="sample-link">đơn vị mẫu</router-link> (dữ liệu giả, chỉ xem) hoặc đọc <router-link to="/huong-dan/bat-dau">hướng dẫn bắt đầu</router-link>.</p>
   </section>
 </template>
 

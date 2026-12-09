@@ -1145,7 +1145,7 @@ export default {
 .voucher .grid-scroll .tb-grid tr > :first-child { left: 0; box-shadow: inset -1px 0 0 var(--tb-line); }
 .voucher .grid-scroll .tb-grid tr > .row-action { right: 0; width: 56px; text-align: center; box-shadow: inset 1px 0 0 var(--tb-line); }
 .voucher .grid-scroll .tb-grid thead tr > :first-child,
-.voucher .grid-scroll .tb-grid thead tr > .row-action { background: var(--tb-head); }
+.voucher .grid-scroll .tb-grid thead tr > .row-action { background: var(--tb-grid-head); }
 .voucher .grid-scroll .tb-grid tbody tr:focus-within > :first-child,
 .voucher .grid-scroll .tb-grid tbody tr:focus-within > .row-action { background: var(--tb-tint); }
 .voucher .row-drop {

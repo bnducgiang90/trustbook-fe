@@ -1,4 +1,4 @@
-// Product completion, waves 2 and 3 (spec P3 to P9, P15) through the API of the disposable server.
+// Product completion, waves 2 to 4 (spec P3 to P10, P12 to P15) through the API of the disposable server.
 const assert = require('node:assert/strict')
 const net = require('node:net')
 const crypto = require('node:crypto')
@@ -339,12 +339,122 @@ const sql = statement => execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=
     assert.equal(sql("select status from commerce.unit_request where id='" + askId + "'"), 'approved')
     assert.ok(sql("select history::text from commerce.unit_request where id='" + askId + "'").includes('need_info'))
 
+    // ---- Wave 4, spec P12: every saved change of a voucher is kept; a locked month refuses vouchers ----
+    const mst = env.E2E_MST
+    const vid = 'E2E-W4-' + Date.now()
+    // Verbose errors carry the SQLSTATE, so the check does not depend on how the console encodes the Vietnamese message.
+    const sqlFails = statement => {
+      try { execFileSync(env.PSQL, ['-XAtqw', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-c', statement], { env, encoding: 'utf8', stdio: 'pipe' }); return '' } catch (e) { return String(e.stderr || e.message) }
+    }
+    sql("insert into tblchungtu_hdr(id,mst,kyhieu_ct,loai_chungtu,ngay_ct,noi_dung,ten_donvi,nsd) values('" + vid + "','" + mst + "','PC-W4','PC','2026-02-15','Chi tien','Cong ty A','account_e2e')")
+    sql("update tblchungtu_hdr set noi_dung='Chi tien dien', nsd='commerce_reviewer' where id='" + vid + "' and mst='" + mst + "'")
+    const story = await call('GET', '/portal/vouchers/' + vid + '/history', { token: current })
+    assert.equal(story.status, 200, JSON.stringify(story.data))
+    assert.equal(story.data.versions.length, 2)
+    assert.equal(story.data.versions[0].state.header.noi_dung, 'Chi tien')
+    assert.equal(story.data.versions[0].change, 'update')
+    assert.ok(story.data.versions[0].changedBy)
+    assert.equal(sql("select actor from portal_v2.voucher_history where hdr_id='" + vid + "'"), 'commerce_reviewer')
+    assert.equal(story.data.versions[1].current, true)
+    assert.equal((await call('GET', '/portal/vouchers/NO-SUCH-VOUCHER/history', { token: current })).status, 404)
+    // Only the manager locks; the future cannot be locked; an unlock needs a reason.
+    assert.equal((await call('POST', '/portal/periods/lock', { token: second, unit: mst, body: { month: '2026-02-01' } })).status >= 400, true)
+    assert.equal((await call('POST', '/portal/periods/lock', { token: current, body: { month: '2099-01-01' } })).status, 400)
+    const lockedMonth = await call('POST', '/portal/periods/lock', { token: current, body: { month: '2026-02-01' } })
+    assert.equal(lockedMonth.status, 200, JSON.stringify(lockedMonth.data))
+    assert.match(sqlFails("update tblchungtu_hdr set noi_dung='Sua sau khoa' where id='" + vid + "' and mst='" + mst + "'"), /TBLCK/)
+    assert.match(sqlFails("insert into tblchungtu_hdr(id,mst,ngay_ct) values('" + vid + "-2','" + mst + "','2026-02-20')"), /TBLCK/)
+    // Another month and another unit are not affected.
+    sql("update tblchungtu_hdr set ngay_ct=ngay_ct where mst<>'" + mst + "' and ngay_ct>='2026-02-01' and ngay_ct<'2026-03-01'")
+    const periods = await call('GET', '/portal/periods?year=2026', { token: current })
+    assert.equal(periods.status, 200)
+    const feb = periods.data.months.find(m => m.month === '2026-02-01')
+    assert.ok(feb.locked_at && Number(feb.vouchers) >= 1, JSON.stringify(feb))
+    assert.equal((await call('POST', '/portal/periods/unlock', { token: current, body: { month: '2026-02-01', reason: 'ab' } })).status, 400)
+    const reopened = await call('POST', '/portal/periods/unlock', { token: current, body: { month: '2026-02-01', reason: 'Sửa hóa đơn nhập sai ngày' } })
+    assert.equal(reopened.status, 200, JSON.stringify(reopened.data))
+    assert.deepEqual((await call('GET', '/portal/periods?year=2026', { token: current })).data.log.slice(0, 2).map(l => l.action), ['unlock', 'lock'])
+    sql("delete from tblchungtu_hdr where id='" + vid + "' and mst='" + mst + "'")
+    assert.equal(sql("select string_agg(op,',' order by id) from portal_v2.voucher_history where hdr_id='" + vid + "'"), 'update,delete')
+
+    // ---- Spec P10: opening balances on leaf accounts, checks, the lock and its database guard ----
+    const unit = '9900003011'
+    const opening = await call('GET', '/portal/opening', { token: buyer, unit })
+    assert.equal(opening.status, 200, JSON.stringify(opening.data))
+    assert.equal(opening.data.locked, false)
+    assert.equal(opening.data.manager, true)
+    const leafOf = prefix => opening.data.accounts.find(a => a.leaf && a.account.startsWith(prefix))
+    const cash = leafOf('111'), capital = leafOf('411'), parent = opening.data.accounts.find(a => !a.leaf)
+    assert.ok(cash && capital && parent, 'template has leaf and parent accounts')
+    const parentRefused = await call('POST', '/portal/opening/accounts/import', { token: buyer, unit, body: { mode: 'update', rows: [{ account: parent.account, debit: '1.000' }] } })
+    assert.equal(parentRefused.status, 422, JSON.stringify(parentRefused.data))
+    const badAmount = await call('POST', '/portal/opening/accounts/import', { token: buyer, unit, body: { mode: 'update', rows: [{ account: cash.account, debit: 'mười' }] } })
+    assert.equal(badAmount.status, 422)
+    const dry = await call('POST', '/portal/opening/accounts/import', { token: buyer, unit, body: { mode: 'update', dryRun: true, rows: [{ account: cash.account, debit: '1.500.000' }] } })
+    assert.equal(dry.status, 200, JSON.stringify(dry.data))
+    assert.equal(sql("select coalesce(du_no_dau_ky,0)::numeric::text from tbldmtaikhoan where mst='" + unit + "' and sohieutk='" + cash.account + "'").replace(/\.0+$/, ''), '0')
+    // Debit only first: the check names the difference and the lock is refused.
+    assert.equal((await call('POST', '/portal/opening/accounts/import', { token: buyer, unit, body: { mode: 'update', rows: [{ account: cash.account, debit: '1.500.000' }] } })).status, 200)
+    const unbalanced = await call('POST', '/portal/opening/lock', { token: buyer, unit })
+    assert.equal(unbalanced.status, 409, JSON.stringify(unbalanced.data))
+    assert.equal((await call('POST', '/portal/opening/accounts/import', { token: buyer, unit, body: { mode: 'update', rows: [{ account: capital.account, credit: '1500000' }] } })).status, 200)
+    const balanced = await call('GET', '/portal/opening', { token: buyer, unit })
+    assert.deepEqual(balanced.data.issues, [])
+    const sealed = await call('POST', '/portal/opening/lock', { token: buyer, unit })
+    assert.equal(sealed.status, 200, JSON.stringify(sealed.data))
+    // Parents now carry the sum of their children.
+    assert.equal(Number(sql("select coalesce(du_no_dau_ky,0) from tbldmtaikhoan where mst='" + unit + "' and sohieutk='" + cash.account.slice(0, 3) + "'")), 1500000)
+    assert.equal((await call('POST', '/portal/opening/accounts/import', { token: buyer, unit, body: { mode: 'update', rows: [{ account: cash.account, debit: '1' }] } })).status, 409)
+    assert.match(sqlFails("update tbldmtaikhoan set du_no_dau_ky=1 where mst='" + unit + "' and sohieutk='" + cash.account + "'"), /TBLCK/)
+    // Names still change while the balances are locked.
+    sql("update tbldmtaikhoan set ten_tk=ten_tk where mst='" + unit + "' and sohieutk='" + cash.account + "'")
+    assert.equal((await call('POST', '/portal/opening/unlock', { token: buyer, unit, body: { reason: 'x' } })).status, 400)
+    assert.equal((await call('POST', '/portal/opening/unlock', { token: buyer, unit, body: { reason: 'Bổ sung số dư tiền gửi' } })).status, 200)
+    const columns = await call('GET', '/portal/opening/stock/columns', { token: buyer, unit })
+    assert.equal(columns.data.columns[0].field, 'code')
+
+    // ---- Spec P13: one bell for service, books, access and vouchers; groups can be muted ----
+    const notices = await call('GET', '/portal/notices', { token: second })
+    assert.equal(notices.status, 200, JSON.stringify(notices.data))
+    assert.ok(notices.data.items.length > 0 && notices.data.unread > 0, JSON.stringify(notices.data))
+    assert.ok(notices.data.items.every(n => ['service', 'books', 'access', 'vouchers'].includes(n.group) && n.link))
+    assert.equal((await call('PUT', '/portal/notices/muted', { token: second, body: { groups: ['service', 'nope'] } })).status, 400)
+    assert.equal((await call('PUT', '/portal/notices/muted', { token: second, body: { groups: ['service'] } })).status, 200)
+    const quiet = (await call('GET', '/portal/notices', { token: second })).data
+    assert.deepEqual(quiet.muted, ['service'])
+    assert.ok(quiet.items.every(n => n.group !== 'service'))
+    assert.equal((await call('POST', '/portal/notices/read', { token: second })).status, 200)
+    assert.equal((await call('GET', '/portal/notices', { token: second })).data.unread, 0)
+    assert.equal((await call('GET', '/portal/notices')).status, 401)
+
+    // ---- Spec P14: a 14-day trial, once per tax code and once per email ----
+    sql("insert into k_users(username,email,hash_password,password,fullname,org_id,org_u_id) select u.login,u.mail,hash_password,'',u.label,org_id,org_u_id " +
+      "from k_users, (values ('trial_e2e','trial@example.test','Trial E2E'),('trial2_e2e','trial2@example.test','Trial Second')) u(login,mail,label) where username='account_e2e'")
+    const trialUser = (await login('trial@example.test', password)).accessToken
+    const trial = (unitMst, extra = {}) => ({ plan: 'Basic', termsVersion: offer.terms_version, consent: true, phone: '0900000003',
+      unit: { mst: unitMst, name: 'Cong ty Dung Thu', address: 'So 3 Pho Thu', mode: 'sme', opened: '2026-12-01' }, ...extra })
+    assert.equal((await call('POST', '/commerce/signup/trial', { token: trialUser, body: trial('9900003013', { consent: false }) })).status, 400)
+    assert.equal((await call('POST', '/commerce/signup/trial', { token: trialUser, body: trial(mst) })).status, 409)
+    const started = await call('POST', '/commerce/signup/trial', { token: trialUser, body: trial('9900003013') })
+    assert.equal(started.status, 200, JSON.stringify(started.data))
+    assert.equal(started.data.days, 14)
+    const space = (await call('GET', '/commerce/workspaces', { token: trialUser })).data.find(w => w.id === started.data.workspace)
+    assert.equal(space.trial, true)
+    assert.equal(space.plan, 'Basic')
+    assert.equal(sql("select unit_limit||','||seat_limit||','||(ends::date-now()::date) from commerce.workspace where id='" + started.data.workspace + "'"), '1,2,14')
+    assert.equal((await call('POST', '/commerce/signup/trial', { token: trialUser, body: trial('9900003014') })).status, 409)
+    const trialOther = (await login('trial2@example.test', password)).accessToken
+    assert.equal((await call('POST', '/commerce/signup/trial', { token: trialOther, body: trial('9900003013') })).status, 409)
+    let trialState = ''
+    for (let i = 0; i < 40 && !['pending', 'approved'].includes(trialState); i++) { await sleep(250); trialState = sql("select status from commerce.unit_request where id='" + started.data.request + "'") }
+    assert.ok(['pending', 'approved'].includes(trialState), trialState)
+
     // P15: log out of all devices ends this session too (tokens carry whole seconds, so wait for the next one).
     await sleep(1100)
     const ended = await call('POST', '/account/sessions/end', { token: current })
     assert.equal(ended.status, 200)
     assert.equal((await call('GET', '/account/profile', { token: current })).status, 401)
-    console.log('PASS product waves 2 and 3: email sign-in, lockout, profile and picture, password sessions, reset, transfer, catalog import, export, copy, staff roles and pass, short signup, open with payment, need-info loop')
+    console.log('PASS product waves 2 to 4: email sign-in, lockout, profile and picture, password sessions, reset, transfer, catalog import, export, copy, staff roles and pass, short signup, open with payment, need-info loop, voucher history, period lock, opening balances, bell, trial')
   } finally {
     server.close()
   }

@@ -2,7 +2,7 @@
   <div v-if="difference" class="tb-opening-warning" role="alert">
     <strong class="tb-opening-warning__lede">Số dư đầu kỳ chưa cân.</strong> Tổng Nợ trừ Có các tài khoản chi tiết lệch {{ difference }} đồng<span v-if="others">, thêm {{ others }} dòng ngoại lệ khác</span>.
     Số đầu kỳ trên bảng cân đối và báo cáo có thể sai cho tới khi sửa.
-    <router-link to="/portal/openingcheck">Xem đối chiếu đầu kỳ</router-link>
+    <router-link to="/portal/openingcheck">Xem đối chiếu đầu kỳ</router-link>, <router-link to="/portal/opening">sửa số dư đầu kỳ</router-link>
   </div>
 </template>
 

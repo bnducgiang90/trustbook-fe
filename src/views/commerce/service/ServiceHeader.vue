@@ -13,7 +13,6 @@
         </label>
         <button type="button" class="svc-btn svc-btn--ghost" @click="open = true">Tạo không gian mới</button>
       </template>
-      <notice-bell v-if="spaces.length" :notices="notices" :read-until="readUntil" @read="$emit('read')" @order="$emit('order', $event)" />
     </div>
     <!-- First visit: the form sits in the page; later it opens in a dialog. -->
     <!-- Spec P3, R3.1: a new customer orders straight away; the workspace is created with the order. -->
@@ -32,11 +31,9 @@
 </template>
 
 <script>
-import NoticeBell from './NoticeBell'
 
 export default {
   name: 'ServiceHeader',
-  components: { NoticeBell },
   props: {
     spaces: { type: Array, required: true },
     signup: { type: Boolean, default: false },

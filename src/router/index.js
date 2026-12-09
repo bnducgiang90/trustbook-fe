@@ -43,6 +43,11 @@ const portalTable = () => import('@/views/portal/PortalTable')
 const reportForms = () => import('@/views/portal/Reports')
 const workRecords = () => import('@/views/portal/Records')
 const workRoutes = [
+  // Spec P10, P12: opening balances and the monthly lock of the books.
+  ['Khởi tạo và khóa sổ', 'el-icon-lock', [
+    ['opening', 'Số dư đầu kỳ', () => import('@/views/portal/OpeningBalances')],
+    ['periods', 'Khóa sổ theo kỳ', () => import('@/views/portal/BookPeriods')]
+  ]],
   ['Báo cáo và lịch', 'el-icon-date', [
     ['reports', 'Báo cáo tài chính', reportForms], ['tax-reports', 'Báo cáo thuế', reportForms, { tax: true }],
     ['schedules', 'Lịch báo cáo', workRecords], ['reconciliations', 'Lịch sử đối chiếu', workRecords],
@@ -78,6 +83,9 @@ export const constantRoutes = [
     { path: '/portal/service', component: () => import('@/views/commerce/Service'), name: 'ServiceBilling', meta: { title: 'Gói dịch vụ và thanh toán', icon: 'shopping', noCache: true }},
     // Spec P2: mail and buttons open the books of one unit; works before any unit is selected.
     { path: '/vao-so/:mst', component: () => import('@/views/portal/EnterBook'), name: 'EnterBook', hidden: true, meta: { title: 'Vào sổ kế toán', buyerArea: true, noCache: true }},
+    // Spec P16: help pages and the read-only sample unit, open to every signed-in account.
+    { path: '/huong-dan/:topic?', component: () => import('@/views/help/Help'), name: 'Help', hidden: true, meta: { title: 'Hướng dẫn', buyerArea: true, noCache: true }},
+    { path: '/don-vi-mau', component: () => import('@/views/help/SampleUnit'), name: 'SampleUnit', hidden: true, meta: { title: 'Đơn vị mẫu', buyerArea: true, noCache: true }},
     // Spec P8: every account, with or without a unit, reaches its own profile.
     { path: '/ho-so', component: () => import('@/views/profile/index'), name: 'Profile', hidden: true, meta: { title: 'Hồ sơ của tôi', buyerArea: true, noCache: true }}
   ] },

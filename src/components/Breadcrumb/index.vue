@@ -69,6 +69,14 @@ export default {
   font-size: 14px;
   line-height: 50px;
   margin-left: 8px;
+  // Long group names stay on one line and end with an ellipsis instead of pushing the trail below the bar.
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+
+  ::v-deep .el-breadcrumb__item { float: none; }
 
   .no-redirect {
     color: #546874;

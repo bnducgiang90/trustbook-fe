@@ -28,6 +28,7 @@
       :profile="details && details.profile"
       :busy="busy"
       @submit="place"
+      @trial="trial"
     />
     <section v-if="$route.query.invite" class="svc-invite"><h2>Lời mời tham gia không gian</h2>
       <button type="button" class="svc-btn" :disabled="busy" @click="accept">Nhận lời mời bằng tài khoản hiện tại</button>
@@ -313,6 +314,16 @@ export default {
           this.selected = r.workspace
         } else await request.post(this.url + '/orders', { requestId: this.requestId, ...form }, local)
         this.requestId = null; this.checkoutOpen = false; await this.load(); this.setTab('orders')
+      })
+    },
+    // Spec P14: the trial starts at once; the book opens now or after a staff check.
+    trial(form) {
+      return this.run(async() => {
+        const r = await request.post('/commerce/signup/trial', form, local)
+        this.selected = r.workspace
+        this.books = await request.get('/portal/access/units', local)
+        await this.load(); this.setTab('units')
+        this.$message.success(r.status === 'approved' ? 'Đã bắt đầu dùng thử. Sổ đã mở, bấm Vào sổ để bắt đầu.' : 'Đã bắt đầu dùng thử. TrustBook đang xác minh đơn vị trước khi mở sổ.')
       })
     },
     // Spec P5: the customer answers a request for more papers, and may attach up to 3 files to a book request.

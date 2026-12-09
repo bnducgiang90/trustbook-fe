@@ -1,0 +1,196 @@
+<template>
+  <main class="tb-page">
+    <header class="tb-heading ob-head">
+      <div><h1>Số dư đầu kỳ</h1>
+        <p class="tb-help">Năm bắt đầu ghi sổ {{ state.year }}<span v-if="state.openingDate">, ngày nhập số dư {{ day(state.openingDate) }}</span>.</p></div>
+      <div class="ob-status" data-testid="opening-status">
+        <strong>{{ state.locked ? 'Đã chốt số dư' : 'Đang nhập số dư' }}</strong>
+        <span v-if="state.locked">{{ state.lockedBy }}, {{ time(state.lockedAt) }}</span>
+      </div>
+    </header>
+    <p v-if="error" role="alert" class="tb-notice">{{ error }}</p>
+
+    <section class="tb-panel ob-check" aria-labelledby="ob-check-title">
+      <div class="tb-section"><h2 id="ob-check-title">Kiểm tra trước khi chốt</h2>
+        <span v-if="state.manager" class="ob-actions">
+          <button v-if="!state.locked" type="button" class="tb-primary" :disabled="busy || state.issues.length > 0 || dirty" @click="lock">Chốt số dư</button>
+          <button v-else type="button" class="tb-secondary" :disabled="busy" @click="reopen = true; reason = ''">Mở lại</button>
+        </span>
+      </div>
+      <ul v-if="state.issues.length" class="ob-issues" data-testid="opening-issues"><li v-for="(m, i) in state.issues" :key="i">{{ m }}</li></ul>
+      <p v-else class="ob-ok">Tổng Nợ bằng tổng Có, chi tiết khớp tài khoản tổng hợp.</p>
+      <p v-if="!state.manager" class="tb-help ob-pad">Chỉ quản trị đơn vị chốt và mở lại được số dư.</p>
+      <p v-if="dirty" class="tb-help ob-pad">Có thay đổi chưa lưu. Lưu trước khi chốt.</p>
+    </section>
+
+    <section class="tb-panel">
+      <div class="ob-tabs" role="tablist" aria-label="Loại số dư">
+        <button v-for="t in TABS" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key ? 'true' : 'false'" :class="{ 'is-on': tab === t.key }" @click="tab = t.key">{{ t.label }}</button>
+      </div>
+      <div class="ob-tools">
+        <catalog-transfer :key="tab" :catalog="tab" api="/portal/opening/" fixed-mode="update" :can-import="!state.locked" @done="load" />
+        <label class="ob-find">Tìm<input v-model.trim="term" type="search" placeholder="Số hiệu, mã hoặc tên"></label>
+        <button v-if="!state.locked" type="button" class="tb-primary" :disabled="busy || !dirty" @click="save">Lưu thay đổi</button>
+      </div>
+      <div class="ob-table-wrap">
+        <table class="tb-grid ob-table" :data-testid="'opening-' + tab">
+          <thead><tr><th v-for="c in columns" :key="c.key" :class="{ numeric: c.number }">{{ c.label }}</th></tr></thead>
+          <tbody>
+            <tr v-for="r in shown" :key="rowKey(r)" :class="{ 'ob-parent': tab === 'accounts' && !r.leaf }">
+              <td v-for="c in columns" :key="c.key" :class="{ numeric: c.number }">
+                <input v-if="c.edit && editable(r)" :value="draft(r, c.key)" inputmode="decimal" :aria-label="c.label + ' ' + rowKey(r)" class="ob-input" @change="edit(r, c.key, $event.target.value)">
+                <template v-else>{{ c.number ? money(r[c.key]) : r[c.key] }}</template>
+              </td>
+            </tr>
+            <tr v-if="!shown.length"><td :colspan="columns.length" class="tb-help">{{ empty }}</td></tr>
+          </tbody>
+          <tfoot v-if="tab === 'accounts'"><tr><td colspan="2"><strong>Tổng tài khoản chi tiết</strong></td><td class="numeric"><strong>{{ money(total.debit) }}</strong></td><td class="numeric"><strong>{{ money(total.credit) }}</strong></td></tr></tfoot>
+        </table>
+      </div>
+      <p v-if="filtered.length > shown.length" class="tb-help ob-pad">Đang hiện {{ shown.length }} trên {{ filtered.length }} dòng. Dùng ô Tìm để thu hẹp.</p>
+    </section>
+
+    <section v-if="state.log.length" class="tb-panel"><div class="tb-section"><h2>Nhật ký chốt số dư</h2></div>
+      <ul class="ob-log"><li v-for="(g, i) in state.log" :key="i">{{ time(g.at) }}: {{ g.actor }} {{ g.action === 'lock' ? 'chốt số dư' : 'mở lại số dư' }}<span v-if="g.reason">. Lý do: {{ g.reason }}</span></li></ul>
+    </section>
+
+    <el-dialog :visible="reopen" title="Mở lại số dư đầu kỳ" custom-class="tb-dialog" width="480px" @close="reopen = false">
+      <form class="tb-editor" @submit.prevent="unlock">
+        <p>Sau khi mở lại, số dư sửa được cho tới khi chốt lần sau. Báo cáo dùng số dư đầu kỳ có thể đổi.</p>
+        <label>Lý do mở lại<textarea v-model.trim="reason" rows="3" minlength="5" maxlength="500" required /></label>
+        <div class="ob-dialog-actions"><button type="button" class="tb-secondary" @click="reopen = false">Hủy</button><button class="tb-primary" :disabled="busy || reason.length < 5">Mở lại</button></div>
+      </form>
+    </el-dialog>
+  </main>
+</template>
+
+<script>
+import request from '@/utils/request'
+import CatalogTransfer from '@/components/CatalogTransfer'
+const local = { localErrors: true }
+
+export const TABS = [
+  { key: 'accounts', label: 'Tài khoản' }, { key: 'details', label: 'Công nợ chi tiết' },
+  { key: 'stock', label: 'Tồn kho' }, { key: 'assets', label: 'Tài sản cố định' }
+]
+const COLUMNS = {
+  accounts: [{ key: 'account', label: 'Số hiệu' }, { key: 'name', label: 'Tên tài khoản' },
+    { key: 'debit', label: 'Dư Nợ', number: true, edit: true }, { key: 'credit', label: 'Dư Có', number: true, edit: true }],
+  details: [{ key: 'account', label: 'Tài khoản' }, { key: 'code', label: 'Mã chi tiết' }, { key: 'name', label: 'Tên chi tiết' },
+    { key: 'debit', label: 'Dư Nợ', number: true, edit: true }, { key: 'credit', label: 'Dư Có', number: true, edit: true }],
+  stock: [{ key: 'warehouse', label: 'Kho' }, { key: 'code', label: 'Mã vật tư' }, { key: 'name', label: 'Tên vật tư' }, { key: 'account', label: 'Tài khoản' },
+    { key: 'quantity', label: 'Số lượng', number: true, edit: true }, { key: 'amount', label: 'Giá trị', number: true, edit: true }],
+  assets: [{ key: 'code', label: 'Mã tài sản' }, { key: 'name', label: 'Tên tài sản' }, { key: 'account', label: 'Tài khoản' },
+    { key: 'cost', label: 'Nguyên giá', number: true, edit: true }, { key: 'depreciation', label: 'Hao mòn lũy kế', number: true, edit: true }]
+}
+const EMPTY = { accounts: 'Đơn vị chưa có hệ thống tài khoản.', details: 'Chưa có số dư chi tiết. Nhập từ Excel để thêm công nợ theo đối tượng.',
+  stock: 'Chưa có vật tư trong danh mục năm bắt đầu ghi sổ.', assets: 'Chưa có tài sản trong danh mục.' }
+
+/** Reads an amount typed the Vietnamese way (dot thousands, comma decimal) or plain. */
+export function parseAmount(text) {
+  const s = String(text == null ? '' : text).replace(/\s/g, '')
+  if (!s) return 0
+  const plain = /^\d+(\.\d+)?$/.test(s) && !/^\d{1,3}(\.\d{3})+$/.test(s) ? s : s.replace(/\./g, '').replace(',', '.')
+  const n = Number(plain)
+  return Number.isFinite(n) && n >= 0 ? n : NaN
+}
+
+// Spec P10: opening balances with checks, a lock by the unit manager and a reopen with a reason.
+export default {
+  name: 'OpeningBalances',
+  components: { CatalogTransfer },
+  data: () => ({ TABS, tab: 'accounts', term: '', busy: false, error: '', reopen: false, reason: '', changes: {},
+    state: { locked: false, manager: false, issues: [], log: [], accounts: [], details: [], stock: [], assets: [], year: '' }}),
+  computed: {
+    columns() { return COLUMNS[this.tab] },
+    empty() { return EMPTY[this.tab] },
+    dirty() { return Object.keys(this.changes).length > 0 },
+    filtered() {
+      const q = this.term.toLowerCase()
+      const rows = this.state[this.tab] || []
+      return q ? rows.filter(r => Object.values(r).some(v => String(v == null ? '' : v).toLowerCase().includes(q))) : rows
+    },
+    shown() { return this.filtered.slice(0, 500) },
+    total() {
+      const leaves = this.state.accounts.filter(r => r.leaf)
+      return { debit: leaves.reduce((s, r) => s + this.value(r, 'debit'), 0), credit: leaves.reduce((s, r) => s + this.value(r, 'credit'), 0) }
+    }
+  },
+  created() { this.load() },
+  methods: {
+    day: v => v ? new Date(v + 'T00:00:00').toLocaleDateString('vi-VN') : '',
+    time: v => v ? new Date(v).toLocaleString('vi-VN') : '',
+    money: v => new Intl.NumberFormat('vi-VN').format(Number(v) || 0),
+    rowKey(r) { return this.tab === 'accounts' ? r.account : this.tab === 'details' ? r.account + '|' + r.code : this.tab === 'stock' ? r.warehouse + '|' + r.code : r.code },
+    editable(r) { return !this.state.locked && (this.tab !== 'accounts' || r.leaf) },
+    value(r, key) { const c = this.changes[this.tab + ':' + this.rowKey(r)]; return c && c[key] !== undefined ? c[key] : Number(r[key]) || 0 },
+    draft(r, key) { return this.money(this.value(r, key)) },
+    edit(r, key, text) {
+      const n = parseAmount(text)
+      if (Number.isNaN(n)) { this.$message.error('Số không hợp lệ. Nhập số không âm, ví dụ 1.500.000'); return }
+      const id = this.tab + ':' + this.rowKey(r)
+      this.$set(this.changes, id, { ...(this.changes[id] || {}), [key]: n, row: r, tab: this.tab })
+    },
+    async run(work) {
+      this.busy = true; this.error = ''
+      try { await work() } catch (e) {
+        const d = e.response && e.response.data
+        this.error = (d && d.issues && d.issues.length && d.issues.map(i => i.message).join(' ')) || (d && d.message) || 'Chưa thực hiện được. Thử lại sau.'
+      } finally { this.busy = false }
+    },
+    load() { return this.run(async() => { this.state = await request.get('/portal/opening', local) }) },
+    async save() {
+      const byTab = {}
+      for (const c of Object.values(this.changes)) {
+        const r = c.row; const row = {}
+        for (const col of COLUMNS[c.tab]) if (!col.number) row[col.key] = r[col.key]
+        for (const col of COLUMNS[c.tab].filter(x => x.edit)) row[col.key] = c[col.key] !== undefined ? c[col.key] : Number(r[col.key]) || 0
+        ;(byTab[c.tab] = byTab[c.tab] || []).push(row)
+      }
+      await this.run(async() => {
+        for (const [tab, rows] of Object.entries(byTab)) await request.post('/portal/opening/' + tab + '/import', { mode: 'update', dryRun: false, rows }, local)
+        this.changes = {}
+        this.$message.success('Đã lưu số dư đầu kỳ.')
+      })
+      if (!this.dirty) await this.load()
+    },
+    async lock() {
+      try {
+        await this.$confirm('Chốt số dư đầu kỳ? Sau khi chốt, muốn sửa phải để quản trị đơn vị mở lại, có ghi nhật ký.', 'Chốt số dư', { confirmButtonText: 'Chốt số dư', cancelButtonText: 'Hủy' })
+      } catch { return }
+      await this.run(async() => { await request.post('/portal/opening/lock', {}, local) })
+      await this.load()
+    },
+    async unlock() {
+      await this.run(async() => { await request.post('/portal/opening/unlock', { reason: this.reason }, local); this.reopen = false })
+      await this.load()
+    }
+  }
+}
+</script>
+
+<style scoped>
+.ob-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.ob-head .tb-help { margin: 4px 0 0; }
+.ob-status { display: grid; text-align: right; gap: 2px; }
+.ob-status span { color: var(--tb-muted); font-size: 13.5px; }
+.ob-actions { display: inline-flex; gap: 8px; }
+.ob-issues { margin: 0; padding: 4px 20px 14px 38px; line-height: 1.6; }
+.ob-issues li { color: var(--tb-ink); }
+.ob-ok { margin: 0; padding: 4px 20px 14px; color: var(--tb-ok); font-weight: 600; }
+.ob-pad { padding: 0 20px 12px; margin: 0; }
+.ob-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--tb-line); }
+.ob-tabs button { padding: 12px 18px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-weight: 600; color: var(--tb-muted); cursor: pointer; }
+.ob-tabs button.is-on { color: var(--tb-brand); border-bottom-color: var(--tb-seal); }
+.ob-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 20px; }
+.ob-find { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.ob-find input { min-height: 36px; padding: 4px 10px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); }
+.ob-table-wrap { overflow-x: auto; }
+.ob-table td, .ob-table th { white-space: nowrap; }
+.ob-input { width: 150px; min-height: 32px; padding: 2px 8px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); text-align: right; font: inherit; font-variant-numeric: tabular-nums; }
+.ob-input:focus { outline: 2px solid var(--tb-focus, #1B2E6E); outline-offset: 1px; }
+.ob-parent td { font-weight: 700; }
+.ob-log { margin: 0; padding: 8px 20px 14px; list-style: none; }
+.ob-log li { padding: 6px 0; border-bottom: 1px solid var(--tb-line); }
+.ob-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+</style>

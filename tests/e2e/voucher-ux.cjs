@@ -258,7 +258,11 @@ async function main() {
     step = 'mobile'
     await page.setViewportSize({ width: 390, height: 844 })
     await btn('UX thay đổi trong lúc lưu').click()
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    // Name the widest elements when the page scrolls sideways, so a failure says what to fix.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 ? '' :
+      [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
+        .slice(0, 6).map(e => e.tagName + '.' + String(e.className).trim().split(/\s+/).join('.') + ':' + Math.round(e.getBoundingClientRect().right)).join(' '))
+    assert.equal(overflow, '', 'page wider than the phone: ' + overflow)
     step = 'batch and performance'
     await require('./voucher-benchmark.cjs')(page, base)
     step = 'posting in a foreign currency'

@@ -3,8 +3,11 @@
     <template v-if="space.plan">
       <div class="svc-plan__main">
         <p class="svc-plan__label">Gói hiện tại</p>
-        <h2 id="svc-plan-title">{{ space.plan }}</h2>
+        <h2 id="svc-plan-title">{{ space.plan }}<span v-if="space.trial" class="svc-plan__trial">, dùng thử</span></h2>
         <p v-if="space.ends" :class="{ 'svc-plan__late': expired }">{{ expired ? 'Đã hết hạn' : 'Hết hạn' }} {{ time(space.ends) }}</p>
+        <p v-if="space.trial" class="svc-plan__note" data-testid="trial-note">{{ expired
+          ? 'Hết dùng thử: sổ chỉ đọc. Mua gói trong 30 ngày kể từ ngày hết hạn để giữ dữ liệu và ghi sổ tiếp.'
+          : 'Dùng thử 1 đơn vị và 2 người dùng. Mua gói trước khi hết hạn để ghi sổ liên tục, dữ liệu được giữ nguyên.' }}</p>
         <p v-if="!canBill" class="svc-plan__role">{{ space.role === 'member' ? 'Bạn là kế toán đơn vị được giao.' : 'Bạn có quyền xem thông tin dịch vụ.' }}</p>
       </div>
       <div v-if="usage" class="svc-plan__usage">
@@ -12,7 +15,7 @@
         <usage-meter label="Người dùng và lời mời đang mở" :used="Number(usage.seats)" :limit="Number(usage.seatLimit)" />
       </div>
       <div v-if="canBill" class="svc-plan__actions">
-        <button type="button" class="svc-btn" :disabled="hasOpenOrder" @click="$emit('renew')">Gia hạn</button>
+        <button type="button" class="svc-btn" :disabled="hasOpenOrder" @click="$emit('renew')">{{ space.trial ? 'Mua gói' : 'Gia hạn' }}</button>
         <button type="button" class="svc-btn svc-btn--ghost" @click="$emit('change')">Đổi gói</button>
         <p v-if="hasOpenOrder" class="svc-plan__note">Đang có đơn chờ thanh toán.</p>
       </div>

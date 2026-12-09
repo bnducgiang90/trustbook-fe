@@ -18,7 +18,7 @@
         </div>
         <p v-if="fileError" class="tb-notice" role="alert">{{ fileError }}</p>
         <template v-if="rows.length">
-          <fieldset class="catalog-import__mode"><legend>Cách ghi khi trùng mã</legend>
+          <fieldset v-if="!fixedMode" class="catalog-import__mode"><legend>Cách ghi khi trùng mã</legend>
             <label><input v-model="mode" type="radio" value="add" @change="preview"> Chỉ thêm dòng mới</label>
             <label><input v-model="mode" type="radio" value="update" @change="preview"> Thêm mới và cập nhật dòng trùng mã</label>
             <small>Khi cập nhật, ô để trống giữ nguyên giá trị đang có.</small>
@@ -95,11 +95,14 @@ export default {
   props: {
     catalog: { type: String, required: true },
     canImport: { type: Boolean, default: true },
-    copyGroup: { type: String, default: '' }
+    copyGroup: { type: String, default: '' },
+    // Spec P10: the same import frame for opening balances, under another API and always updating the rows it names.
+    api: { type: String, default: '/dm/' },
+    fixedMode: { type: String, default: '' }
   },
   data() {
     return { spec: null, importing: false, copying: false, exporting: false, busy: false, rows: [], issues: [], counts: null,
-      mode: 'add', fileError: '', chosen: '', sources: [], source: '', groups: GROUPS }
+      mode: this.fixedMode || 'add', fileError: '', chosen: '', sources: [], source: '', groups: GROUPS }
   },
   computed: {
     problems() {
@@ -115,12 +118,13 @@ export default {
     summary() {
       if (!this.counts) return 'Đang kiểm tra tệp...'
       if (this.issues.length) return this.rows.length + ' dòng, ' + Object.keys(this.problems).length + ' dòng lỗi. Sửa tệp rồi chọn lại, chưa dòng nào được ghi.'
+      if (this.fixedMode) return this.rows.length + ' dòng hợp lệ, ' + this.counts.updated + ' dòng sẽ được ghi.'
       const same = this.mode === 'update' ? this.counts.updated + ' dòng trùng mã sẽ được cập nhật' : this.counts.skipped + ' dòng trùng mã sẽ bỏ qua'
       return this.rows.length + ' dòng hợp lệ: ' + this.counts.added + ' dòng thêm mới, ' + same + '.'
     }
   },
   methods: {
-    url(path) { return base + '/dm/' + path },
+    url(path) { return base + this.api + path },
     problem(e, fallback) { return (e && e.response && e.response.data && e.response.data.message) || fallback },
     async loadSpec() {
       if (!this.spec) this.spec = await request.get(this.url(this.catalog + '/columns'), { localErrors: true })
@@ -129,7 +133,7 @@ export default {
     async openImport() {
       try { await this.loadSpec(); this.importing = true } catch (e) { this.$message.error('Chưa tải được cấu trúc tệp nhập.') }
     },
-    reset() { this.rows = []; this.issues = []; this.counts = null; this.fileError = ''; this.chosen = ''; this.mode = 'add'; if (this.$refs.file) this.$refs.file.value = '' },
+    reset() { this.rows = []; this.issues = []; this.counts = null; this.fileError = ''; this.chosen = ''; this.mode = this.fixedMode || 'add'; if (this.$refs.file) this.$refs.file.value = '' },
     fileName(kind) {
       const day = new Date().toISOString().slice(0, 10).replace(/-/g, '')
       return this.catalog + '-' + (selectedUnit() || 'don-vi') + '-' + kind + '-' + day + '.xlsx'
