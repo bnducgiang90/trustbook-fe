@@ -1,55 +1,39 @@
 <template><public-layout><div class="account">
-  <h1>{{ mode === 'reset' ? 'Đặt lại mật khẩu' : 'Tài khoản mua dịch vụ' }}</h1>
+  <h1>{{ mode === 'reset' ? 'Đặt lại mật khẩu' : 'Tạo tài khoản TrustBook' }}</h1>
   <p v-if="$route.query.plan && mode !== 'reset'" class="account__plan">Gói {{ $route.query.plan }}, {{ $route.query.months }} tháng</p>
-  <div v-if="available && mode !== 'reset'" class="account__tabs" role="tablist" aria-label="Chọn cách vào tài khoản">
-    <button id="tab-login" type="button" role="tab" aria-controls="account-panel" :aria-selected="String(mode === 'login')" :class="{ 'is-on': mode === 'login' }" @click="switchMode('login')">Đăng nhập</button>
-    <button id="tab-register" type="button" role="tab" aria-controls="account-panel" :aria-selected="String(mode === 'register')" :class="{ 'is-on': mode === 'register' }" @click="switchMode('register')">Tạo tài khoản</button>
-  </div>
-  <div id="account-panel" :role="available && mode !== 'reset' ? 'tabpanel' : null" :aria-labelledby="available && mode !== 'reset' ? (mode === 'login' ? 'tab-login' : 'tab-register') : null">
+  <div v-if="available" id="account-panel">
     <label>Email<input v-model.trim="email" type="email" autocomplete="email" required></label>
-
-    <form v-if="mode === 'login'" @submit.prevent="login">
-      <label>Mật khẩu<input v-model="password" type="password" required autocomplete="current-password"></label>
-      <button class="tb-btn tb-btn--primary" :disabled="busy">Đăng nhập để mua gói</button>
-      <p v-if="available" class="account__aside">Quên mật khẩu? <button type="button" class="account__link" @click="switchMode('reset')">Đặt lại bằng mã gửi qua email</button></p>
+    <p class="account__lede">{{ mode === 'reset' ? 'Nhập email của tài khoản rồi bấm Gửi mã. Dùng được cho cả tài khoản kế toán có email. Mã gồm 6 chữ số, có hiệu lực 10 phút.' : 'Nhập email rồi bấm Gửi mã xác thực. Mã gồm 6 chữ số, có hiệu lực 10 phút.' }}</p>
+    <button type="button" class="tb-btn" :class="codeSent ? 'tb-btn--ghost' : 'tb-btn--primary'" :disabled="busy || wait > 0" @click="send">{{ sendLabel }}</button>
+    <account-status :feedback="feedback" :failed="failed" />
+    <form v-if="codeSent" @submit.prevent="confirm">
+      <label>Mã từ email<input v-model="code" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" @input="digits" @paste.prevent="paste"></label>
+      <label v-if="mode === 'register'">Họ tên<input v-model.trim="name" required maxlength="100" autocomplete="name"></label>
+      <label v-if="mode === 'register'">Số điện thoại (không bắt buộc)<input v-model.trim="phone" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"><small>Để chúng tôi gọi khi cần đối soát thanh toán.</small></label>
+      <label>Mật khẩu mới<input v-model="nextPassword" type="password" required minlength="12" autocomplete="new-password" aria-describedby="password-help"><small id="password-help">Ít nhất 12 ký tự, khác email.<span v-if="nextPassword"> Độ mạnh: <strong class="account__strength">{{ strength }}</strong>.</span></small></label>
+      <template v-if="mode === 'register'">
+        <label class="optin"><input v-model="terms" type="checkbox" required> <span>Tôi đồng ý <router-link to="/dieu-khoan" target="_blank">Điều khoản sử dụng</router-link> và <router-link to="/chinh-sach-du-lieu" target="_blank">Chính sách dữ liệu</router-link></span></label>
+        <label class="optin"><input v-model="marketing" type="checkbox"> Nhận thư giới thiệu tính năng và ưu đãi (không bắt buộc, có thể ngừng nhận bất cứ lúc nào)</label>
+      </template>
+      <button class="tb-btn tb-btn--primary" :disabled="busy">{{ mode === 'reset' ? 'Đặt lại mật khẩu' : 'Xác thực và tiếp tục' }}</button>
     </form>
-    <account-status v-if="mode === 'login'" :feedback="feedback" :failed="failed" :offer-register="offerRegister" @register="switchMode('register')" />
-
-    <template v-else>
-      <p class="account__lede">{{ mode === 'reset' ? 'Nhập email của tài khoản rồi bấm Gửi mã. Mã gồm 6 chữ số, có hiệu lực 10 phút.' : 'Nhập email rồi bấm Gửi mã xác thực. Mã gồm 6 chữ số, có hiệu lực 10 phút.' }}</p>
-      <button type="button" class="tb-btn" :class="codeSent ? 'tb-btn--ghost' : 'tb-btn--primary'" :disabled="busy || wait > 0" @click="send">{{ sendLabel }}</button>
-      <account-status :feedback="feedback" :failed="failed" />
-      <form v-if="codeSent" @submit.prevent="confirm">
-        <label>Mã từ email<input v-model="code" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" @input="digits" @paste.prevent="paste"></label>
-        <label v-if="mode === 'register'">Họ tên<input v-model.trim="name" required maxlength="100" autocomplete="name"></label>
-        <label v-if="mode === 'register'">Số điện thoại (không bắt buộc)<input v-model.trim="phone" type="tel" inputmode="tel" maxlength="15" autocomplete="tel"><small>Để chúng tôi gọi khi cần đối soát thanh toán.</small></label>
-        <label>Mật khẩu mới<input v-model="nextPassword" type="password" required minlength="12" autocomplete="new-password" aria-describedby="password-help"><small id="password-help">Ít nhất 12 ký tự, khác email.<span v-if="nextPassword"> Độ mạnh: <strong class="account__strength">{{ strength }}</strong>.</span></small></label>
-        <template v-if="mode === 'register'">
-          <label class="optin"><input v-model="terms" type="checkbox" required> <span>Tôi đồng ý <router-link to="/dieu-khoan" target="_blank">Điều khoản sử dụng</router-link> và <router-link to="/chinh-sach-du-lieu" target="_blank">Chính sách dữ liệu</router-link></span></label>
-          <label class="optin"><input v-model="marketing" type="checkbox"> Nhận thư giới thiệu tính năng và ưu đãi (không bắt buộc, có thể ngừng nhận bất cứ lúc nào)</label>
-        </template>
-        <button class="tb-btn tb-btn--primary" :disabled="busy">{{ mode === 'reset' ? 'Đặt lại mật khẩu' : 'Xác thực và tiếp tục' }}</button>
-      </form>
-      <p v-if="mode === 'reset'" class="account__aside"><button type="button" class="account__link" @click="switchMode('login')">Quay lại đăng nhập</button></p>
-      <p v-else class="policy">Xem <router-link to="/dieu-khoan">Điều khoản sử dụng</router-link> và <router-link to="/chinh-sach-du-lieu">Chính sách dữ liệu</router-link>.</p>
-    </template>
-
+    <p v-if="mode !== 'reset'" class="policy">Xem <router-link to="/dieu-khoan">Điều khoản sử dụng</router-link> và <router-link to="/chinh-sach-du-lieu">Chính sách dữ liệu</router-link>.</p>
   </div>
-  <section v-if="mode !== 'reset'" class="account__alt" aria-label="Tài khoản kế toán">
-    <p><strong>Đã có tài khoản kế toán trên TrustBook?</strong> Đăng nhập bằng tên đăng nhập và mã số thuế của đơn vị.</p>
-    <router-link class="tb-btn tb-btn--ghost account__alt-btn" :to="{path:'/login',query:{redirect:destination}}">Đăng nhập bằng tài khoản kế toán</router-link>
+  <account-status v-else :feedback="feedback || 'Đăng ký bằng email đang tạm dừng. Bạn vẫn đăng nhập được bằng tài khoản đã có.'" :failed="failed" />
+  <section class="account__alt" aria-label="Đăng nhập">
+    <p><strong>Đã có tài khoản?</strong> Đăng nhập bằng email hoặc tên đăng nhập.</p>
+    <router-link class="tb-btn tb-btn--ghost account__alt-btn" :to="{ path: '/dang-nhap', query: loginQuery }">Đăng nhập tài khoản đã có</router-link>
   </section>
 </div></public-layout></template>
 <script>
 import request from '@/utils/request'
 import PublicLayout from './site/PublicLayout'
-// One live region per tab, placed right under the button that caused the message.
+// One live region, placed right under the button that caused the message.
 const AccountStatus = {
-  props: { feedback: String, failed: Boolean, offerRegister: Boolean },
+  props: { feedback: String, failed: Boolean },
   render(h) {
     const note = this.feedback && h('p', { class: ['account__note', { 'is-error': this.failed }] }, [
-      this.failed && h('strong', 'Chưa xong.'), ' ' + this.feedback,
-      this.offerRegister && h('button', { class: 'account__link', attrs: { type: 'button' }, on: { click: () => this.$emit('register') }}, 'Tạo tài khoản với email này')
+      this.failed && h('strong', 'Chưa xong.'), ' ' + this.feedback
     ])
     return h('div', { class: 'account__status', attrs: { role: 'status' }}, [note])
   }
@@ -58,9 +42,10 @@ export default {
   components: { PublicLayout, AccountStatus },
   data() {
     return {
-      available: false, busy: false, mode: this.$route.query.mode === 'dang-ky' ? 'register' : 'login',
-      email: '', password: '', nextPassword: '', code: '', name: '', phone: '', marketing: false, terms: false,
-      codeSent: false, feedback: '', failed: false, offerRegister: false, wait: 0, timer: null
+      // Spec P9: this page creates an account or resets a password; signing in lives on /dang-nhap.
+      available: false, busy: false, mode: this.$route.query.mode === 'dat-lai' ? 'reset' : 'register',
+      email: this.$route.query.email || '', nextPassword: '', code: '', name: '', phone: '', marketing: false, terms: false,
+      codeSent: false, feedback: '', failed: false, wait: 0, timer: null
     }
   },
   computed: {
@@ -70,6 +55,11 @@ export default {
       if (typeof back === 'string' && /^\/(portal\/service|don-hang\/|vao-so\/)/.test(back)) return back
       return this.$router.resolve({ path: '/portal/service', query: { plan: this.$route.query.plan, months: this.$route.query.months, invite: this.$route.query.invite }}).route.fullPath
     },
+    loginQuery() {
+      const query = {}
+      for (const key of ['redirect', 'plan', 'months', 'invite']) if (this.$route.query[key]) query[key] = this.$route.query[key]
+      return query
+    },
     sendLabel() {
       const label = this.codeSent ? 'Gửi lại mã' : this.mode === 'reset' ? 'Gửi mã' : 'Gửi mã xác thực'
       return this.wait > 0 ? label + ' sau ' + this.wait + ' giây' : label
@@ -78,12 +68,10 @@ export default {
   },
   async created() {
     try { this.available = (await request.get('/commerce/registration', { localErrors: true })).available } catch { this.say('Chưa tải được dịch vụ đăng ký. Tải lại trang sau ít phút.', true) }
-    if (!this.available) this.mode = 'login'
   },
   beforeDestroy() { clearInterval(this.timer) },
   methods: {
-    say(text, failed = false, offerRegister = false) { this.feedback = text; this.failed = failed; this.offerRegister = offerRegister },
-    switchMode(mode) { this.mode = mode; this.codeSent = false; this.code = ''; this.say('') },
+    say(text, failed = false) { this.feedback = text; this.failed = failed },
     digits() { this.code = this.code.replace(/\D/g, '').slice(0, 6) },
     paste(event) { this.code = (event.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6) },
     countdown() {
@@ -95,18 +83,8 @@ export default {
       if (this.busy) return; this.busy = true; this.say('')
       try { await work() } catch (e) { this.say(e.response?.data?.message || 'Không hoàn tất yêu cầu. Kiểm tra thông tin hoặc thử lại.', true) } finally { this.busy = false }
     },
-    authenticate(password) { return this.$store.dispatch('user/login', { username: this.email, password, financialYear: new Date().getFullYear(), quiet: true }) },
-    login() {
-      return this.action(async() => {
-        try { await this.authenticate(this.password) } catch (e) {
-          // A wrong password and an unknown email look the same on purpose; point new buyers to sign-up.
-          if (![401, 403].includes(e.response?.status)) throw e
-          this.say('Email hoặc mật khẩu chưa đúng. Nếu chưa có tài khoản mua dịch vụ, hãy tạo tài khoản trước.', true, this.available)
-          return
-        }
-        await this.$router.push(this.destination)
-      })
-    },
+    // The email signs in to the new or reset account; the server opens its latest fiscal year.
+    authenticate(password) { return this.$store.dispatch('user/login', { username: this.email, password, quiet: true }) },
     send() {
       return this.action(async() => {
         await request.post('/commerce/registration/code', { email: this.email, purpose: this.mode === 'reset' ? 'reset' : 'signup' }, { localErrors: true })
@@ -144,10 +122,6 @@ function passwordStrength(value) {
 .account{max-width:460px;margin:6vh auto;padding:24px}
 .account h1{font-weight:800;letter-spacing:-0.02em;text-wrap:balance}
 .account__plan{margin:-4px 0 20px;color:var(--tb-ink-2)}
-.account__tabs{display:grid;grid-template-columns:1fr 1fr;margin:20px 0 8px;border:2px solid var(--tb-primary);border-radius:var(--tb-radius);overflow:hidden}
-.account__tabs button{min-height:44px;border:0;background:#fff;color:var(--tb-ink);font:inherit;font-weight:700;cursor:pointer}
-.account__tabs button+button{border-left:1px solid var(--tb-line)}
-.account__tabs button.is-on{background:var(--tb-primary);color:#fff}
 .account form,.account label{display:grid;gap:8px;margin:14px 0;font-weight:600}
 .account input{padding:10px 12px;border:1px solid var(--tb-line-strong);border-radius:var(--tb-radius);font:inherit;font-weight:400}
 .account small{font-weight:400;font-size:14px;color:var(--tb-ink-2)}

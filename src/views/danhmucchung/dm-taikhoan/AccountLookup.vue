@@ -5,8 +5,11 @@
         <h1>Danh mục tài khoản</h1>
         <p v-if="mst"><strong class="tb-mst"><span class="tb-mst__label">Mã số thuế</span> {{ mst }}</strong></p>
       </div>
-      <div v-if="canEdit" class="tb-actions"><el-button type="primary" icon="el-icon-plus" @click="creating=true">Thêm tài khoản</el-button>
-        <router-link class="tb-secondary" to="/dm-tai-khoan/quan-ly"><i class="el-icon-setting" /> Quản lý tài khoản</router-link></div>
+      <div class="tb-actions">
+        <catalog-transfer catalog="accounts" copy-group="accounts" :can-import="canEdit" @done="load" />
+        <template-accounts v-if="!empty" @done="load" />
+        <template v-if="canEdit"><el-button type="primary" icon="el-icon-plus" @click="creating=true">Thêm tài khoản</el-button>
+          <router-link class="tb-secondary" to="/dm-tai-khoan/quan-ly"><i class="el-icon-setting" /> Quản lý tài khoản</router-link></template></div>
     </header>
     <section v-if="empty" class="sheet seed" data-testid="catalog-seed">
       <h2>Sổ chưa có hệ thống tài khoản</h2>
@@ -88,6 +91,8 @@ import request from '@/utils/request'
 import Big from 'big.js'
 import { delegatedUnit } from '@/utils/work-unit'
 import AccountForm from './components/AccountForm'
+import TemplateAccounts from './TemplateAccounts'
+import CatalogTransfer from '@/components/CatalogTransfer'
 
 function normalize(value) {
   return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim()
@@ -95,7 +100,7 @@ function normalize(value) {
 
 export default {
   name: 'AccountLookup',
-  components: { TablePager, AccountForm },
+  components: { TablePager, AccountForm, TemplateAccounts, CatalogTransfer },
   data() {
     return {
       mst: '', accounts: [], query: '', page: 1, pageSize: 20, tree:false, creating:false,

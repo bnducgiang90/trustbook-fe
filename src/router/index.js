@@ -62,7 +62,12 @@ export const constantRoutes = [
   { path: '/chinh-sach-du-lieu', component: () => import('@/views/commerce/Legal'), hidden: true, meta: { title: 'Chính sách dữ liệu', publicCommerce: true, doc: 'data' }},
   { path: '/hop-dong/:version', component: () => import('@/views/commerce/Contract'), hidden: true, meta: { title: 'Hợp đồng dịch vụ TrustBook', publicCommerce: true }},
   { path: '/giai-phap/:audience', component: () => import('@/views/commerce/Solutions'), hidden: true, meta: { title: 'Giải pháp TrustBook', publicCommerce: true }},
-  { path: '/tai-khoan-dich-vu', component: () => import('@/views/commerce/Account'), hidden: true, meta: { title: 'Tài khoản mua dịch vụ' }},
+  // Spec P9: one sign-in page for every account. The old doors keep working as redirects.
+  { path: '/dang-ky', component: () => import('@/views/commerce/Account'), hidden: true, meta: { title: 'Tạo tài khoản TrustBook' }},
+  { path: '/tai-khoan-dich-vu', hidden: true, redirect: to => {
+    const { mode, ...query } = to.query
+    return mode === 'dang-ky' ? { path: '/dang-ky', query } : { path: '/dang-nhap', query }
+  } },
   { path: '/goi-dich-vu', component: () => import('@/views/commerce/Landing'), hidden: true, meta: { title: 'Gói kế toán TrustBook' }},
   { path: '/don-hang/:workspace/:order/in', component: () => import('@/views/commerce/OrderPrint'), hidden: true, meta: { title: 'In chứng từ đơn hàng', buyerArea: true }},
   { path: '/dich-vu', component: Layout, children: [
@@ -70,7 +75,9 @@ export const constantRoutes = [
     { path: '/portal/service', component: () => import('@/views/commerce/Service'), name: 'ServiceBilling', meta: { title: 'Gói dịch vụ và thanh toán', icon: 'shopping', noCache: true }},
     { path: '/van-hanh', component: () => import('@/views/commerce/ops/OpsConsole'), name: 'OpsConsole', hidden: true, meta: { title: 'Vận hành TrustBook', noCache: true }},
     // Spec P2: mail and buttons open the books of one unit; works before any unit is selected.
-    { path: '/vao-so/:mst', component: () => import('@/views/portal/EnterBook'), name: 'EnterBook', hidden: true, meta: { title: 'Vào sổ kế toán', buyerArea: true, noCache: true }}
+    { path: '/vao-so/:mst', component: () => import('@/views/portal/EnterBook'), name: 'EnterBook', hidden: true, meta: { title: 'Vào sổ kế toán', buyerArea: true, noCache: true }},
+    // Spec P8: every account, with or without a unit, reaches its own profile.
+    { path: '/ho-so', component: () => import('@/views/profile/index'), name: 'Profile', hidden: true, meta: { title: 'Hồ sơ của tôi', buyerArea: true, noCache: true }}
   ] },
   {
     path: '/redirect',
@@ -84,10 +91,12 @@ export const constantRoutes = [
     ]
   },
   {
-    path: '/login',
+    path: '/dang-nhap',
     component: () => import('@/views/login/index'),
-    hidden: true
+    hidden: true,
+    meta: { title: 'Đăng nhập' }
   },
+  { path: '/login', hidden: true, redirect: to => ({ path: '/dang-nhap', query: to.query }) },
   {
     path: '/auth-redirect',
     component: () => import('@/views/login/auth-redirect'),
@@ -117,20 +126,8 @@ export const constantRoutes = [
     ]
   },
 
-  {
-    path: '/profile',
-    component: Layout,
-    redirect: '/profile/index',
-    hidden: true,
-    children: [
-      {
-        path: 'index',
-        component: () => import('@/views/profile/index'),
-        name: 'Profile',
-        meta: { title: 'Profile', icon: 'user', noCache: true }
-      }
-    ]
-  }
+  { path: '/profile', hidden: true, redirect: '/ho-so' },
+  { path: '/profile/index', hidden: true, redirect: '/ho-so' }
 ]
 
 /**

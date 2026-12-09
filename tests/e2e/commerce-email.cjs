@@ -44,8 +44,9 @@ module.exports=async function registration(browser,base,env){
   const context=await browser.newContext()
   try{
     const page=await context.newPage()
-    await page.goto(base+'/#/tai-khoan-dich-vu?plan=Mini&months=12')
-    await page.getByRole('tab', { name: 'Tạo tài khoản' }).click()
+    // Spec P9: the old buyer door still leads to sign-up when the link asks for it.
+    await page.goto(base+'/#/tai-khoan-dich-vu?plan=Mini&months=12&mode=dang-ky')
+    await page.getByRole('heading', { name: 'Tạo tài khoản TrustBook' }).waitFor()
     await page.getByLabel('Email',{exact:true}).fill('new-buyer@example.test')
     await page.getByRole('button',{name:'Gửi mã xác thực'}).click()
     await page.getByText(/mã đã được gửi/).waitFor()

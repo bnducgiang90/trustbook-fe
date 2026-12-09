@@ -11,19 +11,9 @@
       </ledger-paper>
       <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form" label-position="top" @submit.native.prevent="handleLogin">
         <h1>Đăng nhập</h1>
-        <router-link to="/goi-dich-vu">Xem gói dịch vụ TrustBook</router-link>
-        <div class="login-context">
-          <el-form-item label="Mã số thuế" prop="mst" for="login-mst">
-            <el-input id="login-mst" ref="mst" v-model="loginForm.mst" placeholder="Mã số thuế" name="mst" prefix-icon="el-icon-office-building" @input="resetYears" @blur="handleMstBlur" />
-          </el-form-item>
-          <el-form-item label="Năm tài chính" prop="financialYear" for="login-year">
-            <el-select id="login-year" v-model="loginForm.financialYear" placeholder="Chọn năm tài chính" :loading="loadingFinancialYears" :disabled="!loginForm.mst.trim()" clearable>
-              <el-option v-for="year in financialYears" :key="year.value" :label="year.label" :value="year.value" />
-            </el-select>
-          </el-form-item>
-        </div>
-        <el-form-item label="Tên đăng nhập" prop="username" for="login-user">
-          <el-input id="login-user" ref="username" v-model="loginForm.username" name="username" autocomplete="username" placeholder="Tên đăng nhập" prefix-icon="el-icon-user" />
+        <p class="login-lede">Một trang cho mọi tài khoản TrustBook: tài khoản mua dịch vụ và tài khoản kế toán.</p>
+        <el-form-item label="Email hoặc tên đăng nhập" prop="username" for="login-user">
+          <el-input id="login-user" ref="username" v-model="loginForm.username" name="username" autocomplete="username" placeholder="Email hoặc tên đăng nhập" prefix-icon="el-icon-user" />
         </el-form-item>
         <el-form-item label="Mật khẩu" prop="password" for="login-password">
           <el-tooltip v-model="capsTooltip" content="Caps Lock đang bật" placement="top" manual>
@@ -34,17 +24,28 @@
             </el-input>
           </el-tooltip>
         </el-form-item>
+        <p class="login-forgot"><router-link :to="{ path: '/dang-ky', query: { ...keptQuery, mode: 'dat-lai' }}">Quên mật khẩu?</router-link></p>
+        <fieldset class="login-context">
+          <legend>Vào thẳng một đơn vị (không bắt buộc)</legend>
+          <el-form-item label="Mã số thuế đơn vị" prop="mst" for="login-mst">
+            <el-input id="login-mst" ref="mst" v-model="loginForm.mst" placeholder="Để trống để vào đơn vị gốc" name="mst" prefix-icon="el-icon-office-building" @input="resetYears" @blur="handleMstBlur" />
+          </el-form-item>
+          <el-form-item label="Năm tài chính" prop="financialYear" for="login-year">
+            <el-select id="login-year" v-model="loginForm.financialYear" placeholder="Chọn năm tài chính" :loading="loadingFinancialYears" :disabled="!loginForm.mst.trim()" clearable>
+              <el-option v-for="year in financialYears" :key="year.value" :label="year.label" :value="year.value" />
+            </el-select>
+          </el-form-item>
+        </fieldset>
         <el-button class="login-submit" native-type="submit" :loading="loading" :disabled="loadingFinancialYears" type="primary">Đăng nhập</el-button>
-        <details class="login-help">
-          <summary>Chưa có tài khoản?</summary>
-          <p><strong>Doanh nghiệp, hộ kinh doanh mới dùng TrustBook:</strong> tạo tài khoản bằng email rồi chọn gói.</p>
+        <div class="login-help">
+          <p><strong>Chưa có tài khoản?</strong> Doanh nghiệp, hộ kinh doanh mới dùng TrustBook tạo tài khoản bằng email rồi chọn gói.</p>
           <p class="login-help__links">
-            <router-link :to="{ path: '/tai-khoan-dich-vu', query: { mode: 'dang-ky' }}">Tạo tài khoản mua gói</router-link>
-            <router-link to="/tai-khoan-dich-vu">Đăng nhập tài khoản mua gói</router-link>
+            <router-link :to="{ path: '/dang-ky', query: keptQuery }">Tạo tài khoản</router-link>
+            <router-link to="/goi-dich-vu">Xem gói dịch vụ</router-link>
             <router-link to="/trang-chu">Về trang chủ</router-link>
           </p>
-          <p><strong>Kế toán của đơn vị đã dùng TrustBook:</strong> nhờ quản trị viên đơn vị hoặc đại lý thuế cấp quyền cho email của bạn, rồi đăng nhập bằng mã số thuế của đơn vị.</p>
-        </details>
+          <p>Kế toán của đơn vị đã dùng TrustBook: nhờ quản trị đơn vị cấp quyền cho email của bạn.</p>
+        </div>
       </el-form>
     </div>
   </main>
@@ -68,19 +69,11 @@ export default {
         callback()
       }
     }
+    // The unit is optional. When a tax code is typed it must look like one.
     const validateMst = (rule, value, callback) => {
-      if (!value || value.trim() === '') {
-        callback(new Error('Vui lòng nhập mã số thuế'))
-      } else {
-        callback()
-      }
-    }
-    const validateFinancialYear = (rule, value, callback) => {
-      if (!value) {
-        callback(new Error('Vui lòng chọn năm tài chính'))
-      } else {
-        callback()
-      }
+      const mst = (value || '').trim()
+      if (mst && !/^[0-9]{10}(-?[0-9]{3})?$/.test(mst)) callback(new Error('Mã số thuế gồm 10 chữ số, hoặc thêm 3 chữ số chi nhánh'))
+      else callback()
     }
     return {
       productName: settings.title,
@@ -91,9 +84,8 @@ export default {
         password: ''
       },
       loginRules: {
-        mst: [{ required: true, trigger: 'blur', validator: validateMst }],
-        financialYear: [{ required: true, trigger: 'change', validator: validateFinancialYear }],
-        username: [{ required: true, trigger: 'blur', message: 'Vui lòng nhập tên đăng nhập' }],
+        mst: [{ trigger: 'blur', validator: validateMst }],
+        username: [{ required: true, trigger: 'blur', message: 'Vui lòng nhập email hoặc tên đăng nhập' }],
         password: [{ required: true, trigger: 'blur', validator: validatePassword }]
       },
       passwordType: 'password',
@@ -121,10 +113,23 @@ export default {
   created() {
     // window.addEventListener('storage', this.afterQRScan)
   },
+  computed: {
+    // Plan, invite and return address travel between sign-in, sign-up and reset.
+    keptQuery() {
+      const query = {}
+      for (const key of ['redirect', 'plan', 'months', 'invite']) if (this.$route.query[key]) query[key] = this.$route.query[key]
+      return query
+    },
+    destination() {
+      const back = this.redirect
+      if (typeof back === 'string' && back.startsWith('/') && !back.startsWith('//')) return back
+      const { plan, months, invite } = this.$route.query
+      if (plan || invite) return { path: '/portal/service', query: { plan, months, invite }}
+      return { path: '/', query: this.otherQuery }
+    }
+  },
   mounted() {
-    if (this.loginForm.mst === '') {
-      this.$refs.mst.focus()
-    } else if (this.loginForm.username === '') {
+    if (this.loginForm.username === '') {
       this.$refs.username.focus()
     } else if (this.loginForm.password === '') {
       this.$refs.password.focus()
@@ -156,7 +161,7 @@ export default {
           this.$store.dispatch('user/login', this.loginForm)
             .then(() => {
               console.log('login success')
-              this.$router.push(this.redirect || { path: '/', query: this.otherQuery })
+              this.$router.push(this.destination)
               this.loading = false
             })
             .catch(() => {
@@ -170,7 +175,7 @@ export default {
     },
     getOtherQuery(query) {
       return Object.keys(query).reduce((acc, cur) => {
-        if (cur !== 'redirect') {
+        if (!['redirect', 'plan', 'months', 'invite'].includes(cur)) {
           acc[cur] = query[cur]
         }
         return acc
@@ -304,8 +309,11 @@ export default {
   .login-promise p { margin: 0; font-size: 15px; line-height: 1.6; color: #D6DEF5; max-width: 30ch; }
   .login-form { min-width: 0; padding: 44px clamp(24px, 4vw, 48px) 28px; }
   h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; color: var(--tb-brand); }
-  .login-form > a { display: inline-block; margin-bottom: 22px; color: var(--tb-link); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
-  .login-context { display: grid; grid-template-columns: 1.1fr 1fr; gap: 12px; }
+  .login-lede { margin: 0 0 22px; color: var(--tb-muted); font-size: 14px; line-height: 1.5; }
+  .login-forgot { margin: -12px 0 16px; text-align: right; font-size: 14px; }
+  .login-forgot a, .login-help a { color: var(--tb-link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .login-context { display: grid; grid-template-columns: 1.1fr 1fr; gap: 12px; margin: 0 0 8px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--tb-line); }
+  .login-context legend { padding: 0 8px 0 0; color: var(--tb-muted); font-size: 13px; font-weight: 600; }
   .el-form-item { margin-bottom: 21px; min-width: 0; }
   .el-form-item__label { padding: 0 0 6px; color: var(--tb-ink); font-weight: 600; line-height: 20px; }
   .el-input__inner { height: 44px; border-color: #C3C9D6; color: var(--tb-ink); border-radius: var(--tb-radius); }
@@ -322,13 +330,11 @@ export default {
   .login-submit:not(:disabled) { background: var(--tb-action); border-color: var(--tb-action); }
   .login-submit:not(:disabled):hover,
   .login-submit:not(:disabled):focus-visible { background: var(--tb-action-hover); border-color: var(--tb-action-hover); }
-  .login-submit:focus-visible, .login-help summary:focus-visible, .password-toggle:focus-visible {
+  .login-submit:focus-visible, .password-toggle:focus-visible {
     outline: 2px solid var(--tb-focus);
     outline-offset: 2px;
   }
   .login-help { margin-top: 23px; padding-top: 17px; border-top: 1px solid var(--tb-line); font-size: 14px; line-height: 1.5; }
-  .login-help summary { cursor: pointer; color: var(--tb-link); font-weight: 600; }
-  .login-help summary:hover { text-decoration: underline; }
   .login-help p { margin: 8px 0 0; color: var(--tb-muted); }
   .login-help strong { color: var(--tb-ink); font-weight: 600; }
   .login-help__links { display: flex; flex-wrap: wrap; gap: 6px 18px; }

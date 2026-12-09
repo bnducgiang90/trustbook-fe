@@ -43,8 +43,8 @@
           <router-link to="/" class="tb-btn tb-btn--primary tb-header__cta">Vào ứng dụng</router-link>
         </template>
         <template v-else>
-          <router-link to="/tai-khoan-dich-vu" class="tb-header__link" :class="{ 'is-current': $route.path === '/tai-khoan-dich-vu' && $route.query.mode !== 'dang-ky' }">Đăng nhập</router-link>
-          <router-link :to="{ path: '/tai-khoan-dich-vu', query: { mode: 'dang-ky' }}" class="tb-btn tb-btn--primary tb-header__cta">Đăng ký</router-link>
+          <router-link to="/dang-nhap" class="tb-header__link" :class="{ 'is-current': $route.path === '/dang-nhap' }">Đăng nhập</router-link>
+          <router-link to="/dang-ky" class="tb-btn tb-btn--primary tb-header__cta">Đăng ký</router-link>
         </template>
       </nav>
     </div>

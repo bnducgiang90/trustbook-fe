@@ -33,7 +33,6 @@ async function run() {
     }
     await page.getByRole('link',{name:'Đăng ký Basic'}).click()
     await page.setViewportSize({width:1280,height:800})
-    await page.getByRole('tab', { name: 'Tạo tài khoản' }).click()
     await page.getByLabel('Email', { exact: true }).fill(email)
     await page.getByRole('button', { name: 'Gửi mã xác thực' }).click()
     await page.getByText(/mã đã được gửi/).waitFor()

@@ -8,6 +8,7 @@
       </div>
       <div class="tb-actions">
         <slot name="actions" />
+        <catalog-transfer v-if="transfer" :catalog="transfer" :copy-group="copyGroup" @done="$emit('imported')" />
         <button v-if="addLabel" type="button" class="tb-primary catalog-page__add" @click="$emit('add')">
           <i class="el-icon-plus" aria-hidden="true" />{{ addLabel }}
         </button>
@@ -30,12 +31,17 @@
 
 <script>
 import { selectedUnit } from '@/utils/work-unit'
+import CatalogTransfer from '@/components/CatalogTransfer'
 
 // Shared frame of the catalog management screens (customers, suppliers, assets, prepaid costs, items,
 // warehouses): page title with the unit MST, a way back to the read-only list, the add button and search.
 export default {
   name: 'CatalogPage',
+  components: { CatalogTransfer },
   props: {
+    // Spec P6: catalogs with Excel import, export and copy from another unit.
+    transfer: { type: String, default: '' },
+    copyGroup: { type: String, default: '' },
     title: { type: String, required: true },
     subtitle: { type: String, default: '' },
     back: { type: String, default: '' },

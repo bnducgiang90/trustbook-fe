@@ -23,7 +23,7 @@ async function run() {
       }
     }
     await page.getByRole('link',{name:'Đăng ký Basic'}).click()
-    await page.getByRole('link',{name:'Đăng nhập bằng tài khoản kế toán'}).click()
+    await page.getByRole('link',{name:'Đăng nhập tài khoản đã có'}).click()
     const mst = page.locator('input[name=mst]')
     await mst.fill(env.E2E_MST)
     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/auth/years')),mst.press('Tab')])

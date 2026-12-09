@@ -83,7 +83,10 @@ service.interceptors.response.use(
           errorMessage = 'Phiên đăng nhập hết hạn'
           // Hiển thị dialog yêu cầu đăng nhập lại
           MessageBox.confirm(
-            'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
+            // Spec P8, P15: a password change or "log out all devices" ends the other sessions.
+            data && data.error === 'Session ended'
+              ? 'Phiên đăng nhập đã kết thúc vì mật khẩu vừa được đổi hoặc tài khoản đã đăng xuất mọi thiết bị. Vui lòng đăng nhập lại.'
+              : 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
             'Xác nhận đăng xuất',
             {
               confirmButtonText: 'Đăng nhập lại',
@@ -104,6 +107,9 @@ service.interceptors.response.use(
           break
         case 409:
           errorMessage = data.message || 'Dữ liệu đã thay đổi. Tải lại rồi thử lại.'
+          break
+        case 429:
+          errorMessage = (data && data.message) || 'Bạn thao tác quá nhanh. Thử lại sau ít phút.'
           break
         case 500:
           errorMessage = 'Lỗi máy chủ nội bộ'

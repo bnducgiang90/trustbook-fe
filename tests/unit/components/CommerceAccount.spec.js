@@ -25,9 +25,10 @@ beforeEach(() => {
   request.post.mockReset().mockResolvedValue({})
 })
 
-test('liên kết Đăng ký mở sẵn tab Tạo tài khoản', async() => {
-  const wrapper = await mountAt('/tai-khoan-dich-vu?mode=dang-ky&plan=Mini&months=12')
-  expect(wrapper.find('#tab-register').attributes('aria-selected')).toBe('true')
+test('trang Tạo tài khoản gửi mã đăng ký, chưa hỏi mật khẩu trước khi có mã', async() => {
+  const wrapper = await mountAt('/dang-ky?plan=Mini&months=12')
+  expect(wrapper.find('h1').text()).toBe('Tạo tài khoản TrustBook')
+  expect(wrapper.find('[role=tablist]').exists()).toBe(false)
   expect(wrapper.find('input[type=password]').exists()).toBe(false)
   await wrapper.findAll('button').filter(b => b.text() === 'Gửi mã xác thực').at(0).trigger('click')
   await flush()
@@ -41,7 +42,7 @@ test('liên kết Đăng ký mở sẵn tab Tạo tài khoản', async() => {
 })
 
 async function registerForm() {
-  const wrapper = await mountAt('/tai-khoan-dich-vu?mode=dang-ky&plan=Basic&months=6')
+  const wrapper = await mountAt('/dang-ky?plan=Basic&months=6')
   await wrapper.find('input[type=email]').setValue('moi@example.test')
   await wrapper.findAll('button').filter(b => b.text() === 'Gửi mã xác thực').at(0).trigger('click')
   await flush()
@@ -85,11 +86,11 @@ test('độ mạnh mật khẩu chỉ hiện bằng chữ', async() => {
   expect(wrapper.find('.account__strength').text()).toBe('Mạnh')
 })
 
-test('Quên mật khẩu mở chế độ đặt lại riêng, chỉ có mã và mật khẩu mới', async() => {
-  const wrapper = await mountAt('/tai-khoan-dich-vu')
-  await wrapper.findAll('button').filter(b => b.text() === 'Đặt lại bằng mã gửi qua email').at(0).trigger('click')
+test('Quên mật khẩu đặt lại bằng mã rồi đăng nhập bằng email', async() => {
+  const dispatch = jest.fn().mockResolvedValue()
+  const wrapper = await mountAt('/dang-ky?mode=dat-lai', dispatch)
   expect(wrapper.find('h1').text()).toBe('Đặt lại mật khẩu')
-  expect(wrapper.find('[role=tablist]').exists()).toBe(false)
+  expect(wrapper.text()).toContain('tài khoản kế toán có email')
   await wrapper.find('input[type=email]').setValue('cu@example.test')
   await wrapper.findAll('button').filter(b => b.text() === 'Gửi mã').at(0).trigger('click')
   await flush()
@@ -101,28 +102,19 @@ test('Quên mật khẩu mở chế độ đặt lại riêng, chỉ có mã và
   await wrapper.find('form').trigger('submit')
   await flush()
   expect(request.post).toHaveBeenCalledWith('/commerce/registration/confirm', { email: 'cu@example.test', code: '111111', password: 'mot-mat-khau-dai' }, { localErrors: true })
-  await wrapper.findAll('button').filter(b => b.text() === 'Quay lại đăng nhập').at(0).trigger('click')
-  expect(wrapper.find('#tab-login').attributes('aria-selected')).toBe('true')
+  expect(dispatch).toHaveBeenCalledWith('user/login', { username: 'cu@example.test', password: 'mot-mat-khau-dai', quiet: true })
 })
 
-test('sai mật khẩu báo ngay dưới form, không bật thông báo chung, và mời tạo tài khoản', async() => {
-  const dispatch = jest.fn().mockRejectedValue({ response: { status: 403 }})
-  const wrapper = await mountAt('/tai-khoan-dich-vu', dispatch)
-  expect(wrapper.find('#tab-login').attributes('aria-selected')).toBe('true')
-  await wrapper.find('input[type=email]').setValue('moi@example.test')
-  await wrapper.find('input[type=password]').setValue('sai-mat-khau')
-  await wrapper.find('form').trigger('submit')
-  await flush()
-  expect(dispatch).toHaveBeenCalledWith('user/login', expect.objectContaining({ username: 'moi@example.test', quiet: true }))
-  expect(wrapper.find('[role=status]').text()).toContain('Email hoặc mật khẩu chưa đúng')
-  await wrapper.findAll('button').filter(b => b.text() === 'Tạo tài khoản với email này').at(0).trigger('click')
-  expect(wrapper.find('#tab-register').attributes('aria-selected')).toBe('true')
-  expect(wrapper.find('input[type=email]').element.value).toBe('moi@example.test')
+test('liên kết Đăng nhập giữ gói và địa chỉ quay lại', async() => {
+  const wrapper = await mountAt('/dang-ky?plan=Basic&months=6&redirect=%2Fportal%2Fservice')
+  const link = wrapper.findAll('a').filter(a => a.text() === 'Đăng nhập tài khoản đã có').at(0)
+  expect(link.attributes('href')).toBe('#/dang-nhap?redirect=%2Fportal%2Fservice&plan=Basic&months=6')
 })
 
-test('khi chưa mở đăng ký thì chỉ còn đăng nhập', async() => {
+test('khi chưa mở đăng ký thì chỉ còn lối sang trang đăng nhập', async() => {
   request.get.mockResolvedValue({ available: false })
-  const wrapper = await mountAt('/tai-khoan-dich-vu?mode=dang-ky')
-  expect(wrapper.find('[role=tablist]').exists()).toBe(false)
-  expect(wrapper.find('input[type=password]').exists()).toBe(true)
+  const wrapper = await mountAt('/dang-ky')
+  expect(wrapper.find('input[type=email]').exists()).toBe(false)
+  expect(wrapper.text()).toContain('Đăng ký bằng email đang tạm dừng')
+  expect(wrapper.findAll('a').filter(a => a.text() === 'Đăng nhập tài khoản đã có').length).toBe(1)
 })

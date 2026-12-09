@@ -8,6 +8,8 @@
     placeholder="Nhập số hiệu TK, mã hoặc tên tài sản"
     :query.sync="searchQuery"
     :total="pagination.total"
+    transfer="assets"
+    @imported="handleSearch"
     @search="handleSearch"
     @add="openCreateDialog"
   >

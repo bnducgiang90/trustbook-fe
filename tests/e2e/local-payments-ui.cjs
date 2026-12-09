@@ -33,10 +33,10 @@ const shot = async(page, name, selector = '.app-main') => { if (shots) await pag
   try {
     const buyer = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
     buyer.setDefaultTimeout(20000)
-    await buyer.goto(WEB + '/#/tai-khoan-dich-vu?plan=Basic&months=6')
-    await buyer.getByLabel('Email', { exact: true }).fill(email)
+    await buyer.goto(WEB + '/#/dang-nhap?plan=Basic&months=6')
+    await buyer.getByLabel('Email hoặc tên đăng nhập').fill(email)
     await buyer.getByLabel('Mật khẩu', { exact: true }).fill(password)
-    await buyer.getByRole('button', { name: 'Đăng nhập để mua gói' }).click()
+    await buyer.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
     await buyer.getByLabel('Tên không gian mới').fill('Công ty thử chuyển khoản')
     await buyer.getByRole('button', { name: 'Tạo không gian' }).click()
     // R2.1: three numbered blocks, the chosen cycle comes from the pricing link.

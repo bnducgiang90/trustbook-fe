@@ -41,7 +41,8 @@ const actions = {
   login({ commit }, userInfo) {
     const { username, password, mst, financialYear, expectedOwner, quiet } = userInfo
     return new Promise((resolve, reject) => {
-      const credentials = { username: username.trim(), password, mst: mst && mst.trim(), financialYear }
+      // Spec P9: unit and year are optional; without them the server opens the home unit and its latest year.
+      const credentials = { username: username.trim(), password, mst: (mst && mst.trim()) || undefined, financialYear: financialYear || undefined }
       if (expectedOwner) credentials.expectedOwner = expectedOwner
       // quiet: the caller shows its own message, so skip the global error toast.
       const authentication = expectedOwner || quiet ? login(credentials, true) : login(credentials)
@@ -50,8 +51,9 @@ const actions = {
         // console.log('login response: ', response)
         // const { data } = response
         commit('SET_TOKEN', 'session')
+        const year = financialYear || response.user.financialYear
         const userInfo = {
-          user: { user: response.user, financialYear },
+          user: { user: response.user, financialYear: year },
           roles: ['accountant'],
           introduction: '',
           avatar: '',
@@ -60,7 +62,7 @@ const actions = {
         commit('SET_USER', userInfo)
         setUser(userInfo)
         // The login form named a unit. If it is a granted unit rather than the home unit, work in it right away.
-        if (credentials.mst && response.user.unit) setUnit(response.user.unit === response.user.taxCode ? '' : response.user.unit, financialYear)
+        if (credentials.mst && response.user.unit) setUnit(response.user.unit === response.user.taxCode ? '' : response.user.unit, year)
         resolve()
       }).catch(error => {
         reject(error)

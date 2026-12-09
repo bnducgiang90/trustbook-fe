@@ -27,7 +27,7 @@
         v-if="offer"
         class="tb-btn"
         :class="recommended ? 'tb-btn--seal' : 'tb-btn--primary'"
-        :to="signedIn ? { path: '/portal/service', query: { plan: plan.key, months: String(months) }} : { path: '/tai-khoan-dich-vu', query: { plan: plan.key, months: String(months), mode: 'dang-ky' }}"
+        :to="signedIn ? { path: '/portal/service', query: { plan: plan.key, months: String(months) }} : { path: '/dang-ky', query: { plan: plan.key, months: String(months) }}"
       >Đăng ký {{ plan.key }}</router-link>
       <button v-if="plan.consult" type="button" class="tb-btn tb-btn--ghost" @click="$emit('consult', plan.key)">
         <plan-icon name="calendar" :size="18" />Đặt lịch tư vấn

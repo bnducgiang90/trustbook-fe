@@ -5,6 +5,7 @@
         <h1>Danh mục kho hàng</h1>
         <p>Chọn một kho ở bảng trên để xem và sửa nhóm hàng của kho đó ở bảng dưới.</p>
       </div>
+      <div class="tb-actions"><catalog-transfer catalog="warehouses" @done="$refs.khoList.fetchKhoHang()" /></div>
     </header>
     <!-- Top pane: Kho list -->
     <div class="top-pane" :style="{ height: topHeightPercent + '%' }">
@@ -43,9 +44,10 @@
 import KhoHangList from './KhoHangList.vue'
 import NhomHangList from './NhomHangList.vue'
 import KhoHangForm from './KhoHangForm.vue'
+import CatalogTransfer from '@/components/CatalogTransfer'
 export default {
   name: 'DmKhoHang',
-  components: { KhoHangList, NhomHangList, KhoHangForm },
+  components: { KhoHangList, NhomHangList, KhoHangForm, CatalogTransfer },
   data() {
     return {
       selectedKho: null,

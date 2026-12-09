@@ -13,9 +13,11 @@
       </select>
     </label>
     <el-dropdown trigger="click" @command="onCommand">
-      <button class="identity" aria-label="Tài khoản làm việc"><i class="el-icon-user" /> <span>{{ unit.email }}</span> <i class="el-icon-arrow-down" /></button>
+      <button class="identity identity--person" aria-label="Tài khoản của tôi"><user-avatar :url="profile.avatarUrl" :name="person" :size="28" /> <span>{{ person }}</span> <i class="el-icon-arrow-down" /></button>
       <el-dropdown-menu slot="dropdown">
-        <el-dropdown-item command="unit">Đơn vị kế toán</el-dropdown-item>
+        <el-dropdown-item command="profile">Hồ sơ của tôi</el-dropdown-item>
+        <el-dropdown-item command="password">Đổi mật khẩu</el-dropdown-item>
+        <el-dropdown-item command="unit" divided>Đơn vị kế toán</el-dropdown-item>
         <el-dropdown-item command="service">Gói dịch vụ và thanh toán</el-dropdown-item>
         <el-dropdown-item v-if="operator" command="ops">Vận hành<span v-if="paymentsWaiting">, {{ paymentsWaiting }} thanh toán chờ</span></el-dropdown-item>
         <el-dropdown-item command="logout" divided>Đăng xuất</el-dropdown-item>
@@ -30,18 +32,21 @@ import Hamburger from '@/components/Hamburger'
 import Breadcrumb from '@/components/Breadcrumb'
 import { selectedUnit, selectedYear, setUnit, unassigned } from '@/utils/work-unit'
 import { preferences } from './Sidebar/navigation'
+import UserAvatar from '@/components/UserAvatar'
+import { profile, loadProfile, displayName, clearProfile } from '@/utils/profile'
 export default {
-  components: { Hamburger, Breadcrumb },
-  data() { return { prefs: preferences, years: [], loadingYears: false, yearsFailed: false, switching: false, operator: sessionStorage.getItem('tb-operator') === '1', paymentsWaiting: 0 } },
+  components: { Hamburger, Breadcrumb, UserAvatar },
+  data() { return { profile, prefs: preferences, years: [], loadingYears: false, yearsFailed: false, switching: false, operator: sessionStorage.getItem('tb-operator') === '1', paymentsWaiting: 0 } },
   computed: {
     sidebar() { return this.$store.getters.sidebar },
     session() { return (this.$store.state.user.user || {}).user || {} },
     unit() { return this.session.user || {} },
+    person() { return displayName(this.profile.data) || this.unit.email || '' },
     mst() { return selectedUnit() },
     noUnit() { return unassigned() },
     year() { return String(selectedYear() || this.session.financialYear || '') }
   },
-  created() { if (this.mst && !this.noUnit) this.loadYears(); this.checkOperator() },
+  created() { if (this.mst && !this.noUnit) this.loadYears(); this.checkOperator(); loadProfile().catch(() => {}) },
   methods: {
     retryYears() { if (this.yearsFailed) this.loadYears() },
     // BA spec G12: only operators see the console link. The answer is kept for the browser session.
@@ -91,6 +96,11 @@ export default {
     toggleTheme() { this.prefs.dark = !this.prefs.dark; document.documentElement.classList.toggle('tb-dark', this.prefs.dark); localStorage.setItem('tb-theme', this.prefs.dark ? 'dark' : 'light') },
     toggleSideBar() { this.$store.dispatch('app/toggleSideBar') },
     async onCommand(command) {
+      if (command === 'profile' || command === 'password') {
+        const target = { path: '/ho-so', query: command === 'password' ? { muc: 'mat-khau' } : {}}
+        if (this.$route.path !== '/ho-so' || this.$route.query.muc !== target.query.muc) this.$router.push(target)
+        return
+      }
       if (command === 'unit') { if (this.$route.path !== '/portal/units') this.$router.push('/portal/units'); return }
       if (command === 'service') { if (this.$route.path !== '/portal/service') this.$router.push('/portal/service'); return }
       if (command === 'ops') { if (this.$route.path !== '/van-hanh') this.$router.push('/van-hanh'); return }
@@ -98,7 +108,8 @@ export default {
       setUnit('')
       sessionStorage.removeItem('tb-operator')
       await this.$store.dispatch('user/logout')
-      this.$router.replace('/login')
+      clearProfile()
+      this.$router.replace('/dang-nhap')
     }
   }
 }
@@ -115,10 +126,12 @@ export default {
 .work-year select { font: inherit; font-weight: 600; color: inherit; background: var(--tb-surface); border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
 .short-year-label { display: none; }
 .identity { border: 0; background: transparent; cursor: pointer; padding: 6px; font: inherit; font-size: 14px; }
+.identity--person { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; color: var(--tb-ink); }
+.identity--person span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) {
   .year-label { display: none; }
   .short-year-label { display: inline; }
-  .identity span { display: none; }
+  .identity > span:not(.tb-avatar) { display: none; }
   .navbar { gap: 4px; }
   .breadcrumb-container { visibility: hidden; min-width: 0; white-space: nowrap; }
 }

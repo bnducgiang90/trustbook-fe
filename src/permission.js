@@ -10,7 +10,7 @@ import request from '@/utils/request'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
 
-const whiteList = ['/login', '/auth-redirect', '/goi-dich-vu', '/tai-khoan-dich-vu']
+const whiteList = ['/dang-nhap', '/dang-ky', '/auth-redirect', '/goi-dich-vu']
 
 /**
  * Spec P2: right after signing in, an account with exactly one unit goes straight into its books.
@@ -45,7 +45,7 @@ router.beforeEach(async(to, from, next) => {
     return
   }
   if (!hasToken && to.path === '/portal/service' && to.query.invite) {
-    next({ path: '/tai-khoan-dich-vu', query: { invite: to.query.invite }})
+    next({ path: '/dang-nhap', query: { redirect: to.fullPath }})
     return
   }
 
@@ -70,7 +70,7 @@ router.beforeEach(async(to, from, next) => {
       next('/portal/units')
       return
     }
-    if (to.path === '/login') {
+    if (to.path === '/dang-nhap' || to.path === '/dang-ky') {
       // if is logged in, redirect to the home page
       next({ path: '/' })
       NProgress.done() // hack: https://github.com/PanJiaChen/vue-element-admin/pull/2939
@@ -99,7 +99,7 @@ router.beforeEach(async(to, from, next) => {
           // remove token and go to login page to re-login
           await store.dispatch('user/resetToken')
           Message.error(error || 'Has Error')
-          next({ path: '/login', query: { redirect: to.fullPath }})
+          next({ path: '/dang-nhap', query: { redirect: to.fullPath }})
           NProgress.done()
         }
       }
@@ -111,10 +111,8 @@ router.beforeEach(async(to, from, next) => {
       // in the free login whitelist, go directly
       next()
     } else {
-      // Links in customer mail (service page, print pages) go to the buyer sign-in and come back afterwards (spec R5.2.8).
-      if (/^\/(portal\/service|don-hang\/|vao-so\/)/.test(to.path)) next({ path: '/tai-khoan-dich-vu', query: { redirect: to.fullPath }})
-      // other pages that do not have permission to access are redirected to the login page.
-      else next({ path: '/login', query: { redirect: to.fullPath }})
+      // Spec P9: every page, mail links included, signs in on one page and comes back afterwards (spec R5.2.8).
+      next({ path: '/dang-nhap', query: { redirect: to.fullPath }})
       NProgress.done()
     }
   }

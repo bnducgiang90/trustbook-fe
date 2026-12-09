@@ -8,6 +8,9 @@
     placeholder="Nhập MST hoặc tên khách hàng"
     :query.sync="searchQuery"
     :total="pagination.total"
+    transfer="customers"
+    copy-group="partners"
+    @imported="handleSearch"
     @search="handleSearch"
     @add="openCreateDialog"
   >

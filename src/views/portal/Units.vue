@@ -10,6 +10,7 @@
     </el-table><p class="tb-help tb-inset">Quản trị đơn vị có thể cấp và thu hồi quyền truy cập. Mỗi người dùng luôn có quyền kế toán tại đơn vị gốc.</p>
       <p v-if="!busy && current && !current.has_manager" class="tb-notice" data-testid="people-no-manager"><strong>Đơn vị chưa có Quản trị đơn vị.</strong> Chưa ai cấp quyền, phân công hay mở kỳ ghi sổ được. Liên hệ TrustBook để cấp quyền quản trị cho người phụ trách của đơn vị.</p>
       <p v-else-if="!busy && !manager" class="tb-help tb-inset" data-testid="people-readonly"><strong>Bạn đang xem với quyền {{ current ? roleName(current.role) : 'Kế toán' }}.</strong> Cấp quyền, tạo người dùng, thu hồi quyền, phân công người lập và người duyệt, mở hoặc khóa kỳ ghi sổ do Quản trị đơn vị thực hiện.</p></section>
+    <access-changes v-if="peopleMode && current && !busy" :people="people" :manager="manager" :current="current" @changed="load" />
     <section v-if="!peopleMode && noUnit && !busy" class="tb-panel tb-unit-start">
       <p v-if="units.length"><strong>Chọn đơn vị để bắt đầu.</strong> Bấm Áp dụng ở đơn vị bạn được cấp quyền.</p>
       <p v-else><strong>Tài khoản chưa có đơn vị kế toán.</strong> Đơn vị có mã số thuế thật được mở sau khi gói dịch vụ có hiệu lực và yêu cầu mở sổ được duyệt. Nếu đơn vị đã có trên TrustBook, nhờ quản trị đơn vị cấp quyền cho email này.</p>
@@ -55,8 +56,9 @@
 import request from '@/utils/request'
 import { selectedUnit, selectedYear, setUnit, unassigned } from '@/utils/work-unit'
 import UnitWorkload from './UnitWorkload'
+import AccessChanges from './AccessChanges'
 export default {
-  components: { UnitWorkload },
+  components: { UnitWorkload, AccessChanges },
   props: { peopleMode:Boolean },
   data() { return { active:selectedUnit(), notice:'', units:[],people:[],term:'',busy:true,saving:false,dialog:'',error:'',
     staff:'',signer:false,reviewer:false,periods:[],periodYear:'',periodText:{open:'Đang mở',locked:'Đã khóa',none:'Chưa mở'},mode:'',modes:{household:'Hộ kinh doanh, gói Mini',sme:'Doanh nghiệp nhỏ, gói Basic',enterprise:'Doanh nghiệp lớn hoặc tập đoàn, gói Pro',agency:'Đại lý kế toán, thuế, gói Partner'},

@@ -8,6 +8,9 @@
     placeholder="Nhập số hiệu TK, mã hoặc tên vật tư"
     :query.sync="searchQuery"
     :total="pagination.total"
+    transfer="materials"
+    copy-group="materials"
+    @imported="handleSearch"
     @search="handleSearch"
     @add="openDialog('create')"
   >

@@ -8,6 +8,9 @@
     placeholder="Nhập MST hoặc tên nhà cung cấp"
     :query.sync="searchQuery"
     :total="pagination.total"
+    transfer="suppliers"
+    copy-group="partners"
+    @imported="handleSearch"
     @search="handleSearch"
     @add="openCreateDialog"
   >

@@ -57,7 +57,7 @@ def init(rewrite_login=False):
 
 def write_login():
     password=(SEED/'login.txt').read_text(encoding='ascii').strip()
-    LOGIN.write_text(f"""TrustBook UAT local · {WEB}/#/tai-khoan-dich-vu
+    LOGIN.write_text(f"""TrustBook UAT local · {WEB}/#/dang-nhap
 Đăng nhập kế toán qua liên kết trên màn hình mua gói. MST 9900000001, năm 2026.
 account_e2e · PO/chủ bốn gói, người lập phiếu, người vận hành ghi nhận chuyển khoản
 commerce_reviewer · duyệt phiếu Basic, kế toán đại lý phụ trách khách A, người duyệt thanh toán

@@ -13,7 +13,7 @@
           <p class="tb-sol-hero__need">{{ page.need }}</p>
           <p class="tb-sol-hero__result"><strong>Kết quả đầu tiên:</strong> {{ page.result }}</p>
           <div class="tb-sol-hero__cta">
-            <router-link :to="signedIn ? { path: '/portal/service', query: { plan: plan.key, months: '1' }} : { path: '/tai-khoan-dich-vu', query: { plan: plan.key, months: '1', mode: 'dang-ky' }}" class="tb-btn tb-btn--primary">Đăng ký {{ plan.key }}</router-link>
+            <router-link :to="signedIn ? { path: '/portal/service', query: { plan: plan.key, months: '1' }} : { path: '/dang-ky', query: { plan: plan.key, months: '1' }}" class="tb-btn tb-btn--primary">Đăng ký {{ plan.key }}</router-link>
             <router-link :to="{ path: '/goi-dich-vu', query: { plan: plan.key }}" class="tb-btn tb-btn--ghost">Xem giá gói {{ plan.key }}</router-link>
             <button v-if="plan.consult" type="button" class="tb-btn tb-btn--ghost" @click="dialogOpen = true"><plan-icon name="calendar" :size="18" />Đặt lịch tư vấn</button>
           </div>
