@@ -5,7 +5,10 @@
         <h1>Vận hành TrustBook</h1>
         <p v-if="me">{{ me.name }}<span v-if="me.canApprove">, có quyền duyệt</span></p>
       </div>
-      <el-button size="small" icon="el-icon-refresh" :loading="busy" @click="refresh">Tải lại</el-button>
+      <div class="ops-head-actions">
+        <staff-bell v-if="me" @open="openTab" @arrived="refreshOverview" />
+        <el-button size="small" icon="el-icon-refresh" :loading="busy" @click="refresh">Tải lại</el-button>
+      </div>
     </header>
 
     <el-alert v-if="denied" type="error" :closable="false" title="Tài khoản không có quyền vận hành." show-icon />
@@ -70,13 +73,26 @@
         </el-tab-pane>
 
         <el-tab-pane label="Hóa đơn" name="invoices">
+          <p class="tab-help">Chưa kết nối nhà cung cấp hóa đơn điện tử: phát hành trên trang của nhà cung cấp rồi bấm Ghi nhận đã phát hành. Thông tin đã ghi nhận sửa được trong 24 giờ.</p>
           <el-table :data="invoices" size="small" empty-text="Không có hóa đơn chờ phát hành" data-testid="ops-invoices">
+            <el-table-column type="expand"><template slot-scope="{row}"><order-mail-log :order-id="row.order_id" /></template></el-table-column>
             <el-table-column label="Mã đơn" width="120"><template slot-scope="{row}"><span class="mono">{{ row.transfer_code }}</span></template></el-table-column>
             <el-table-column label="Bên mua" min-width="200"><template slot-scope="{row}">{{ row.buyer_name }}<br><span class="mono">{{ row.buyer_tax }}</span> {{ row.email }}</template></el-table-column>
             <el-table-column label="Tổng" width="120" align="right"><template slot-scope="{row}"><span class="num">{{ money(row.total) }}</span></template></el-table-column>
             <el-table-column label="Chờ từ" width="150"><template slot-scope="{row}">{{ time(row.created_at) }}</template></el-table-column>
-            <el-table-column label="Trạng thái" width="160"><template slot-scope="{row}"><span :class="{late: row.state==='error'}">{{ row.state==='error' ? 'Nhà cung cấp báo lỗi' : 'Đang chờ phát hành' }}</span></template></el-table-column>
-            <el-table-column width="120"><template slot-scope="{row}"><el-button v-if="row.state==='error'" size="mini" :disabled="busy" @click="requeue(row.order_id)">Gửi lại</el-button></template></el-table-column>
+            <el-table-column label="Trạng thái" min-width="190">
+              <template slot-scope="{row}">
+                <span v-if="row.state==='issued'">Đã ghi nhận {{ row.series }} số {{ row.number }}<br><span class="muted">{{ row.issued_by_name }}, {{ time(row.recorded_at) }}</span></span>
+                <span v-else :class="{late: row.state==='error'}">{{ row.state==='error' ? 'Nhà cung cấp báo lỗi' : 'Đang chờ phát hành' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column min-width="220">
+              <template slot-scope="{row}">
+                <el-button v-if="row.state==='issued'" size="mini" :disabled="busy" @click="issuing=row">Sửa</el-button>
+                <el-button v-else size="mini" type="primary" :disabled="busy" data-testid="invoice-issue" @click="issuing=row">Ghi nhận đã phát hành</el-button>
+                <el-button v-if="row.state==='error'" size="mini" :disabled="busy" @click="requeue(row.order_id)">Gửi lại</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </el-tab-pane>
 
@@ -176,6 +192,15 @@
           </el-form-item>
           <el-form-item v-if="form.action==='allocate'" label="Mã chuyển khoản của đơn"><el-input v-model="form.transferCode" placeholder="TB..." /></el-form-item>
         </template>
+        <template v-if="form.kind==='book' && !form.approve">
+          <el-form-item label="Lý do không duyệt (khách đọc được)">
+            <el-select v-model="form.declineCode" placeholder="Chọn lý do" data-testid="book-decline-reason">
+              <el-option v-for="r in declineReasons" :key="r.code" :label="r.label" :value="r.code" />
+            </el-select>
+            <p v-if="declineMessage" class="muted reason">Khách sẽ đọc: {{ declineMessage }}</p>
+            <p v-else-if="form.declineCode==='other'" class="muted reason">Khách sẽ đọc nguyên văn căn cứ bạn ghi bên dưới.</p>
+          </el-form-item>
+        </template>
         <template v-if="form.kind==='handover'">
           <el-form-item label="Mã yêu cầu của bên nhận"><el-input v-model="form.receivingCase" /></el-form-item>
           <el-form-item label="MST sổ bàn giao"><el-input v-model="form.mst" /></el-form-item>
@@ -205,9 +230,10 @@
       </el-form>
       <span slot="footer">
         <el-button size="small" @click="form.open=false">Hủy</el-button>
-        <el-button size="small" type="primary" :disabled="busy" @click="submit">{{ form.submit }}</el-button>
+        <el-button size="small" type="primary" :disabled="busy || (form.kind==='book' && !form.approve && !form.declineCode)" @click="submit">{{ form.submit }}</el-button>
       </span>
     </el-dialog>
+    <issue-invoice-dialog :row="issuing" @close="issuing=null" @saved="invoiceSaved" />
   </section>
 </template>
 
@@ -219,6 +245,9 @@ import MailTemplates from './MailTemplates'
 import PaymentsTab from './PaymentsTab'
 import BankAccounts from './BankAccounts'
 import UnitAdmins from './UnitAdmins'
+import OrderMailLog from './OrderMailLog'
+import IssueInvoiceDialog from './IssueInvoiceDialog'
+import StaffBell from './StaffBell'
 
 const local = { localErrors: true }
 const QUOTE_STATES = { draft: 'Nháp', sent: 'Đã gửi khách', accepted: 'Khách đã chấp thuận', expired: 'Hết hạn', withdrawn: 'Đã rút' }
@@ -227,16 +256,22 @@ const PLANS = ['Mini', 'Basic', 'Pro', 'Partner']
 const TABS = ['payments', 'activations', 'invoices', 'requests', 'books', 'quotes', 'plancopy', 'mail', 'bank', 'unitadmins', 'log']
 function tabFor(name) { return name === 'receipts' ? 'payments' : TABS.includes(name) ? name : 'payments' }
 const blank = () => ({ open: false, kind: '', title: '', submit: '', noteLabel: 'Căn cứ xử lý', note: '', row: null, approve: true,
-  action: 'allocate', transferCode: '', receivingCase: '', mst: '', workspace: '', requestId: null, quoteKind: 'change',
+  action: 'allocate', transferCode: '', declineCode: '', receivingCase: '', mst: '', workspace: '', requestId: null, quoteKind: 'change',
   toPlan: 'Pro', months: 0, effectiveAt: new Date(), lines: [{ label: '', amount: 0, taxBps: 0 }] })
 
 export default {
   name: 'OpsConsole',
-  components: { PlanCopyEditor, MailTemplates, PaymentsTab, BankAccounts, UnitAdmins },
+  components: { PlanCopyEditor, MailTemplates, PaymentsTab, BankAccounts, UnitAdmins, OrderMailLog, IssueInvoiceDialog, StaffBell },
   data() {
     return { QUEUES, REQUEST_KINDS, QUOTE_STATES, PLANS, me: null, denied: false, error: '', busy: false, tab: tabFor(this.$route.query.tab), paymentsCount: 0,
       overview: [], receipts: [], activations: [], invoices: [], requests: [], books: [], quotes: [], log: [],
-      retryMessage: {}, form: blank() }
+      retryMessage: {}, form: blank(), issuing: null, declineReasons: [] }
+  },
+  computed: {
+    declineMessage() {
+      const r = this.declineReasons.find(x => x.code === this.form.declineCode)
+      return r ? r.message : ''
+    }
   },
   async created() {
     try {
@@ -260,6 +295,9 @@ export default {
       try { await work() } catch (e) { this.error = (e.response && e.response.data && e.response.data.message) || 'Không thể hoàn tất. Tải lại và kiểm tra trạng thái.' } finally { this.busy = false }
     },
     refresh() { return this.run(async() => { this.overview = await request.get('/commerce/ops/overview', local); await this.fetchTab() }) },
+    async refreshOverview() { try { this.overview = await request.get('/commerce/ops/overview', local) } catch (e) { /* next refresh */ } },
+    openTab(name) { this.tab = tabFor(name); this.loadTab() },
+    async invoiceSaved(message) { this.issuing = null; await this.run(() => this.after(message)) },
     loadTab() { return this.run(() => this.fetchTab()) },
     async fetchTab() {
       // These tabs load their own data; the Payments tab also shows the reconciliation queue.
@@ -283,7 +321,12 @@ export default {
     openResolve(row) { this.dialog('resolve', 'Đóng yêu cầu', 'Đóng yêu cầu', { row, noteLabel: 'Kết quả xử lý' }) },
     openRecover(row) { this.dialog('recover', 'Xác nhận khôi phục dữ liệu', 'Xác nhận', { row, noteLabel: 'Bằng chứng đã kiểm tra bản khôi phục' }) },
     openHandover(row) { this.dialog('handover', 'Bàn giao sổ giữa hai không gian', 'Bàn giao', { row }) },
-    openBook(row, approve) { this.dialog('book', (approve ? 'Mở sổ cho ' : 'Từ chối mở sổ ') + row.mst, approve ? 'Mở sổ' : 'Từ chối', { row, approve, noteLabel: 'Căn cứ kiểm tra' }) },
+    async openBook(row, approve) {
+      if (!approve && !this.declineReasons.length) {
+        try { this.declineReasons = await request.get('/commerce/ops/book-reviews/reasons', local) } catch (e) { this.error = 'Không tải được danh sách lý do.'; return }
+      }
+      this.dialog('book', (approve ? 'Mở sổ cho ' : 'Không duyệt mở sổ ') + row.mst, approve ? 'Mở sổ' : 'Không duyệt', { row, approve, noteLabel: 'Căn cứ kiểm tra (nội bộ)' })
+    },
     openQuote(row) { this.dialog('quote', 'Lập báo giá', 'Lưu nháp', { workspace: row ? row.workspace : '', requestId: row ? row.id : null, noteLabel: 'Ghi chú nội bộ' }) },
     decideReceipt(id, approve) { return this.run(async() => { await request.post('/commerce/ops/receipts/cases/' + id, { approve }, local); await this.after(approve ? 'Đã duyệt đề xuất.' : 'Đã từ chối đề xuất.') }) },
     retry(id) {
@@ -304,7 +347,7 @@ export default {
         resolve: () => request.post(base + 'requests/' + f.row.id, { state: 'resolved', note: f.note }, local),
         recover: () => request.post(base + 'requests/' + f.row.id + '/recover', { evidence: f.note }, local),
         handover: () => request.post(base + 'requests/' + f.row.id + '/handover', { receivingCase: f.receivingCase, mst: f.mst, evidence: f.note }, local),
-        book: () => request.post(base + 'book-reviews/' + f.row.id, { approve: f.approve, evidence: f.note }, local),
+        book: () => request.post(base + 'book-reviews/' + f.row.id, { approve: f.approve, evidence: f.note, declineCode: f.approve ? null : f.declineCode }, local),
         quote: () => request.post(base + 'quotes', { workspace: f.workspace, requestId: f.requestId, kind: f.quoteKind, toPlan: f.toPlan, months: f.months,
           effectiveAt: new Date(f.effectiveAt).toISOString(), lines: f.lines.filter(l => l.label) }, local)
       }[f.kind]
@@ -331,6 +374,9 @@ export default {
 .num { font-variant-numeric: tabular-nums; }
 .case p { margin: 0 0 6px; }
 .toolbar { margin-bottom: 8px; }
+.ops-head-actions { display: flex; gap: 8px; align-items: center; }
+.tab-help { margin: 0 0 10px; color: #3D4659; font-size: 13px; }
+.reason { margin: 6px 0 0; line-height: 1.5; }
 .quote-line { display: grid; grid-template-columns: 1fr 150px 120px; gap: 6px; margin-bottom: 6px; }
 /* The tab row is the console's main navigation. Like the sidebar, the open tab is an ink-blue fill with a seal-orange rule. */
 .ops-tabs ::v-deep > .el-tabs__header { margin: 0 0 18px; background: #E8ECF5; border: 1px solid #D5DAE5; border-radius: 4px; padding: 4px; }

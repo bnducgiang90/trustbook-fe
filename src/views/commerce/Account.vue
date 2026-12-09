@@ -67,7 +67,7 @@ export default {
     destination() {
       // Only pages of the buyer area are accepted as a return address.
       const back = this.$route.query.redirect
-      if (typeof back === 'string' && /^\/(portal\/service|don-hang\/)/.test(back)) return back
+      if (typeof back === 'string' && /^\/(portal\/service|don-hang\/|vao-so\/)/.test(back)) return back
       return this.$router.resolve({ path: '/portal/service', query: { plan: this.$route.query.plan, months: this.$route.query.months, invite: this.$route.query.invite }}).route.fullPath
     },
     sendLabel() {

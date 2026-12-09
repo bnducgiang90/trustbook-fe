@@ -68,7 +68,9 @@ export const constantRoutes = [
   { path: '/dich-vu', component: Layout, children: [
     { path: '/portal/thu-chi/:mst', component: () => import('@/views/commerce/CashBook'), hidden: true, meta: { title: 'Sổ thu chi của hộ', noCache: true }},
     { path: '/portal/service', component: () => import('@/views/commerce/Service'), name: 'ServiceBilling', meta: { title: 'Gói dịch vụ và thanh toán', icon: 'shopping', noCache: true }},
-    { path: '/van-hanh', component: () => import('@/views/commerce/ops/OpsConsole'), name: 'OpsConsole', hidden: true, meta: { title: 'Vận hành TrustBook', noCache: true }}
+    { path: '/van-hanh', component: () => import('@/views/commerce/ops/OpsConsole'), name: 'OpsConsole', hidden: true, meta: { title: 'Vận hành TrustBook', noCache: true }},
+    // Spec P2: mail and buttons open the books of one unit; works before any unit is selected.
+    { path: '/vao-so/:mst', component: () => import('@/views/portal/EnterBook'), name: 'EnterBook', hidden: true, meta: { title: 'Vào sổ kế toán', buyerArea: true, noCache: true }}
   ] },
   {
     path: '/redirect',

@@ -13,7 +13,7 @@ def merge(root, runner, admin, role, cfg):
     env=dict(os.environ,PGHOST='127.0.0.1',PGPORT='5433',PGDATABASE=source_db,
              PGUSER=role,PGPASSWORD=cfg['db_password'],PGOPTIONS='-c default_transaction_read_only=on',PGCLIENTENCODING='UTF8')
     def migrate(dest):
-        for name in ('uat-workflow.sql', 'commerce-v2.sql', 'commerce-v3.sql'):
+        for name in ('uat-workflow.sql', 'commerce-v2.sql', 'commerce-v3.sql', 'product-v1.sql', 'catalog-template-tt99.sql'):
             script=(runner['BE']/'src/main/resources/db'/name).read_text(encoding='utf-8')
             dest.execute('\n'.join(line for line in script.splitlines() if line.strip() not in ('BEGIN;','COMMIT;')))
         dest.execute("""insert into purchase.period(mst,month,is_open)
@@ -48,6 +48,12 @@ def merge(root, runner, admin, role, cfg):
         dest.execute(sql.SQL('grant select,insert on commerce.payment_file,commerce.payment_entry_file to {}').format(app))
         dest.execute(sql.SQL('grant select,insert,delete on commerce.rate_event to {}').format(app))
         dest.execute(sql.SQL('grant usage on sequence commerce.mail_outbox_id_seq to {}').format(app))
+        # product-v1.sql: manual service invoices, first-run checklist, staff notices, catalog seeding.
+        dest.execute(sql.SQL('grant select,insert on commerce.invoice_file to {}').format(app))
+        dest.execute(sql.SQL('grant select,insert,update,delete on portal_v2.unit_onboarding,commerce.staff_notice,commerce.staff_notice_read to {}').format(app))
+        dest.execute(sql.SQL('grant usage on sequence commerce.staff_notice_id_seq to {}').format(app))
+        dest.execute(sql.SQL('grant select on public.dm_template,public.dm_template_account,public.dm_template_currency,public.dm_template_warehouse to {}').format(app))
+        dest.execute(sql.SQL('grant execute on function public.sp_seed_unit_catalog(text,text,text) to {}').format(app))
         # The local mailbox keeps the HTML part and the number of inline images of each mail.
         dest.execute('alter table uat_provider.mail add column if not exists html text')
         dest.execute('alter table uat_provider.mail add column if not exists inline integer not null default 0')

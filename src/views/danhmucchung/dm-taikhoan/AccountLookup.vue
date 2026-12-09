@@ -5,9 +5,17 @@
         <h1>Danh mục tài khoản</h1>
         <p v-if="mst"><strong class="tb-mst"><span class="tb-mst__label">Mã số thuế</span> {{ mst }}</strong></p>
       </div>
-      <div v-if="!delegated" class="tb-actions"><el-button type="primary" icon="el-icon-plus" @click="creating=true">Thêm tài khoản</el-button>
+      <div v-if="canEdit" class="tb-actions"><el-button type="primary" icon="el-icon-plus" @click="creating=true">Thêm tài khoản</el-button>
         <router-link class="tb-secondary" to="/dm-tai-khoan/quan-ly"><i class="el-icon-setting" /> Quản lý tài khoản</router-link></div>
     </header>
+    <section v-if="empty" class="sheet seed" data-testid="catalog-seed">
+      <h2>Sổ chưa có hệ thống tài khoản</h2>
+      <template v-if="onboarding && onboarding.canSeed">
+        <p>Nạp hệ thống tài khoản theo Thông tư 99/2025/TT-BTC, danh mục ngoại tệ và kho hàng mặc định. Sau khi nạp, bạn sửa tên, thêm tài khoản chi tiết hoặc ngừng dùng từng tài khoản như bình thường.</p>
+        <el-button type="primary" :loading="seeding" data-testid="catalog-seed-button" @click="seed">Nạp danh mục mẫu</el-button>
+      </template>
+      <p v-else>Quản trị đơn vị nạp danh mục mẫu cho sổ này. Nhờ quản trị đơn vị vào màn Danh mục tài khoản và bấm Nạp danh mục mẫu.</p>
+    </section>
     <section v-loading="loading" class="sheet" aria-label="Tra cứu tài khoản">
       <p v-if="openingCheck" class="tb-source">{{openingCheck}}</p>
       <div class="toolbar">
@@ -70,7 +78,7 @@
         </el-table>
       </article>
     </el-dialog>
-    <account-form v-if="!delegated" :visible="creating" @success="load" @close="creating=false" />
+    <account-form v-if="canEdit" :visible="creating" @success="load" @close="creating=false" />
   </main>
 </template>
 
@@ -92,11 +100,14 @@ export default {
     return {
       mst: '', accounts: [], query: '', page: 1, pageSize: 20, tree:false, creating:false,
       loading: true, error: false, visible: false, selected: null,
-      details: [], detailLoading: false, detailError: false, detailRequest: 0
+      details: [], detailLoading: false, detailError: false, detailRequest: 0, onboarding: null, seeding: false
     }
   },
   computed: {
     delegated() { return delegatedUnit() },
+    // Spec P6: the chart of accounts is edited by the unit's manager; a unit with no manager yet keeps the old behavior.
+    canEdit() { return this.onboarding ? this.onboarding.manager : !this.delegated },
+    empty() { return !this.loading && !this.error && !this.accounts.length },
     byCode() { return new Map(this.accounts.map(account => [account.sohieutk, account])) },
     hierarchy() {
       const branches=new Map()
@@ -145,8 +156,22 @@ export default {
   watch: {
     query() { this.page = 1 }
   },
-  created() { this.load() },
+  created() { this.load(); this.loadOnboarding() },
   methods: {
+    async loadOnboarding() {
+      try { this.onboarding = await request.get('/portal/onboarding', { localErrors: true }) } catch (e) { this.onboarding = null }
+    },
+    async seed() {
+      this.seeding = true
+      try {
+        const r = await request.post('/portal/onboarding/seed-catalog', {}, { localErrors: true, timeout: 60000 })
+        this.onboarding = r
+        this.$message.success('Đã nạp ' + r.added + ' tài khoản mẫu.')
+        await this.load()
+      } catch (e) {
+        this.$message.error((e.response && e.response.data && e.response.data.message) || 'Chưa nạp được danh mục mẫu.')
+      } finally { this.seeding = false }
+    },
     async load() {
       this.loading = true
       this.error = false
@@ -200,6 +225,9 @@ h1 { font-size: 28px; margin: 0; }
 header p, .detail p { color: var(--tb-muted); margin: 8px 0; }
 
 .sheet { background: var(--tb-surface); border: 1px solid var(--tb-line); border-radius: 9px; overflow: hidden; }
+.seed { margin-bottom: 16px; padding: 20px 22px; border-left: 3px solid var(--tb-seal, #EF5A24); }
+.seed h2 { margin: 0 0 8px; font-size: 17px; }
+.seed p { margin: 0 0 14px; max-width: 70ch; line-height: 1.6; }
 .toolbar, .notice { padding: 18px; }
 .toolbar .el-input { width: min(100%, 380px); }
 .toolbar > span { font-size: 14px; color: var(--tb-muted); }

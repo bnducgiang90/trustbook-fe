@@ -12,7 +12,7 @@
           </template>
         </dl>
         <div class="svc-units">
-          <button v-for="u in s.details.units.filter(x => s.books.some(b => b.mst === x.mst))" :key="u.mst" type="button" class="svc-btn" @click="s.openBook(u)">{{ u.name }}: Mở sổ{{ u.read_only ? ' (chỉ đọc)' : '' }}</button>
+          <button v-for="u in s.details.units.filter(x => s.books.some(b => b.mst === x.mst))" :key="u.mst" type="button" class="svc-btn" @click="s.openBook(u)">Vào sổ {{ u.name }}{{ u.read_only ? ' (chỉ đọc)' : '' }}</button>
           <router-link v-for="u in s.details.units.filter(x => x.mode !== 'household')" :key="'buy-' + u.mst" :to="{ path: '/mua-hang/nhap-kho', query: { mst: u.mst }}">{{ u.name }}: Mua hàng và công nợ</router-link>
           <button v-for="u in s.details.units.filter(x => s.books.some(b => b.mst === x.mst && b.role === 'manager'))" :key="'export-' + u.mst" type="button" class="svc-btn svc-btn--ghost" :disabled="s.busy" @click="s.exportBook(u)">Xuất dữ liệu {{ u.name }}</button>
         </div>

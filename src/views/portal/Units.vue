@@ -2,10 +2,11 @@
   <main class="tb-page"><header class="tb-heading"><div><h1>{{ peopleMode ? 'Người dùng & quyền truy cập' : 'Đơn vị kế toán' }}</h1><p v-if="noUnit">Chưa chọn đơn vị làm việc</p><p v-else>Đơn vị đang làm việc <strong v-if="active" class="tb-mst">MST {{ active }}</strong></p></div>
     <div v-if="peopleMode && manager" class="tb-actions"><button class="tb-secondary" @click="dialog='grant'">Cấp quyền truy cập</button><button class="tb-primary" @click="dialog='user'">Tạo người dùng</button></div>
     <button v-else-if="!peopleMode && current && current.create_unit" class="tb-primary" @click="dialog='create'">Tạo đơn vị</button></header>
+    <p v-if="notice" class="tb-notice" role="alert" data-testid="unit-notice">{{ notice }}</p>
     <p v-if="error" class="tb-notice" role="alert">{{error}} <button @click="load">Tải lại</button></p>
     <section v-if="peopleMode" class="tb-panel"><el-table v-loading="busy" :data="people"><el-table-column prop="username" label="Tên đăng nhập"/><el-table-column prop="fullname" label="Họ tên"/><el-table-column prop="email" label="Email" min-width="200"/><el-table-column label="Quyền truy cập"><template slot-scope="{row}">{{ roleName(row.role) }}</template></el-table-column>
       <el-table-column v-if="current && current.mode!=='household'" label="Phân công chứng từ" min-width="150"><template slot-scope="{row}">{{ duty(row) }}</template></el-table-column>
-      <el-table-column v-if="manager" label="" width="150"><template slot-scope="{row}"><button v-if="!row.home || row.role==='manager'" class="tb-link" @click="revoke(row)">Thu hồi quyền</button></template></el-table-column>
+      <el-table-column v-if="manager" label="" width="170"><template slot-scope="{row}"><span v-if="row.self" class="tb-muted">Bạn</span><span v-else-if="row.owner" class="tb-muted">Chủ gói dịch vụ</span><button v-else-if="!row.home || row.role==='manager'" class="tb-link" @click="revoke(row)">Thu hồi quyền</button></template></el-table-column>
     </el-table><p class="tb-help tb-inset">Quản trị đơn vị có thể cấp và thu hồi quyền truy cập. Mỗi người dùng luôn có quyền kế toán tại đơn vị gốc.</p>
       <p v-if="!busy && current && !current.has_manager" class="tb-notice" data-testid="people-no-manager"><strong>Đơn vị chưa có Quản trị đơn vị.</strong> Chưa ai cấp quyền, phân công hay mở kỳ ghi sổ được. Liên hệ TrustBook để cấp quyền quản trị cho người phụ trách của đơn vị.</p>
       <p v-else-if="!busy && !manager" class="tb-help tb-inset" data-testid="people-readonly"><strong>Bạn đang xem với quyền {{ current ? roleName(current.role) : 'Kế toán' }}.</strong> Cấp quyền, tạo người dùng, thu hồi quyền, phân công người lập và người duyệt, mở hoặc khóa kỳ ghi sổ do Quản trị đơn vị thực hiện.</p></section>
@@ -57,7 +58,7 @@ import UnitWorkload from './UnitWorkload'
 export default {
   components: { UnitWorkload },
   props: { peopleMode:Boolean },
-  data() { return { active:selectedUnit(), units:[],people:[],term:'',busy:true,saving:false,dialog:'',error:'',
+  data() { return { active:selectedUnit(), notice:'', units:[],people:[],term:'',busy:true,saving:false,dialog:'',error:'',
     staff:'',signer:false,reviewer:false,periods:[],periodYear:'',periodText:{open:'Đang mở',locked:'Đã khóa',none:'Chưa mở'},mode:'',modes:{household:'Hộ kinh doanh, gói Mini',sme:'Doanh nghiệp nhỏ, gói Basic',enterprise:'Doanh nghiệp lớn hoặc tập đoàn, gói Pro',agency:'Đại lý kế toán, thuế, gói Partner'},
     years:{},activeYear:'',account:{username:'',name:'',password:'',email:''},grant:{username:'',role:'accountant'},org:{name:'',email:'',mst:'',year:new Date().getFullYear()} } },
   computed: {
@@ -70,7 +71,11 @@ export default {
     },
     filtered() { return this.units.filter(u=>(u.name+' '+u.mst).toLowerCase().includes(this.term.toLowerCase().trim())) }
   },
-  created() { this.load() },
+  created() {
+    this.notice=sessionStorage.getItem('tb-unit-notice') || ''
+    sessionStorage.removeItem('tb-unit-notice')
+    this.load()
+  },
   methods: {
     async configure(kind,data) {
       this.saving=true
@@ -119,12 +124,12 @@ export default {
         else if(this.dialog==='user') await request.post('/portal/access/users',this.account,{localErrors:true})
         else await request.post('/portal/access/units',this.org,{localErrors:true})
         this.dialog='';await this.load()
-      } catch {this.$message.error('Không lưu được. Kiểm tra quyền, tên đăng nhập hoặc MST.')} finally {this.saving=false}
+      } catch(e) {this.$message.error((e.response && e.response.data && e.response.data.message) || 'Không lưu được. Kiểm tra quyền, tên đăng nhập hoặc MST.')} finally {this.saving=false}
     },
     async revoke(row) {
       const what=row.home?'Quyền Quản trị đơn vị của '+row.username+' sẽ bị gỡ, người này còn quyền Kế toán tại đơn vị gốc.':row.username+' sẽ không vào được đơn vị này nữa.'
       try {await this.$confirm(what+' Bạn có chắc muốn thu hồi?','Thu hồi quyền',{confirmButtonText:'Thu hồi',cancelButtonText:'Hủy',type:'warning'})} catch{return}
-      try {await request.delete('/portal/access/people',{params:{username:row.username},localErrors:true});await this.load()} catch{this.$message.error('Không thể thu hồi quyền này.')} }
+      try {await request.delete('/portal/access/people',{params:{username:row.username},localErrors:true});await this.load()} catch(e){this.$message.error((e.response && e.response.data && e.response.data.message) || 'Không thể thu hồi quyền này.')} }
   }
 }
 </script>
@@ -134,6 +139,7 @@ export default {
 .tb-unit-start strong { color: var(--tb-seal-text); }
 .tb-unit-start a { text-decoration: none; }
 .tb-inset { padding: 0 20px; }
+.tb-muted { color: var(--tb-muted); font-size: 13px; }
 .tb-panel .tb-notice { margin: 0; border-top: 1px solid var(--tb-line); }
 .tb-notice strong { color: var(--tb-seal-text); }
 .tb-assign { padding-top: 0; }

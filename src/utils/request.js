@@ -1,8 +1,10 @@
 import axios from 'axios'
 import { MessageBox, Message } from 'element-ui'
 import store from '@/store'
-import { delegatedUnit, selectedYear } from '@/utils/work-unit'
+import { delegatedUnit, selectedYear, setUnit } from '@/utils/work-unit'
 import { beginRequest, endRequest } from '@/utils/loading'
+
+let unitRevoked = false
 
 const service = axios.create({
   baseURL: process.env.VUE_APP_BASE_API,
@@ -48,6 +50,18 @@ service.interceptors.response.use(
     endRequest(error.config)
     // Xử lý lỗi HTTP status hoặc lỗi mạng
     const { response } = error
+    // Spec P7: access to the selected unit was revoked while working. Go back to the unit list once and say why.
+    if (response && response.status === 403 && response.data && response.data.code === 'unit_access_revoked') {
+      if (!unitRevoked) {
+        unitRevoked = true
+        setUnit('')
+        // The unit list shows the reason after the reload.
+        sessionStorage.setItem('tb-unit-notice', response.data.message || 'Quyền vào đơn vị này đã bị thu hồi.')
+        window.location.hash = '/portal/units'
+        window.location.reload()
+      }
+      return Promise.reject(error)
+    }
     if (error.config && error.config.localErrors && (!response || response.status !== 401 || error.config.preserveEditor)) {
       return Promise.reject(error)
     }
@@ -87,6 +101,9 @@ service.interceptors.response.use(
           break
         case 404:
           errorMessage = 'Tài nguyên không tồn tại'
+          break
+        case 409:
+          errorMessage = data.message || 'Dữ liệu đã thay đổi. Tải lại rồi thử lại.'
           break
         case 500:
           errorMessage = 'Lỗi máy chủ nội bộ'

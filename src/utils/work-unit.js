@@ -24,6 +24,12 @@ export function unassigned() {
   return holdingAccount() && !delegatedUnit()
 }
 export const UNASSIGNED_PATHS = ['/portal/service', '/portal/units', '/van-hanh', '/login', '/404', '/401']
+// Screens a selected unit opens besides its portal pages. Catalog screens work on the selected unit (spec P6);
+// "Danh mục khác" holds shared catalogs and stays with the home unit.
+const UNIT_PATHS = ['/', '/login', '/dashboard', '/goi-dich-vu', '/mua-hang/nhap-kho', '/van-hanh']
+export function unitPath(path) {
+  return UNIT_PATHS.includes(path) || (path.startsWith('/dm-') && path !== '/dm-others')
+}
 export function selectedYear() {
   const user = identity()
   return user && sessionStorage.getItem('tb-year-' + user.uId + '-' + selectedUnit())

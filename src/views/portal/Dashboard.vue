@@ -1,6 +1,7 @@
 <template>
   <main class="tb-page">
     <header class="tb-heading tb-dashboard-heading"><div><h1>Tổng quan</h1><p v-if="scope.mst"><strong class="tb-mst">MST {{ scope.mst }}</strong> · {{ scope.from }} - {{ scope.to }}</p></div><div class="tb-actions"><router-link class="tb-primary" to="/portal/drafts?new=1">Lập chứng từ</router-link><router-link class="tb-secondary" to="/portal/drafts">Tiếp tục bản nháp</router-link></div></header>
+    <onboarding-checklist />
     <p v-if="error" role="alert" class="tb-notice">Không tải được tổng quan. <button @click="load">Thử lại</button></p>
     <div v-else v-loading="loading" class="tb-stats"><router-link v-for="card in cards" :key="card[0]" :to="card[2]" class="tb-stat"><span>{{ card[1] }}</span><strong>{{ money(metrics[card[0]]) }}</strong></router-link></div>
     <div class="tb-dashboard-grid">
@@ -26,12 +27,13 @@
 </template>
 <script>
 import RevenueCostChart from './RevenueCostChart'
+import OnboardingChecklist from './OnboardingChecklist'
 import request from '@/utils/request'
 import { displayValue } from './catalog'
 import { readWork } from './work'
 export default {
   name: 'WorkspaceOverview',
-  components: { RevenueCostChart },
+  components: { RevenueCostChart, OnboardingChecklist },
   data() {
     return { scope: {}, metrics: {}, recent: [], monthly:[], upcoming:[], recentReports:[], mode:'', error: false, loading: true,
       cards: [['documents','Chứng từ trong kỳ','/portal/documents'],['linked_documents','Chứng từ có phát sinh sổ','/portal/ledger'],

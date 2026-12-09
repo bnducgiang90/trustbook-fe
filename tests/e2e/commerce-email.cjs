@@ -93,7 +93,7 @@ module.exports=async function registration(browser,base,env){
     assert.equal(review.status(),200)
     await page.reload()
     await page.getByText(/, Phố Chợ UAT/).first().waitFor()
-    await page.getByRole('button',{name:/Hộ đăng ký lần đầu: Mở sổ/}).click()
+    await page.getByRole('button',{name:/Vào sổ Hộ đăng ký lần đầu/}).click()
     await page.getByRole('heading',{name:'Sổ thu chi của hộ'}).waitFor()
     console.log('PASS: public signup, SMTP verification, Mini 12 months, settled order, verified new unit, open household cashbook')
   } finally {await context.close();server.close()}

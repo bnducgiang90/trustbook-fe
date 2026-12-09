@@ -99,7 +99,7 @@ async function run() {
     await page.getByLabel('Đơn vị đang quản trị').selectOption(env.E2E_MST)
     await page.getByLabel('Ngày mở sổ').fill('2026-01-01')
     await page.getByRole('button',{name:'Gắn đơn vị vào gói'}).click()
-    await page.getByRole('button',{name:/: Mở sổ/}).click()
+    await page.getByRole('button',{name:/^Vào sổ /}).click()
     await page.waitForURL('**/#/dashboard')
     assert.deepEqual(errors,[])
     console.log('PASS: 12 quotes, login intent, consent, checkout, bank reconciliation, replay, subscription, unit and dashboard')
