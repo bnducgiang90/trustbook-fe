@@ -216,7 +216,8 @@
     <!-- Sub-Account Drawer -->
     <el-drawer
       :visible.sync="subAccountDrawer.visible"
-      size="55%"
+      size="max(55%, min(860px, 100%))"
+      custom-class="sub-drawer"
       @close="closeSubAccountDrawer"
     >
       <div class="custom-drawer-title">
@@ -254,8 +255,8 @@
           max-height="400"
         >
           <!-- <el-table-column label="STT" type="index" width="60" :index="subAccountIndexMethod" align="center" /> -->
-          <el-table-column prop="ma_chitiet" label="Mã chi tiết" width="120" />
-          <el-table-column prop="ten_chitiet" label="Tên chi tiết" min-width="180" />
+          <el-table-column prop="ma_chitiet" label="Mã chi tiết" width="110" />
+          <el-table-column prop="ten_chitiet" label="Tên chi tiết" min-width="150" />
           <el-table-column prop="du_no_dau_ky" label="Dư nợ đầu kỳ (VND)" width="130" align="right">
             <template slot-scope="scope">
               {{ formatCurrency(scope.row.du_no_dau_ky) }}
@@ -266,11 +267,9 @@
               {{ formatCurrency(scope.row.du_co_dau_ky) }}
             </template>
           </el-table-column>
-          <el-table-column prop="trang_thai" label="Trạng thái" width="100" align="center">
+          <el-table-column prop="trang_thai" label="Trạng thái" width="120" align="center">
             <template slot-scope="scope">
-              <el-tag :type="scope.row.trang_thai === 1 ? 'success' : 'danger'">
-                {{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}
-              </el-tag>
+              <status-text :text="scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt'" />
             </template>
           </el-table-column>
           <el-table-column align="center" label="Thao tác" width="90">
@@ -285,44 +284,40 @@
           </el-table-column>
         </el-table>
         <div class="balance-pagination-row">
-          <div class="total-balance-info">
-            <div class="balance-block">
-              <span class="balance-label">Tổng dư nợ đầu kỳ (VND):</span>
-              <el-input
-                v-model="formattedDuNo"
-                @input="onInputDuNo"
-                class="balance-input debit"
-              />
+          <dl class="sub-totals">
+            <div>
+              <dt>Tổng dư nợ đầu kỳ</dt>
+              <dd data-testid="sub-total-debit">{{ formatCurrency(shownTotals.debit) }} VND</dd>
             </div>
-            <div class="balance-block">
-              <span class="balance-label">Tổng dư có đầu kỳ (VND):</span>
-              <el-input
-                v-model="formattedDuCo"
-                @input="onInputDuCo"
-                class="balance-input credit"
-              />
+            <div>
+              <dt>Tổng dư có đầu kỳ</dt>
+              <dd data-testid="sub-total-credit">{{ formatCurrency(shownTotals.credit) }} VND</dd>
             </div>
-          </div>
+          </dl>
           <table-pager :page="subAccountDrawer.pagination.page" :page-size="subAccountDrawer.pagination.pageSize" :total="subAccountDrawer.pagination.total" @change="handleSubAccountPageChange" />
         </div>
+        <p v-if="shownTotals.unsaved" class="sub-totals-note" role="status">
+          Tổng đang tính theo số bạn nhập. Bấm {{ subAccountDrawer.isEdit ? 'Cập nhật' : 'Thêm mới' }} để lưu.
+        </p>
         <!-- Sub-Account Form Inline -->
-        <div v-if="subAccountDrawer.showForm" style="margin-top: 24px; background: #fafbfc; padding: 24px; border-radius: 8px;">
+        <div v-if="subAccountDrawer.showForm" ref="subFormBox" class="sub-form-box">
           <el-form
             ref="subAccountForm"
+            class="sub-form"
             :model="subAccountDrawer.formData"
             :rules="subAccountDrawer.rules"
-            label-width="120px"
+            label-width="150px"
             label-position="left"
           >
             <el-row :gutter="20">
               <el-col :span="12">
                 <el-form-item label="MST" prop="mst">
-                  <el-input v-model="subAccountDrawer.formData.mst" placeholder="MST" clearable readonly />
+                  <el-input v-model="subAccountDrawer.formData.mst" placeholder="MST" readonly />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
                 <el-form-item label="Số hiệu TK" prop="sohieutk">
-                  <el-input v-model="subAccountDrawer.formData.sohieutk" placeholder="Số hiệu tài khoản" clearable readonly />
+                  <el-input v-model="subAccountDrawer.formData.sohieutk" placeholder="Số hiệu tài khoản" readonly />
                 </el-form-item>
               </el-col>
             </el-row>
@@ -350,20 +345,16 @@
                 </el-form-item>
               </el-col>
             </el-row>
-            <el-row :gutter="20">
-              <el-col :span="12">
-                <el-form-item label="Trạng thái" prop="trang_thai">
-                  <el-switch v-model="subAccountDrawer.formData.trang_thai" :active-value="1" :inactive-value="0" active-text="Hoạt động" inactive-text="Hủy kích hoạt" />
-                </el-form-item>
-              </el-col>
-            </el-row>
+            <el-form-item label="Trạng thái" prop="trang_thai">
+              <el-switch v-model="subAccountDrawer.formData.trang_thai" :active-value="1" :inactive-value="0" active-text="Hoạt động" inactive-text="Hủy kích hoạt" />
+            </el-form-item>
             <el-form-item label="Ghi chú" prop="ghi_chu">
-              <el-input v-model="subAccountDrawer.formData.ghi_chu" type="textarea" :rows="3" placeholder="Nhập ghi chú (nếu có)" />
+              <el-input v-model="subAccountDrawer.formData.ghi_chu" type="textarea" :rows="2" placeholder="Nhập ghi chú (nếu có)" />
             </el-form-item>
           </el-form>
-          <div style="text-align: left; margin-top: 16px;">
+          <div class="sub-form-actions">
             <el-button @click="closeSubAccountForm">Hủy</el-button>
-            <el-button type="primary" @click="submitSubAccountForm" :loading="subAccountDrawer.formLoading">
+            <el-button type="primary" :loading="subAccountDrawer.formLoading" @click="submitSubAccountForm">
               {{ subAccountDrawer.isEdit ? 'Cập nhật' : 'Thêm mới' }}
             </el-button>
           </div>
@@ -376,6 +367,7 @@
 <script>
 import { formatVndAmount } from '@/utils/amount'
 import TablePager from '@/components/TablePager'
+import StatusText from '@/components/StatusText'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import AccountForm from './components/AccountForm.vue';
@@ -385,6 +377,7 @@ const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 export default {
   name: 'DmTaiKhoanList',
   components: {
+    StatusText,
     TablePager,
     CatalogRowActions,
     AccountForm,
@@ -412,6 +405,7 @@ export default {
       subAccountDrawer: {
         visible: false,
         title: '',
+        ten_tk: '',
         sohieutk: '',
         mst: '', // Thêm thuộc tính này
         searchQuery: '',
@@ -452,24 +446,8 @@ export default {
         formLoading: false,
         totalDuNoDauKy: 0, // Thêm thuộc tính này
         totalDuCoDauKy: 0  // Thêm thuộc tính này
-      },
-      formattedDuNo: '',
-      formattedDuCo: ''
+      }
     };
-  },
-  watch: {
-    'subAccountDrawer.totalDuNoDauKy': {
-      immediate: true,
-      handler(val) {
-        this.formattedDuNo = this.formatVND(val);
-      }
-    },
-    'subAccountDrawer.totalDuCoDauKy': {
-      immediate: true,
-      handler(val) {
-        this.formattedDuCo = this.formatVND(val);
-      }
-    }
   },
   methods: {
     async fetchAccounts() {
@@ -633,6 +611,7 @@ export default {
     // Sub-Account Methods
     openSubAccountDrawer(row) {
       this.subAccountDrawer.visible = true;
+      this.subAccountDrawer.showForm = false;
       this.subAccountDrawer.ten_tk = row.ten_tk; // Lưu tên tài khoản cha
       this.subAccountDrawer.sohieutk = row.sohieutk;
       this.subAccountDrawer.mst = row.mst; // Lưu mst tài khoản cha
@@ -674,6 +653,7 @@ export default {
     },
     openSubAccountForm(isEdit, row = {}) {
       this.subAccountDrawer.isEdit = isEdit;
+      this.subAccountDrawer.currentRecord = isEdit ? row : {};
       if (isEdit && row) {
         this.subAccountDrawer.formData = {
           mst: row.mst || '',
@@ -698,11 +678,14 @@ export default {
         };
       }
       this.subAccountDrawer.showForm = true;
+      this.$nextTick(() => {
+        this.$refs.subAccountForm.clearValidate();
+        const box = this.$refs.subFormBox;
+        if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
     },
     closeSubAccountForm() {
       this.subAccountDrawer.showForm = false;
-      // Optionally reset form
-      this.$refs.subAccountForm && this.$refs.subAccountForm.resetFields();
     },
     async submitSubAccountForm() {
       this.$refs.subAccountForm.validate(async (valid) => {
@@ -842,24 +825,22 @@ export default {
       } finally {
         this.subAccountDrawer.loading = false;
       }
-    },
-    formatVND(value) {
-      if (!value) return '';
-      return Number(value).toLocaleString('vi-VN');
-    },
-    parseVND(value) {
-      return Number((value || '').replace(/[^\d]/g, '')) || 0;
-    },
-    onInputDuNo(val) {
-      this.subAccountDrawer.totalDuNoDauKy = this.parseVND(val);
-      this.formattedDuNo = this.formatVND(this.subAccountDrawer.totalDuNoDauKy);
-    },
-    onInputDuCo(val) {
-      this.subAccountDrawer.totalDuCoDauKy = this.parseVND(val);
-      this.formattedDuCo = this.formatVND(this.subAccountDrawer.totalDuCoDauKy);
-    },
+    }
   },
   computed: {
+    // Tổng đã lưu, cộng chênh lệch của dòng đang nhập. Chỉ dòng đang hoạt động được cộng, như máy chủ.
+    shownTotals() {
+      const drawer = this.subAccountDrawer;
+      const stored = { debit: Number(drawer.totalDuNoDauKy) || 0, credit: Number(drawer.totalDuCoDauKy) || 0 };
+      if (!drawer.showForm) return { ...stored, unsaved: false };
+      const form = drawer.formData;
+      // Máy chủ lưu theo mã chi tiết: trùng mã là ghi đè dòng cũ, mã mới là thêm dòng.
+      const old = [drawer.currentRecord, ...drawer.accounts].find(row => row && row.ma_chitiet && row.ma_chitiet === form.ma_chitiet);
+      const part = (row, key) => row && Number(row.trang_thai) === 1 ? Number(row[key]) || 0 : 0;
+      const debit = stored.debit - part(old, 'du_no_dau_ky') + part(form, 'du_no_dau_ky');
+      const credit = stored.credit - part(old, 'du_co_dau_ky') + part(form, 'du_co_dau_ky');
+      return { debit, credit, unsaved: debit !== stored.debit || credit !== stored.credit };
+    },
     totalDuNoDauKy() {
       return this.subAccountDrawer.totalDuNoDauKy;
     },
@@ -886,18 +867,8 @@ export default {
   min-width: 70px;
 }
 
-.total-balance-info {
-  display: flex;
-  gap: 32px;
-  align-items: center;
-  background: #fff8f8;
-  border-radius: 8px;
-  padding: 8px 16px;
-  margin: 0;
-}
-
 .drawer-content-padding {
-  padding: 24px;
+  padding: 12px 24px 16px;
 }
 
 .custom-drawer-title {
@@ -944,11 +915,6 @@ export default {
 :deep(.el-drawer__container) {
   padding-top: 0 !important;
 }
-.balance-label {
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--tb-ink);
-}
 .balance-pagination-row {
   flex-wrap: wrap;
   display: flex;
@@ -957,32 +923,28 @@ export default {
   margin: 12px 0 0 0;
   padding: 0 8px;
 }
-.balance-input {
-  font-size: 13px;
-  font-weight: bold;
-  width: 160px;
-  border-radius: 6px;
-  text-align: right;
-  background: #fff0f0;
+.sub-totals-note {
+  margin: 4px 8px 0;
+  color: var(--tb-seal-text);
 }
-.balance-input.credit .el-input__inner {
-  color: var(--tb-ok) !important;
-  background: var(--tb-ok-bg) !important;
-  font-weight: bold;
-  font-size: 13px !important;
+.sub-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
 }
-.balance-input.debit .el-input__inner {
-  color: var(--tb-link) !important;
-  background: #fff0f0 !important;
-  font-weight: bold;
+.sub-totals div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
 }
-</style>
-<style>
-.total-balance-info .el-input__inner {
-  color: var(--tb-link) !important;
+.sub-totals dt {
+  color: var(--tb-muted);
+}
+.sub-totals dd {
+  margin: 0;
   font-weight: bold;
-  font-size: 13px;
-  background: #fff0f0;
+  font-variant-numeric: tabular-nums;
 }
 </style>
 <style>
@@ -992,16 +954,27 @@ export default {
   height: 0 !important;
   min-height: 0 !important;
 }
-</style>
-<style>
-.balance-input.credit .el-input__inner,
-.el-input.balance-input.credit .el-input__inner,
-.el-input__inner.balance-input.credit,
-.el-input__inner.balance-input.credit:focus {
-  color: var(--tb-ok) !important;
-  background: var(--tb-ok-bg) !important;
-  font-weight: bold !important;
-  font-size: 13px !important;
-  border-color: #A8D5BC !important;
+/* Tiêu đề trong thân khung đè lên nút đóng. */
+.sub-drawer .el-drawer__close-btn {
+  position: relative;
+  z-index: 3;
+}
+.sub-form-box {
+  margin-top: 12px;
+  padding: 16px 16px 0;
+  background: #fafbfc;
+  border-radius: 8px;
+}
+.sub-form .el-form-item {
+  margin-bottom: 14px;
+}
+/* Nút lưu luôn nằm ở đáy khung, kể cả khi phải cuộn mới hết form. */
+.sub-form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 10px 0;
+  background: #fafbfc;
+  border-top: 1px solid var(--tb-line);
 }
 </style>

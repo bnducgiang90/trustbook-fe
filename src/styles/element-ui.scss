@@ -54,6 +54,12 @@
   margin: 0 auto;
 }
 
+// Element UI does not scroll the drawer body, so anything below the fold was unreachable.
+.el-drawer__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 // refine element ui upload
 .upload-container {
   .el-upload {
