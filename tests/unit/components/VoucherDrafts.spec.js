@@ -109,3 +109,27 @@ test('kiểm tra năm, email, tài khoản, kho và hóa đơn', async() => {
   const errors = await vm.validateForSubmit()
   expect(errors.map(e => e.fieldKey)).toEqual(expect.arrayContaining(['date', 'email', 'debit', 'chiTietCo', 'amount', 'maVatTu', 'maKhoNhap', 'soLuong', 'soHoaDon', 'ngayHoaDon', 'maSoThue', 'thueSuat']))
 })
+
+test.each(['Lưu chuyển nội bộ', 'Nhập vật tư - công cụ', 'Phiếu chi tiền mặt'])('%s gửi duyệt nhập kho không hóa đơn', async kind => {
+  vm.fresh(kind)
+  vm.$set(vm.catalogs, 'items', [{ code: 'VT', warehouse: 'K', category: 'G' }])
+  fill(vm.data.entries[0], { debit: '111', credit: '331', chiTietCo: 'NCC', amount: '100' })
+  fill(vm.data.stockIn[0], { maKhoNhap: 'K', maNhom: 'G', maVatTu: 'VT', soLuong: '1', thanhTien: '100' })
+  vm.refreshAmounts()
+  expect(vm.populated(vm.data.invoiceIn[0])).toBe(false)
+  if (kind === 'Lưu chuyển nội bộ') {
+    // A draft saved by the previous version may contain an invisible invoice.
+    fill(vm.data.invoiceIn[0], { tienHang: '100', thueSuat: 'invalid' })
+  } else {
+    vm.switchTab('invoiceIn')
+    fill(vm.lines[0], { soHoaDon: 'HD1' })
+    vm.refreshAmounts()
+    expect(vm.lines[0].tienHang).toBe('100')
+    vm.drop(0)
+    expect(vm.populated(vm.lines[0])).toBe(false)
+  }
+  await vm.submitReview()
+  expect(vm.issues).toEqual([])
+  expect(request.post).toHaveBeenCalledTimes(1)
+  expect(request.post.mock.calls[0][1].payload.invoiceIn).toEqual([])
+})

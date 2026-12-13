@@ -418,6 +418,9 @@ export default {
     tabs() {
       return voucherSections(this.data.kind)
     },
+    invoiceTabs() {
+      return this.tabs.filter(tab => tab === 'invoiceIn' || tab === 'invoiceOut')
+    },
     fields() {
       const fields = this.tab === 'entries' && this.expanded
         ? sections.entries[1].concat(ledgerDetails)
@@ -670,14 +673,16 @@ export default {
       for (const row of this.data.entries) {
         for (const side of ['debit', 'credit']) if (/^(131|331)/.test(row[side])) this.syncAccount(row, side)
       }
-      for (const row of [...this.data.invoiceIn, ...this.data.invoiceOut].filter(populated)) this.invoicePartner(row, true)
+      for (const tab of this.invoiceTabs) {
+        for (const row of this.data[tab].filter(populated)) this.invoicePartner(row, true)
+      }
     },
     invoicePartner(row, changed = false) {
       if (changed || !row.nguoiMuaBan) this.propose(row, 'nguoiMuaBan', this.data.partner || '')
       if (changed || !row.maSoThue) this.propose(row, 'maSoThue', this.data.header.maSoThue || '')
     },
     invoiceActions() {
-      return ['invoiceIn', 'invoiceOut'].reduce((all, tab) => all.concat(syncTaxEntry(this.data, tab, this.scale, this.auto)), [])
+      return this.invoiceTabs.reduce((all, tab) => all.concat(syncTaxEntry(this.data, tab, this.scale, this.auto)), [])
     },
     applyTax(action) {
       let row = action.row
@@ -692,9 +697,9 @@ export default {
       this.putAuto(row, 'amount', action.value)
     },
     refreshAmounts() {
-      const invoice = this.data.invoiceIn[0]
-      const stock = this.data.stockIn.filter(populated)
-      if (stock.length && (!invoice.tienHang || this.isAuto(invoice, 'tienHang'))) {
+      const invoice = this.tabs.includes('invoiceIn') && this.data.invoiceIn[0]
+      const stock = this.tabs.includes('stockIn') ? this.data.stockIn.filter(populated) : []
+      if (stock.length && invoice && populated(invoice) && (!invoice.tienHang || this.isAuto(invoice, 'tienHang'))) {
         const values = stock.map(r => parseAmount(r.thanhToan || r.thanhTien, this.scale))
         if (values.every(v => v !== null)) {
           this.putAuto(invoice, 'tienHang', moneyText(values.reduce((sum, v) => sum.plus(v), Big(0)).toFixed()))
@@ -876,7 +881,7 @@ export default {
       const codes = new Set()
       for (const row of this.data.entries) for (const side of ['debit', 'credit']) if (row[side]) codes.add(row[side])
       const jobs = [this.fetchCatalog('accounts', true), ...Array.from(codes, this.ensureDetails)]
-      if (this.data.stockIn.some(populated) || this.data.stockOut.some(populated)) jobs.push(this.fetchCatalog('items', true))
+      if (this.tabs.some(tab => tab.startsWith('stock') && this.data[tab].some(populated))) jobs.push(this.fetchCatalog('items', true))
       await Promise.all(jobs)
       if (!this.entryCount) add('entries', 0, 'debit', 'Cần ít nhất một dòng hạch toán')
       const accounts = new Map((this.catalogs.accounts || []).map(a => [a.code, a.active]))
@@ -894,7 +899,8 @@ export default {
         if (value === null || !Big(value).gt(0)) issue('amount', 'Số tiền phải lớn hơn 0')
         for (const [key,, type] of ledgerDetails) if (type === 'date' && row[key] && !isoDate(row[key])) issue(key, 'Ngày không hợp lệ')
       })
-      for (const tab of ['stockIn', 'stockOut', 'invoiceIn', 'invoiceOut', 'assets']) {
+      for (const tab of this.tabs) {
+        if (tab === 'entries') continue
         this.data[tab].forEach((row, i) => {
           if (!populated(row)) return
           const issue = (key, message) => add(tab, i, key, message)
@@ -923,7 +929,8 @@ export default {
       return errors
     },
     deriveForReview() {
-      for (const tab of ['stockIn', 'stockOut', 'invoiceIn', 'invoiceOut']) {
+      for (const tab of this.tabs) {
+        if (tab === 'entries' || tab === 'assets') continue
         for (const row of this.data[tab].filter(populated)) {
           for (const [key, value] of derive(tab, row, this.scale, this.auto)) this.$set(row, key, value)
         }
@@ -948,6 +955,11 @@ export default {
       try {
         const payload = snapshot.details
         for (const [tab, [, fields]] of Object.entries(sections)) {
+          // Keep legacy hidden rows in the draft only.
+          if (!this.tabs.includes(tab)) {
+            payload[tab] = []
+            continue
+          }
           payload[tab] = payload[tab].filter(populated).map(line => {
             const body = { ...line }
             for (const key of ['key', 'inputAmount', 'originalAmount', 'owner', 'mst', 'voucherNumber', 'bookNumber', 'stt_gs']) delete body[key]

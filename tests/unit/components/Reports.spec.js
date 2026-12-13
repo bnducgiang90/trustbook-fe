@@ -160,3 +160,51 @@ test('lấy từ sổ và mở lại bản cũ chỉ sửa khi áp dụng', asyn
   }
   w.destroy()
 })
+
+test('bỏ thay đổi chỉ hỏi một lần khi rời báo cáo', async() => {
+  const w = await mount()
+  const vm = w.vm
+  await vm.prepare()
+  vm.sheet.details.lines.find(r => r.code === '23').value = '987654'
+  expect(vm.dirty).toBe(true)
+  const leaving = vm.confirmLeave()
+  await vm.resolveLeave('discard')
+  expect(await leaving).toBe(true)
+  expect(vm.dirty).toBe(false)
+  expect(vm.baseline).toBe(JSON.stringify(vm.sheet.details))
+  const event = { preventDefault: jest.fn() }
+  vm.beforeUnload(event)
+  expect(event.preventDefault).not.toHaveBeenCalled()
+  const next = jest.fn()
+  await Reports.beforeRouteLeave.call(vm, { path: '/login' }, vm.$route, next)
+  expect(next).toHaveBeenCalled()
+  expect(vm.pendingLeave).toBeNull()
+  w.destroy()
+})
+
+test.each(['34', '35'])('01/GTGT giữ %s nhập tay và lấy từ sổ khi trống chi tiết', async code => {
+  const w = await mount()
+  w.setProps({ tax: true })
+  w.setData({ selected: 'tax-vat' })
+  request.get.mockResolvedValueOnce({ rows: [{ kind: 'Bán ra', net: '100', tax: '10' }] })
+  const vm = w.vm
+  await vm.prepare()
+  const row = c => vm.sheet.details.lines.find(r => r.code === c)
+  const line = row(code)
+  line.value = '75'
+  vm.editLine(line)
+  expect(line).toMatchObject({ value: '75', source: 'Nhập tay' })
+  expect(vm.isFormula(line)).toBe(false)
+  vm.selectSource(line)
+  w.setData({ account: '111', metric: 'credit' })
+  request.get.mockResolvedValueOnce({ rows: [{ account: '111', credit: '86' }] })
+  await vm.mapLine()
+  expect(line).toMatchObject({ value: '86', source: 'TK 111 · Có' })
+  expect(detectReportMismatches('tax-vat', vm.sheet.details.lines)).toEqual([])
+  const detail = row(code === '34' ? '29' : '31')
+  detail.value = '0'
+  vm.editLine(detail)
+  expect(line).toMatchObject({ value: '0', source: 'Công thức' })
+  expect(vm.isFormula(line)).toBe(true)
+  w.destroy()
+})

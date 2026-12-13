@@ -78,7 +78,7 @@ export default {
     options() { return Object.values(source.forms).concat(householdForm).filter(form => (form.family === 'tax') === this.tax) },
     template() { return this.options.find(f => f.key === this.selected) || this.options[0] },
     sheetTemplate() { return this.sheet && this.options.find(f => f.key === this.sheet.details.form) || this.template },
-    dirty() { return !!this.sheet && this.baseline !== JSON.stringify(this.sheet.details) },
+    dirty() { return !!this.sheet && this.baseline !== this.sheetSignature(this.sheet) },
     formulas() {
       if (!this.sheet) return new Map()
       const { form, lines, method } = this.sheet.details
@@ -143,6 +143,7 @@ export default {
   },
   methods: {
     dayRange,
+    sheetSignature(sheet) { return JSON.stringify(sheet.details) },
     sameContext() {
       if (JSON.stringify(this.context) === JSON.stringify(voucherContext())) return true
       clearSourceReturn()
@@ -161,6 +162,7 @@ export default {
       const resolve = this.pendingLeave
       if (!resolve) return
       this.pendingLeave = null
+      if (action === 'discard' && this.sheet) this.baseline = this.sheetSignature(this.sheet)
       resolve(action === 'discard' || (action === 'save' && await this.save()))
     },
     async onFilterChange(field, event) {
@@ -269,7 +271,7 @@ export default {
               code, label, value: amounts[code] == null ? '' : amounts[code], source: amounts[code] != null ? name : (['I', 'II', 'III', '_'].includes(code) && form.kind === 'cash' ? 'Tiêu đề' : 'Chưa nhập')
             })) }}
         this.recalculate()
-        this.baseline = JSON.stringify(this.sheet.details)
+        this.baseline = this.sheetSignature(this.sheet)
       } catch { this.error = 'Không lấy được số liệu nguồn. Kiểm tra kỳ và loại hình đơn vị.' } finally { if (id === this.revision) this.busy = false }
     },
     async open(item, options = {}) {
@@ -284,7 +286,7 @@ export default {
       if (this.tax && !this.sheet.details.filingState) this.$set(this.sheet.details, 'filingState', 'draft')
       const { form, lines, method } = this.sheet.details
       this.mismatches = detectReportMismatches(form, lines, method)
-      this.baseline = options.baseline || JSON.stringify(this.sheet.details)
+      this.baseline = options.baseline || this.sheetSignature(this.sheet)
     },
     async save() {
       if (this.busy || !this.sheet) return false
@@ -294,7 +296,7 @@ export default {
         const saved = await saveWork('reports', this.sheet)
         if (!this.sameContext()) { this.error = 'Ngữ cảnh làm việc đã thay đổi.'; return false }
         this.sheet = JSON.parse(JSON.stringify(saved))
-        this.baseline = JSON.stringify(saved.details)
+        this.baseline = this.sheetSignature(saved)
         this.records = [saved, ...this.records.filter(r => r.id !== saved.id)]
         this.$message.success('Đã lưu bản làm việc')
         try { await this.reload() } catch { this.error = 'Không tải được danh sách bản đã lưu.' }

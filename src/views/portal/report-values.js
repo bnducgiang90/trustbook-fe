@@ -204,8 +204,8 @@ export function recalculateReportLines(formKey, lines, method) {
     set(400, sum(parents))
     add(440, 300, 400)
   } else if (formKey === 'tax-vat') {
-    // Empty subtotals must stay blank while the invoice register supplies the totals.
-    const preserve = (code, parts) => rows.has(code) && rows.get(code).source === 'Bảng kê hóa đơn' && !parts.some(has)
+    // Keep direct totals (register, manual input or ledger) until a component is entered.
+    const preserve = (code, parts) => rows.has(code) && rows.get(code).source !== 'Công thức' && !parts.some(has)
     if (!preserve('34', [26, 27, 29, 30, 32, '32a', '32b', '34a'])) {
       set(27, sum([29, 30, 32, '32a']).minus(number('32b')))
       add(34, 26, 27, '34a')
