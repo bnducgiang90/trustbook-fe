@@ -16,11 +16,12 @@
   </section>
 </template>
 <script>
+import { verifyUnitEntry } from '@/utils/unit-switch'
 import request from '@/utils/request'
 import { setUnit } from '@/utils/work-unit'
 
 export default {
-  props: { year: { type: String, required: true } },
+  props: { year: { type: String, required: true }},
   data() {
     const currentMonth = String(new Date().getMonth() + 1).padStart(2, '0')
     return { month: this.year + '-' + currentMonth, rows: [], sequence: 0, loading: false, error: '',
@@ -30,7 +31,7 @@ export default {
         { key: 'differences', label: 'Tài khoản lệch', view: 'reconciliation' }
       ] }
   },
-  watch: { month: { immediate: true, handler: 'load' } },
+  watch: { month: { immediate: true, handler: 'load' }},
   methods: {
     async load() {
       const sequence = ++this.sequence
@@ -48,7 +49,9 @@ export default {
         if (sequence === this.sequence) this.loading = false
       }
     },
-    open(row, item) {
+    async open(row, item) {
+      const result = await verifyUnitEntry(row.mst)
+      if (!result.ok) return this.$message.warning(result.reason)
       const [year, month] = this.month.split('-')
       const last = new Date(Number(year), Number(month), 0).getDate()
       const query = { from: this.month + '-01', to: this.month + '-' + last }

@@ -10,6 +10,7 @@
   </main>
 </template>
 <script>
+import { bookAccessInfo } from '@/utils/unit-switch'
 import request from '@/utils/request'
 import { setUnit } from '@/utils/work-unit'
 
@@ -30,6 +31,12 @@ export default {
     const unit = units.find(u => u.mst === this.mst)
     if (!unit) {
       this.message = 'Tài khoản này chưa được cấp quyền vào đơn vị ' + this.mst + '. Liên hệ quản trị đơn vị.'
+      this.busy = false
+      return
+    }
+    const info = bookAccessInfo(unit)
+    if (!info.canEnter) {
+      this.message = info.reason
       this.busy = false
       return
     }
