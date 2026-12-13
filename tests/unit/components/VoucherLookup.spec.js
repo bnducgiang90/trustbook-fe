@@ -6,7 +6,7 @@ const items = Array.from({ length: 100 }, (_, i) => ({ code: 'KH' + i, name: 'Kh
 
 beforeAll(() => { Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || function() {} })
 
-function open(props={}) {
+function open(props = {}) {
   const localVue = createLocalVue()
   localVue.use(ElementUI)
   return mount(VoucherLookup, { localVue, propsData: { ...props, label: 'đối tác', items, busy: false, error: '' }, attachTo: document.body })
@@ -41,12 +41,12 @@ test('ít kết quả thì không có thanh phân trang', async() => {
   wrapper.destroy()
 })
 
-test('lọc mã ban đầu và bỏ lọc kho',async()=>{
-  const wrapper=open({initialTerm:'KH92',filterNote:'Kho 1',canShowAll:true})
+test('lọc mã ban đầu và bỏ lọc kho', async() => {
+  const wrapper = open({ initialTerm: 'KH92', filterNote: 'Kho 1', canShowAll: true })
   await wrapper.vm.$nextTick()
   expect(wrapper.vm.results).toEqual([items[92]])
   expect(wrapper.text()).toContain('Kho 1')
-  wrapper.findAll('button').wrappers.find(b=>b.text().includes('Xem tất cả')).trigger('click')
+  wrapper.findAll('button').wrappers.find(b => b.text().includes('Xem tất cả')).trigger('click')
   expect(wrapper.emitted('show-all')).toHaveLength(1)
   wrapper.destroy()
 })
