@@ -13,7 +13,11 @@ module.exports = async function benchmark(page, base) {
   for (let i = 0; i < 10; i++) {
     await key.press('Enter')
     await key.type('Batch ' + i)
-    for (let n = 0; n < 3; n++) await key.press('Enter') // from description via partner and currency to debit
+    await key.press('Enter')
+    assert.equal(await page.getByLabel('Tiền tệ', {exact:true}).evaluate(el=>el===document.activeElement), true)
+    await key.press('Enter')
+    assert.equal(await page.getByLabel('Nhà cung cấp', {exact:true}).evaluate(el=>el===document.activeElement), true)
+    await key.press('Enter')
     assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'TK Nợ')
     for (let line = 0; line < 3; line++) {
       for (const value of ['111', '123', '1.250', 'Line ' + line]) {
@@ -81,7 +85,7 @@ module.exports = async function benchmark(page, base) {
       const start = performance.now()
       cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
       await painted()
-      if (document.activeElement.dataset.cell !== '1') throw Error('Wrong cell')
+      if (document.activeElement.dataset.cell !== '2' || document.activeElement.getAttribute('aria-label') !== 'TK Có') throw Error('Wrong cell')
       timings.push(performance.now() - start)
     }
     return timings

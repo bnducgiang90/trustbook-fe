@@ -1,4 +1,4 @@
-import { expandAmount, taxRate, derive, columnTotals, purchaseGap } from '@/views/portal/voucher-assist'
+import { serializeTaxRate, syncTaxEntry, taxDiff, expandAmount, taxRate, derive, columnTotals, purchaseGap } from '@/views/portal/voucher-assist'
 
 describe('gõ tắt số tiền', () => {
   test.each([
@@ -66,4 +66,28 @@ test('phiếu mua: hạch toán bằng tiền hàng cộng thuế đầu vào', 
   data.entries[1].amount = '80.000'
   expect(purchaseGap(data, 0)).toBe('-20.000')
   expect(purchaseGap({ entries: data.entries, stockIn: [], invoiceIn: [] }, 0)).toBeNull()
+})
+
+test('thuế làm tròn, sửa tay, dịch vụ và chuẩn hóa',()=>{
+  expect(['10%','8 %','0,5','0','KCT','KKKNT',''].map(serializeTaxRate)).toEqual(['10','8','0.5','0','','',''])
+  expect(()=>serializeTaxRate('KXX')).toThrow()
+  for (const [tienHang,thueSuat,tienThue,tongTien] of [['925.926','8%','74.074','1.000.000'],['105','10%','11','116']]) {
+    const row={tienHang,thueSuat}
+    expect(Object.fromEntries(derive('invoiceIn',row,0,new Map()))).toEqual({tienThue,tongTien})
+  }
+  const row={tienHang:'105',tienThue:'10'}
+  expect(taxDiff(row,0)).toBe('')
+  expect(taxDiff({...row,thueSuat:'10%'},0)).toBe('-1')
+  expect(Object.fromEntries(derive('invoiceOut',{...row,thueSuat:'bad'},0,new Map()))).toEqual({tongTien:'115'})
+  expect(purchaseGap({entries:[{amount:'115'}],invoiceIn:[row]},0)).toBe('')
+})
+test('thuế đầu vào, đầu ra 0/1/nhiều dòng',()=>{
+  for(const [tab,side,code] of [['invoiceIn','debit','1331'],['invoiceOut','credit','33311']]){
+    const run=(...values)=>syncTaxEntry({[tab]:[{tienThue:'5'},{tienThue:'7'}],entries:values.map(amount=>({[side]:code,amount}))},tab,0,new Map())
+    expect(run()[0]).toMatchObject({type:'add',code,value:'12'})
+    expect(run('')[0].type).toBe('auto')
+    expect(run('3')[0].type).toBe('update')
+    expect(run('3','4')[0].type).toBe('warn')
+    expect(run('3','9')).toEqual([])
+  }
 })

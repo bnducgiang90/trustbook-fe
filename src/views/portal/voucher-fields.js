@@ -3,18 +3,19 @@ import { displayValue, vouchers } from './catalog'
 
 const ledger = [
   ['debit', 'TK Nợ', 'accounts'],
+  ['chiTietNo', 'Chi tiết Nợ', 'details'],
   ['credit', 'TK Có', 'accounts'],
+  ['chiTietCo', 'Chi tiết Có', 'details'],
   ['amount', 'Số tiền', 'money'],
   ['memo', 'Diễn giải']
 ]
 export const ledgerDetails = [
-  ['chiTietNo', 'Chi tiết Nợ'],
-  ['chiTietCo', 'Chi tiết Có'],
   ['thoiHanThanhToan', 'Hạn thanh toán', 'date'],
   ['thoiHanChietKhau', 'Hạn chiết khấu', 'date'],
   ['kyHieuSoHoaDon', 'Ký hiệu hóa đơn']
 ]
 const stock = [
+  ['maNhom', 'Nhóm vật tư', 'itemGroups'],
   ['maVatTu', 'Mã vật tư', 'items'],
   ['tenVatTu', 'Tên vật tư'],
   ['dvt', 'ĐVT'],
@@ -28,15 +29,15 @@ const stock = [
   ['ghiChu', 'Ghi chú'],
   ['dongHachToan', 'Dòng hạch toán']
 ]
-const invoice = [
+const invoice = role => [
   ['hoaDonDt', 'Hóa đơn điện tử', 'flag'],
-  ['soHoaDon', 'Số hóa đơn'],
   ['mauHoaDon', 'Mẫu số'],
   ['kyHieu', 'Ký hiệu'],
+  ['soHoaDon', 'Số hóa đơn'],
   ['ngayHoaDon', 'Ngày hóa đơn', 'date'],
-  ['nguoiMuaBan', 'Người mua/bán', 'partners'],
-  ['hangHoaChiuThue', 'Hàng hóa chịu thuế'],
-  ['maSoThue', 'MST đối tác'],
+  ['nguoiMuaBan', 'Người ' + role, 'partners'],
+  ['maSoThue', 'MST người ' + role],
+  ['hangHoaChiuThue', 'Hàng hóa chịu thuế', 'taxableGoods'],
   ['tienHang', 'Tiền hàng', 'money'],
   ['thueSuat', 'Thuế suất'],
   ['tienThue', 'Tiền thuế', 'money'],
@@ -55,13 +56,13 @@ export const sections = {
     'Xuất vật tư',
     [['tkXuat', 'TK xuất', 'accounts'], ['maKhoXuat', 'Kho xuất', 'warehouses'], ...stock]
   ],
-  invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice]],
-  invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice]]
+  invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice('bán')]],
+  invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice('mua')]]
 }
 // Codes of the shared payment method list (tbldmhinhthuctt), used until that list has loaded.
 export const paymentMethods = [['TM', 'Tiền mặt'], ['CK', 'Chuyển khoản']]
 // Values an older version of the entry screens saved.
-export const legacyPayments = { tienmat: 'Tiền mặt', ck: 'Chuyển khoản' }
+export const legacyPayments = { TM: 'Tiền mặt', CK: 'Chuyển khoản', tm: 'Tiền mặt', tienmat: 'Tiền mặt', ck: 'Chuyển khoản' }
 export const headerFields = [
   // Customer and supplier hold the partner's catalog id, as the older screens and the purchase workflow do.
   ['khachHang', 'Khách hàng', 'customers'],
@@ -70,10 +71,10 @@ export const headerFields = [
   ['tenDonVi', 'Tên đối tác', 'partners'],
   ['diaChi', 'Địa chỉ'],
   ['dienThoai', 'Điện thoại'],
+  ['email', 'Email'],
   ['soTaiKhoan', 'Số tài khoản'],
   ['nganHang', 'Ngân hàng', 'bankNames'],
   ['hinhThucTT', 'Hình thức thanh toán', 'payment'],
-  ['maNguoiGiaoDich', 'Mã người giao dịch', 'contacts'],
   ['tenNguoiGiaoDich', 'Người giao dịch', 'contacts'],
   ['hienSoChungTu', 'Hiện số chứng từ', 'flag']
 ]
@@ -146,4 +147,28 @@ export function fold(s) {
     .replace(/đ/gi, 'd')
     .toLowerCase()
     .trim()
+}
+
+export function partnerRole(kind) {
+  if (['Phiếu chi tiền mặt', 'Nhập vật tư - công cụ'].includes(kind)) return 'supplier'
+  if (['Phiếu thu tiền mặt', 'Bán hàng thu tiền sau'].includes(kind)) return 'customer'
+  return 'both'
+}
+export function defaultPayment(kind) {
+  if (['Phiếu chi tiền mặt', 'Phiếu thu tiền mặt'].includes(kind)) return 'TM'
+  return ['Chứng từ ngân hàng', 'Nhập vật tư - công cụ', 'Bán hàng thu tiền sau'].includes(kind) ? 'CK' : ''
+}
+export function resolvePaymentCode(target, list = []) {
+  const label = legacyPayments[target] || target
+  const match = list.find(m => fold(m.code) === fold(target)) || list.find(m => fold(m.name) === fold(label))
+  return match ? match.code : target
+}
+export function yearItems(items, year) {
+  const current = items.filter(i => !i.year || String(i.year) === String(year))
+  const unique = new Map()
+  for (const i of current.length ? current : items) {
+    const key = JSON.stringify([i.warehouse, i.category, i.code, i.account].map(v => v || ''))
+    if (!unique.has(key) || String(i.year) === String(year)) unique.set(key, i)
+  }
+  return [...unique.values()]
 }

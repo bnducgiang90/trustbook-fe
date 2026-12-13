@@ -21,7 +21,7 @@
           <label>Loại chứng từ<select
             v-model="data.kind"
             :disabled="!!routeKind || hasOtherLines"
-            @change="tab = 'entries'"
+            @change="changeKind"
           >
             <option v-for="v in vouchers" :key="v[1]">{{ v[0] }}</option>
           </select></label>
@@ -33,30 +33,8 @@
           ></label>
           <label>Nội dung<input v-model="draft.title" maxlength="180"></label>
           <div class="lookup-field">
-            <label>{{ cashOut ? 'Người nhận' : 'Đối tác'
-            }}<input
-              v-model="data.partner"
-              maxlength="180"
-              @keydown="lookupKey($event, data, 'partner', 'partners')"
-            ></label>
-            <button
-              type="button"
-              aria-label="Tra cứu đối tác"
-              title="Tra cứu đối tác (F2)"
-              @click="
-                showLookup(
-                  data,
-                  'partner',
-                  'partners',
-                  $event.currentTarget.previousElementSibling.querySelector('input')
-                )
-              "
-            >
-              <i class="el-icon-search" aria-hidden="true" />
-            </button>
-          </div>
-          <div class="lookup-field">
             <label>Tiền tệ<input
+              ref="currency"
               v-model.trim="data.currency"
               maxlength="3"
               @blur="data.currency = data.currency.toUpperCase()"
@@ -72,6 +50,7 @@
             </button>
           </div>
           <label v-if="foreign">Tỷ giá (VND/{{ currencyCode }})<input
+            ref="rateInput"
             :value="data.rateInput || ''"
             inputmode="decimal"
             placeholder="Ví dụ 25.450"
@@ -83,22 +62,24 @@
           Ngày chứng từ thuộc năm khác năm đang làm việc.
         </p>
         <p v-if="draft.date && !validDate" class="issue">Ngày chứng từ chưa hợp lệ. Ví dụ 01/02/2026.</p>
-        <details ref="transaction" class="transaction-info">
-          <summary>Thông tin giao dịch<span v-if="partnerFilled" class="filled-note">Đã điền theo đối tác {{ partnerFilled }}</span></summary>
+        <p class="identity">Số chứng từ · Chưa cấp (cấp khi duyệt) &nbsp; STT ghi sổ · Chưa cấp (cấp khi ghi sổ)</p>
+        <details ref="transaction" open class="transaction-info">
+          <summary>Thông tin giao dịch<span class="filled-note">{{ transactionSummary }}</span></summary>
           <div class="tb-form">
-            <template v-for="f in headerFields">
+            <template v-for="f in visibleHeader">
               <label v-if="f[2] === 'flag'" :key="f[0]" class="check-field">
                 <input v-model="data.header[f[0]]" type="checkbox">
-                {{ f[1] }}
+                {{ f[1] }} <small>khi xem/in</small>
               </label>
               <label v-else-if="f[2] === 'payment'" :key="f[0]">{{ f[1] }}
-                <select :value="data.header[f[0]] || ''" :aria-label="f[1]" @change="$set(data.header, f[0], $event.target.value)">
+                <select :value="paymentCode" :disabled="cash" :aria-label="f[1]" @change="setPayment($event.target.value)">
                   <option value="">Chưa chọn</option>
                   <option v-for="m in paymentChoices" :key="m[0]" :value="m[0]">{{ m[1] }}</option>
                 </select>
+                <small v-if="cash">{{ data.header.hinhThucTT === 'TM' ? 'Khóa theo phiếu tiền mặt' : 'Phiếu tiền mặt áp dụng hình thức Tiền mặt khi lưu' }}</small>
               </label>
               <div v-else-if="isLookup(f[2])" :key="f[0]" class="lookup-field">
-                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :title="'F2 để tra cứu ' + f[1]" @keydown="lookupKey($event, data.header, f[0], f[2])"></label>
+                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :data-header="f[0]" :aria-label="f[1]" :title="'F2 để tra cứu ' + f[1]" @input="headerInput(f[0])" @keydown="lookupKey($event, data.header, f[0], f[2])"><small v-if="f[0]==='tenNguoiGiaoDich'">{{ data.header.maNguoiGiaoDich }}</small></label>
                 <button
                   type="button"
                   :aria-label="'Tra cứu ' + f[1]"
@@ -108,10 +89,26 @@
                   <i class="el-icon-search" aria-hidden="true" />
                 </button>
               </div>
+              <label v-else-if="f[0]==='email'" :key="f[0]">Email<input v-model="data.header.email" data-header="email" maxlength="254" inputmode="email" @blur="trimEmail"></label>
               <label v-else :key="f[0]">{{ f[1] }}<input v-model="data.header[f[0]]"></label>
             </template>
           </div>
         </details>
+        <div v-if="issues.length" class="tb-notice" role="alert">
+          <button v-for="(issue,n) in issues" :key="n" type="button" class="tb-link" @click="focusIssue(issue)">
+            {{ issue.tab==='header' ? 'Đầu phiếu' : sections[issue.tab][0]+' · Dòng '+(issue.rowIndex+1) }} · {{ issue.fieldLabel }} — {{ issue.message }}
+          </button>
+          <button type="button" @click="submitReview">Thử lại</button>
+        </div>
+        <div v-if="conflicts.length" class="tb-notice">
+          Dữ liệu sửa tay khác đối tác hoặc tài khoản mới.
+          <button type="button" @click="acceptChanges()">Cập nhật theo đối tác mới</button>
+          <button type="button" @click="conflicts=[]">Giữ nguyên</button>
+        </div>
+        <div v-for="action in taxActions" :key="action.side+action.code" class="tb-notice">
+          <span v-if="action.type==='warn'">Tổng hạch toán {{ action.code }} khác tiền thuế {{ action.value }}</span>
+          <button v-else type="button" @click="applyTax(action)">{{ action.type==='add' ? 'Thêm' : 'Cập nhật' }} dòng thuế {{ action.code }} = {{ action.value }}</button>
+        </div>
         <div class="section-tabs tb-tabbar" aria-label="Phần chứng từ">
           <button v-for="s in tabs" :key="s" type="button" :aria-pressed="tab === s" @click="switchTab(s)">
             {{ sections[s][0] }}
@@ -123,7 +120,7 @@
             <p class="grid-count">{{ filledLines }} dòng có dữ liệu<span v-if="autoHint">. {{ autoHint }}</span></p>
           </div>
           <div class="grid-actions">
-            <label v-if="tab === 'entries'" class="grid-toggle"><input v-model="expanded" type="checkbox"> Cột chi tiết</label>
+            <label v-if="tab === 'entries'" class="grid-toggle"><input v-model="expanded" type="checkbox"> Cột mở rộng</label>
             <button type="button" class="tb-secondary grid-add" @click="addLine"><i class="el-icon-plus" aria-hidden="true" />Thêm dòng</button>
           </div>
         </div>
@@ -151,7 +148,7 @@
             <thead>
               <tr>
                 <th>Dòng</th>
-                <th v-for="f in fields" :key="f[0]" :class="{ numeric: isNumeric(f) }">{{ f[1] }}</th>
+                <th v-for="f in fields" :key="f[0]" :class="{ numeric: isRightAligned(f) }">{{ f[1] }}</th>
                 <th class="row-action"><span class="sr-only">Bỏ dòng</span></th>
               </tr>
             </thead>
@@ -174,12 +171,13 @@
                       :aria-label="f[1]"
                       :data-cell="col"
                       :data-row="i"
-                      :class="{ numeric: isNumeric(f), invalid: cellError(row, f), 'auto-cell': isAuto(row, f[0]) }"
+                      :class="{ numeric: isRightAligned(f), invalid: cellError(row, f), 'auto-cell': isAuto(row, f[0]) }"
                       :title="isAuto(row, f[0]) ? 'Tự tính. Gõ đè để nhập số khác' : null"
                       :aria-invalid="!!cellError(row, f)"
                       :inputmode="isNumeric(f) ? 'decimal' : 'text'"
                       :placeholder="suggestion(row, f) || (f[2] === 'date' ? 'dd/mm/yyyy' : null)"
-                      @blur="formatCell(row, f)"
+                      @focus="rememberCell(row,f)"
+                      @blur="formatCell(row, f,$event.target)"
                       @keydown="lookupKey($event, row, f[0], f[2])"
                     >
                     <button
@@ -193,6 +191,12 @@
                       <i class="el-icon-search" aria-hidden="true" />
                     </button>
                   </div>
+                  <small v-if="f[0]==='tienThue' && taxDiff(row,scale)" class="issue">Chênh lệch thuế {{ taxDiff(row,scale) }}</small>
+                  <small v-if="tab==='invoiceOut' && f[0]==='soHoaDon' && populated(row) && !row.soHoaDon">Chưa có số HĐĐT — nháp chờ phát hành</small>
+                  <template v-if="detailConflict(row,f[0])">
+                    <button type="button" @click="acceptChanges(row,f[0])">Cập nhật</button>
+                    <button type="button" @click="acceptChanges(row,f[0],true)">Xóa</button>
+                  </template>
                   <button
                     v-if="cellError(row, f)"
                     type="button"
@@ -213,7 +217,7 @@
             <tfoot v-if="hasTotals">
               <tr>
                 <th scope="row">Cộng</th>
-                <td v-for="f in fields" :key="f[0]" :class="{ numeric: isNumeric(f) }">
+                <td v-for="f in fields" :key="f[0]" :class="{ numeric: isRightAligned(f) }">
                   <template v-if="f[2] === 'money'">{{ columnSums[f[0]] === null ? 'Có ô sai' : columnSums[f[0]] }}</template>
                 </td>
                 <td class="row-action" />
@@ -303,20 +307,25 @@
       :items="lookupItems"
       :busy="lookupBusy"
       :error="lookupError"
-      @retry="fetchCatalog(lookup.source)"
+      :initial-term="lookup.term"
+      :filter-note="filterNote"
+      :can-show-all="!!filterNote"
+      @show-all="lookup.all=true"
+      @retry="loadLookup"
       @cancel="closeLookup()"
       @choose="closeLookup"
     />
   </main>
 </template>
 <script>
+import Big from 'big.js'
 import { vouchers } from './catalog'
 import { banks } from './banks'
 import { readWork, saveWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
-import { expandAmount, derive, columnTotals, purchaseGap } from './voucher-assist'
-import { paymentMethods, legacyPayments } from './voucher-fields'
+import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry } from './voucher-assist'
+import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
 import {
   blankLine,
   sections,
@@ -343,7 +352,7 @@ export default {
       mountedPath: this.$route.path,
       vouchers,
       sections,
-      headerFields,
+      issues: [], conflicts: [], paymentManual: false, validating: false, detailsCache: {},
       context: voucherContext(),
       unitName: '',
       rows: [],
@@ -363,6 +372,8 @@ export default {
       lookupBusy: false,
       lookupError: '',
       lookupLabels: {
+        details: 'chi tiết tài khoản', customerDetails: 'khách hàng', supplierDetails: 'nhà cung cấp', accountDetails: 'chi tiết tài khoản',
+        taxableGoods: 'hàng hóa chịu thuế', itemGroups: 'nhóm vật tư',
         accounts: 'tài khoản', partners: 'đối tác', customers: 'khách hàng', suppliers: 'nhà cung cấp', items: 'vật tư',
         warehouses: 'kho', bankNames: 'ngân hàng', contacts: 'người giao dịch', currencies: 'tiền tệ'
       },
@@ -375,7 +386,7 @@ export default {
       lastAttempt: null,
       // Bumped after the helper fills cells, so the template re-reads which cells were filled automatically.
       autoTick: 0,
-      partnerFilled: ''
+      previousValue: ''
     }
   },
   computed: {
@@ -390,8 +401,19 @@ export default {
       const v = vouchers.find((v) => v[1] === this.$route.path)
       return v && v[0]
     },
-    cashOut() {
-      return this.data.kind === vouchers[1][0]
+    role() { return partnerRole(this.data.kind) },
+    cash() { return defaultPayment(this.data.kind) === 'TM' },
+    visibleHeader() {
+      return headerFields.filter(([key]) => this.data.header[key] ||
+        !(key === 'khachHang' && this.role === 'supplier' || key === 'nhaCungCap' && this.role === 'customer'))
+    },
+    paymentCode() { return this.cash ? 'TM' : this.data.header.hinhThucTT || '' },
+    transactionSummary() {
+      const payment = this.paymentChoices.find(m => m[0] === this.paymentCode)
+      return [this.data.partner, this.data.header.maSoThue, payment && payment[1]].filter(Boolean).join(' · ')
+    },
+    taxActions() {
+      return this.invoiceActions().filter(a => a.type !== 'auto')
     },
     tabs() {
       return voucherSections(this.data.kind)
@@ -413,18 +435,35 @@ export default {
     // The shared payment method list, plus a value an older draft already holds.
     paymentChoices() {
       const list = this.catalogs.payment_methods
-      const base = list && list.length ? list.map(m => [m.code, m.name]) : paymentMethods
-      const current = this.data.header.hinhThucTT
-      return current && !base.some(m => m[0] === current) ? [...base, [current, legacyPayments[current] || current]] : base
+      const base = (list || []).map(m => [m.code, legacyPayments[String(m.code).toUpperCase()] || m.name])
+      for (const pair of paymentMethods) {
+        if (!base.some(m => fold(m[0]) === fold(pair[0]))) base.push(pair)
+      }
+      const current = this.paymentCode
+      if (current && !base.some(m => m[0] === current)) base.push([current, legacyPayments[current] || legacyPayments[current.toUpperCase()] || current])
+      return base
     },
-    // Vouchers with a purchase invoice are paid to a supplier; the others are with a customer.
-    supplierSide() {
-      return this.tabs.includes('invoiceIn')
+    filterNote() {
+      if (!this.lookup || this.lookup.source !== 'items' || this.lookup.all) return ''
+      return this.itemFilters(this.lookup.row).filter(Boolean).join(' · ')
     },
     lookupItems() {
       if (!this.lookup) return []
       const { source } = this.lookup
       const all = this.catalogs[this.catalogKey(source)] || []
+      const { row } = this.lookup
+      if (source === 'accountDetails') return this.detailSpec(this.lookup.code).items || []
+      if (source === 'customerDetails' || source === 'supplierDetails') {
+        const id = source === 'customerDetails' ? 'customer_id' : 'supplier_id'
+        return all.filter(i => i[id]).map(i => this.option(i[id] || i.code, i.name, 'MST ' + i.code))
+      }
+      if (source === 'itemGroups') {
+        const warehouse = row.maKhoNhap || row.maKhoXuat
+        const groups = all.filter(i => !warehouse || warehouse === i.warehouse).map(i => i.category).filter(Boolean)
+        return Array.from(new Set(groups), code => this.option(code, code))
+      }
+      if (source === 'items' && !this.lookup.all) return all.filter(i => this.matchesItem(row, i))
+      if (source === 'partners' && row === this.data.header && this.role !== 'both') return all.filter(i => i[this.role + '_id'])
       if (source === 'customers') return all.filter(p => p.customer_id)
       if (source === 'suppliers') return all.filter(p => p.supplier_id)
       if (source === 'contacts') {
@@ -504,6 +543,7 @@ export default {
   },
   async created() {
     // Values the helper filled, per line key and column; the user's own input is never overwritten.
+    this.inFlight = new Map()
     this.auto = new Map()
     this.suggestions = new Map()
     registerWorkGuard(this.mayLeave)
@@ -518,6 +558,7 @@ export default {
     window.addEventListener('keydown', this.shortcut)
   },
   beforeDestroy() {
+    this.clearCatalogs()
     releaseWorkGuard(this.mayLeave)
     window.removeEventListener('beforeunload', this.beforeUnload)
     window.removeEventListener('keydown', this.shortcut)
@@ -533,6 +574,159 @@ export default {
     })
   },
   methods: {
+    taxDiff,
+    populated,
+    changeKind() {
+      this.tab = 'entries'
+      if (this.cash || !this.paymentManual) {
+        const code = defaultPayment(this.data.kind)
+        this.$set(this.data.header, 'hinhThucTT', this.cash ? 'TM' : resolvePaymentCode(code, this.catalogs.payment_methods))
+        this.paymentManual = false
+      }
+    },
+    setPayment(code) {
+      this.paymentManual = true
+      this.$set(this.data.header, 'hinhThucTT', code)
+    },
+    trimEmail() {
+      if (this.data.header.email) this.data.header.email = this.data.header.email.trim()
+    },
+    headerInput(key) {
+      const h = this.data.header
+      if (key === 'tenNguoiGiaoDich') this.$set(h, 'maNguoiGiaoDich', '')
+      if (key === 'tenDonVi') this.data.partner = h.tenDonVi
+      if (['tenDonVi', 'maSoThue', 'khachHang', 'nhaCungCap'].includes(key)) this.syncPartner()
+    },
+    clearCatalogs() {
+      this.catalogs = {}
+      this.detailsCache = {}
+      this.inFlight.clear()
+      this.lookup = null
+    },
+    sameContext() {
+      if (!this._isDestroyed && signature(this.context) === signature(voucherContext())) return true
+      this.clearCatalogs()
+      this.error = 'Tài khoản, đơn vị hoặc năm làm việc đã thay đổi. Mở lại phiếu.'
+      return false
+    },
+    option(code, name, hint = '') {
+      return { code, name, hint, matchCode: fold(code), match: fold([code, name, hint].join(' ')) }
+    },
+    detailKey(code) { return signature([this.context.owner, this.context.mst, this.context.year, code]) },
+    detailSpec(code) {
+      if (!code) return { required: false }
+      if (/^131/.test(code)) return { required: true, source: 'customerDetails', value: this.data.header.khachHang }
+      if (/^331/.test(code)) return { required: true, source: 'supplierDetails', value: this.data.header.nhaCungCap }
+      return this.detailsCache[this.detailKey(code)] || { pending: true }
+    },
+    ensureDetails(code) {
+      const spec = this.detailSpec(code)
+      if (!spec.pending && !spec.error) return Promise.resolve(spec)
+      const key = this.detailKey(code)
+      if (this.inFlight.has(key)) return this.inFlight.get(key)
+      if (!this.sameContext()) return Promise.resolve({ error: true })
+      const cache = this.detailsCache
+      this.$set(cache, key, { pending: true })
+      const pending = request.get('/dm/accounts/details', { params: { code }, localErrors: true, preserveEditor: true })
+        .then(result => {
+          const items = (Array.isArray(result) ? result : result.items).map(i => this.option(i.ma_chitiet, i.ten_chitiet))
+          return { required: !!items.length, source: 'accountDetails', items }
+        }).catch(() => ({ error: true })).then(result => {
+          if (cache !== this.detailsCache || !this.sameContext()) return { error: true }
+          this.$set(cache, key, result)
+          this.inFlight.delete(key)
+          return result
+        })
+      this.inFlight.set(key, pending)
+      return pending
+    },
+    putAuto(row, key, value) {
+      this.$set(row, key, value)
+      this.auto.set(row.key, { ...this.auto.get(row.key), [key]: value })
+      this.autoTick++
+    },
+    detailConflict(row, key) { return this.conflicts.some(c => c.row === row && c.key === key) },
+    propose(row, key, value) {
+      if (this.detailConflict(row, key)) this.conflicts = this.conflicts.filter(c => c.row !== row || c.key !== key)
+      if (!row[key] || this.isAuto(row, key)) {
+        if ((row[key] || '') !== value) this.putAuto(row, key, value)
+      } else if (row[key] !== value) this.conflicts.push({ row, key, value })
+    },
+    acceptChanges(row, key, clear = false) {
+      this.conflicts = this.conflicts.filter(c => {
+        if (row && (c.row !== row || c.key !== key)) return true
+        this.putAuto(c.row, c.key, clear ? '' : c.value)
+        return false
+      })
+    },
+    syncAccount(row, side, changed = false) {
+      const code = row[side]
+      const spec = this.detailSpec(code)
+      const key = side === 'debit' ? 'chiTietNo' : 'chiTietCo'
+      if (changed || spec.source === 'customerDetails' || spec.source === 'supplierDetails') this.propose(row, key, spec.value || '')
+      this.ensureDetails(code)
+    },
+    syncPartner() {
+      for (const row of this.data.entries) {
+        for (const side of ['debit', 'credit']) if (/^(131|331)/.test(row[side])) this.syncAccount(row, side)
+      }
+      for (const row of [...this.data.invoiceIn, ...this.data.invoiceOut].filter(populated)) this.invoicePartner(row, true)
+    },
+    invoicePartner(row, changed = false) {
+      if (changed || !row.nguoiMuaBan) this.propose(row, 'nguoiMuaBan', this.data.partner || '')
+      if (changed || !row.maSoThue) this.propose(row, 'maSoThue', this.data.header.maSoThue || '')
+    },
+    invoiceActions() {
+      return ['invoiceIn', 'invoiceOut'].reduce((all, tab) => all.concat(syncTaxEntry(this.data, tab, this.scale, this.auto)), [])
+    },
+    applyTax(action) {
+      let row = action.row
+      if (action.type === 'add') {
+        row = this.data.entries.find(r => !populated(r))
+        if (!row) { row = blankLine(); this.data.entries.push(row) }
+        this.$set(row, action.side, action.code)
+        this.$set(row, action.opposite, action.account)
+        this.syncAccount(row, action.opposite)
+        this.ensureDetails(action.code)
+      }
+      this.putAuto(row, 'amount', action.value)
+    },
+    refreshAmounts() {
+      const invoice = this.data.invoiceIn[0]
+      const stock = this.data.stockIn.filter(populated)
+      if (stock.length && (!invoice.tienHang || this.isAuto(invoice, 'tienHang'))) {
+        const values = stock.map(r => parseAmount(r.thanhToan || r.thanhTien, this.scale))
+        if (values.every(v => v !== null)) {
+          this.putAuto(invoice, 'tienHang', moneyText(values.reduce((sum, v) => sum.plus(v), Big(0)).toFixed()))
+          this.invoicePartner(invoice)
+          for (const [k, v] of derive('invoiceIn', invoice, this.scale, this.auto)) this.$set(invoice, k, v)
+        }
+      }
+      for (const action of this.invoiceActions()) if (action.type === 'auto') this.applyTax(action)
+    },
+    itemFilters(row) { return [row.tkNhap || row.tkXuat, row.maKhoNhap || row.maKhoXuat, row.maNhom] },
+    matchesItem(row, item) {
+      const [account, warehouse, group] = this.itemFilters(row)
+      return (!account || account === item.account) && (!warehouse || warehouse === item.warehouse) && (!group || group === item.category)
+    },
+    fillItem(row, item) {
+      const suffix = this.data.stockIn.includes(row) ? 'Nhap' : 'Xuat'
+      const account = 'tk' + suffix
+      if (!row[account] || this.isAuto(row, account)) this.putAuto(row, account, item.account || '')
+      for (const [k, v] of Object.entries({ maVatTu: item.code, tenVatTu: item.name, dvt: item.unit, maNhom: item.category, ['maKho' + suffix]: item.warehouse })) this.$set(row, k, v || '')
+    },
+    async directItem(row, el) {
+      const code = row.maVatTu
+      const tab = this.tab
+      if (!code || this.lookup) return
+      await this.fetchCatalog('items', true)
+      if (this.lookup || row.maVatTu !== code || this.tab !== tab || !this.lines.includes(row) || !this.sameContext()) return
+      const [, warehouse, group] = this.itemFilters(row)
+      const matches = (this.catalogs.items || []).filter(i => fold(i.code) === fold(code) &&
+        (!warehouse || warehouse === i.warehouse) && (!group || group === i.category))
+      if (matches.length === 1) this.fillItem(row, matches[0])
+      else if (matches.length > 1) this.showLookup(row, 'maVatTu', 'items', el, code)
+    },
     localTime(value) {
       return new Date(value).toLocaleString('vi-VN')
     },
@@ -575,8 +769,19 @@ export default {
       this.conflict = null
       this.inspectConflict = false
       this.lastAttempt = null
-      this.expanded = false
-      this.partnerFilled = ''
+      this.expanded = draft.details.entries.some(row => ledgerDetails.some(([key]) => row[key]))
+      this.auto.clear()
+      this.suggestions.clear()
+      this.issues = []
+      this.conflicts = []
+      this.paymentManual = !!draft.version
+      if (!draft.version) this.changeKind()
+      this.baseline = signature(draft)
+      for (const row of this.data.entries) {
+        this.ensureDetails(row.debit)
+        this.ensureDetails(row.credit)
+      }
+      this.$nextTick(() => { if (this.$refs.transaction) this.$refs.transaction.open = true })
     },
     async startNew() {
       if (await this.mayLeave()) this.fresh(this.routeKind || vouchers[1][0])
@@ -609,7 +814,7 @@ export default {
       }
     },
     async mayLeave() {
-      if (this.busy) return false
+      if (this.busy || this.validating) return false
       if (!this.dirty) return true
       if (this.leaveDecision) return false
       return new Promise((resolve) => {
@@ -645,15 +850,97 @@ export default {
         this.authBusy = false
       }
     },
+    focusIssue(issue) {
+      const { tab, rowIndex, fieldKey, elementRef } = issue
+      if (tab === 'header') {
+        this.$refs.transaction.open = true
+        const el = this.$refs[elementRef] || this.$el.querySelector('[data-header="' + fieldKey + '"]')
+        if (el) el.focus()
+        return
+      }
+      this.switchTab(tab)
+      if (ledgerDetails.some(([k]) => k === fieldKey)) this.expanded = true
+      this.focusCell(rowIndex, this.fields.findIndex(f => f[0] === fieldKey))
+    },
+    async validateForSubmit() {
+      const errors = []
+      const add = (tab, rowIndex, fieldKey, message) => {
+        const field = tab === 'header' ? null : sections[tab][1].concat(ledgerDetails).find(f => f[0] === fieldKey)
+        const fieldLabel = field ? field[1] : { date: 'Ngày chứng từ', rateInput: 'Tỷ giá', email: 'Email' }[fieldKey]
+        errors.push({ tab, rowIndex, fieldKey, fieldLabel, message, elementRef: tab === 'header' ? fieldKey : [tab, rowIndex, fieldKey].join('-') })
+      }
+      if (!this.validDate || this.validDate.slice(0, 4) !== this.context.year) add('header', 0, 'date', 'Nhập ngày hợp lệ trong năm làm việc')
+      if (this.foreign && !this.rateValue) add('header', 0, 'rateInput', 'Tỷ giá phải lớn hơn 0')
+      const email = (this.data.header.email || '').trim()
+      if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) add('header', 0, 'email', 'Email không hợp lệ')
+      const codes = new Set()
+      for (const row of this.data.entries) for (const side of ['debit', 'credit']) if (row[side]) codes.add(row[side])
+      const jobs = [this.fetchCatalog('accounts', true), ...Array.from(codes, this.ensureDetails)]
+      if (this.data.stockIn.some(populated) || this.data.stockOut.some(populated)) jobs.push(this.fetchCatalog('items', true))
+      await Promise.all(jobs)
+      if (!this.entryCount) add('entries', 0, 'debit', 'Cần ít nhất một dòng hạch toán')
+      const accounts = new Map((this.catalogs.accounts || []).map(a => [a.code, a.active]))
+      this.data.entries.forEach((row, i) => {
+        if (!populated(row)) return
+        const issue = (key, message) => add('entries', i, key, message)
+        for (const [side, key] of [['debit', 'chiTietNo'], ['credit', 'chiTietCo']]) {
+          const code = row[side]
+          if (!accounts.get(code)) issue(side, 'Chọn tài khoản đang hoạt động')
+          const spec = this.detailSpec(code)
+          if (spec.pending || spec.error) issue(key, 'Không xác minh được chi tiết TK ' + code)
+          else if (spec.required && !String(row[key] || '').trim()) issue(key, 'Bổ sung chi tiết TK ' + code)
+        }
+        const value = lineAmount(row, this.scale)
+        if (value === null || !Big(value).gt(0)) issue('amount', 'Số tiền phải lớn hơn 0')
+        for (const [key,, type] of ledgerDetails) if (type === 'date' && row[key] && !isoDate(row[key])) issue(key, 'Ngày không hợp lệ')
+      })
+      for (const tab of ['stockIn', 'stockOut', 'invoiceIn', 'invoiceOut', 'assets']) {
+        this.data[tab].forEach((row, i) => {
+          if (!populated(row)) return
+          const issue = (key, message) => add(tab, i, key, message)
+          const missing = key => !String(row[key] || '').trim()
+          if (tab.startsWith('stock')) {
+            const warehouse = tab === 'stockIn' ? 'maKhoNhap' : 'maKhoXuat'
+            if (missing(warehouse)) issue(warehouse, 'Chọn kho')
+            if (missing('maVatTu')) issue('maVatTu', 'Chọn vật tư')
+            else if (this.catalogs.items && !this.catalogs.items.some(item => item.code === row.maVatTu && item.warehouse === row[warehouse] && (item.category || '') === (row.maNhom || ''))) issue('maVatTu', 'Mã vật tư không khớp kho và nhóm')
+            const qty = parseAmount(row.soLuong, 8)
+            if (!qty || !Big(qty).gt(0)) issue('soLuong', 'Số lượng phải lớn hơn 0')
+            const total = parseAmount(row.thanhTien, this.scale)
+            const price = parseAmount(row.donGiaBan, 8)
+            if (total ? Big(total).lt(0) : !qty || !price || Big(price).lt(0)) issue('thanhTien', 'Nhập thành tiền không âm hoặc đơn giá')
+          } else if (tab.startsWith('invoice')) {
+            for (const key of ['soHoaDon', 'ngayHoaDon', 'maSoThue']) {
+              if (missing(key) || (key === 'ngayHoaDon' && !isoDate(row[key]))) issue(key, 'Cần thông tin hóa đơn hợp lệ để ghi sổ. Có thể lưu nháp chờ phát hành.')
+            }
+            if (taxRate(row.thueSuat) === null) issue('thueSuat', 'Thuế suất không hợp lệ')
+          }
+          for (const [key,, type] of sections[tab][1]) {
+            if (row[key] && ['money', 'quantity'].includes(type) && parseAmount(row[key], type === 'money' ? this.scale : 8) === null) issue(key, 'Số không hợp lệ')
+          }
+        })
+      }
+      return errors
+    },
+    deriveForReview() {
+      for (const tab of ['stockIn', 'stockOut', 'invoiceIn', 'invoiceOut']) {
+        for (const row of this.data[tab].filter(populated)) {
+          for (const [key, value] of derive(tab, row, this.scale, this.auto)) this.$set(row, key, value)
+        }
+      }
+      this.refreshAmounts()
+    },
     async submitReview() {
-      if (!this.validDate || !this.entryCount || this.totals.invalid) {
-        this.error = 'Kiểm tra ngày chứng từ và số tiền các dòng hạch toán.'
-        return
-      }
-      if (this.foreign && !this.rateValue) {
-        this.error = 'Nhập tỷ giá quy đổi ' + this.currencyCode + ' sang VND.'
-        return
-      }
+      if (this.busy || this.validating || !this.sameContext()) return
+      this.trimEmail()
+      this.deriveForReview()
+      this.error = ''
+      this.validating = true
+      const before = signature(this.draft)
+      try { this.issues = await this.validateForSubmit() } finally { this.validating = false }
+      if (!this.sameContext()) return
+      if (before !== signature(this.draft)) { this.error = 'Phiếu đã thay đổi. Vui lòng kiểm tra và gửi lại.'; return }
+      if (this.issues.length) return this.focusIssue(this.issues[0])
       const kind = vouchers.find(v => v[0] === this.data.kind)
       if (!kind || !(await this.save())) return
       const snapshot = storedDraft(this.draft, this.context.year)
@@ -662,7 +949,9 @@ export default {
         const payload = snapshot.details
         for (const [tab, [, fields]] of Object.entries(sections)) {
           payload[tab] = payload[tab].filter(populated).map(line => {
-            const { key, inputAmount, originalAmount, ...body } = line
+            const body = { ...line }
+            for (const key of ['key', 'inputAmount', 'originalAmount', 'owner', 'mst', 'voucherNumber', 'bookNumber', 'stt_gs']) delete body[key]
+            if (tab === 'invoiceIn' || tab === 'invoiceOut') body.thueSuat = serializeTaxRate(body.thueSuat)
             if (tab !== 'entries') {
               for (const [field, label, type] of fields) {
                 if (!['money', 'quantity'].includes(type) || !body[field]) continue
@@ -675,9 +964,11 @@ export default {
           })
         }
         delete payload.savedAt
+        delete payload.year
         payload.currency = this.currencyCode
         if (this.foreign) payload.rate = this.rateValue
         else delete payload.rate
+        if (!this.sameContext()) return
         await request.post('/portal/voucher-reviews', {
           id: snapshot.id, kind: kind[1].split('/').pop(), day: snapshot.date, title: snapshot.title, payload
         }, { localErrors: true })
@@ -693,8 +984,8 @@ export default {
       if (await this.save()) this.fresh(kind, date)
     },
     async save() {
-      if (this.busy || !this.draft) return false
-      if (signature(this.context) !== signature(voucherContext())) {
+      if (this.busy || this.validating || !this.draft) return false
+      if (!this.sameContext()) {
         this.error = 'Để lưu bản nháp, hãy dùng lại tài khoản, đơn vị và năm tài chính lúc lập phiếu.'
         return false
       }
@@ -702,6 +993,8 @@ export default {
         this.error = 'Bản nháp đã được sửa ở nơi khác. Xem bản đã lưu hoặc lưu thay đổi thành bản nháp mới.'
         return false
       }
+      this.trimEmail()
+      if (this.cash) this.$set(this.data.header, 'hinhThucTT', 'TM')
       const editing = this.draft
       const snapshot = JSON.parse(JSON.stringify(editing))
       const payload = storedDraft(snapshot, this.context.year)
@@ -723,9 +1016,10 @@ export default {
             this.conflict = latest
             throw e
           }
-          payload.version = latest.version
-          saved = await saveWork('vouchers', payload)
+          if (!this.sameContext()) return false
+          saved = await saveWork('vouchers', { ...payload, version: latest.version })
         }
+        if (!this.sameContext()) return false
         this.lastAttempt = null
         snapshot.version = saved.version
         snapshot.details.savedAt = saved.details.savedAt
@@ -760,6 +1054,7 @@ export default {
         .catch(() => {})
     },
     shortcut(e) {
+      if (e.isComposing || e.keyCode === 229) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && this.draft) {
         e.preventDefault()
         if (!this.lookup && !this.leaveDecision && !this.expired) this.save()
@@ -769,10 +1064,17 @@ export default {
       this.tab = tab
       this.mobileIndex = 0
     },
+    isRightAligned(f) { return this.isNumeric(f) || f[0] === 'thueSuat' },
     isNumeric(f) {
       return ['money', 'quantity'].includes(f[2])
     },
     cellError(row, f) {
+      if (f[0] === 'thueSuat' && taxRate(row.thueSuat) === null) return 'Thuế suất không hợp lệ'
+      if (f[2] === 'details') {
+        const spec = this.detailSpec(row[f[0] === 'chiTietNo' ? 'debit' : 'credit'])
+        if (spec.error) return 'Chưa xác minh được chi tiết. F2 để thử lại'
+        if (spec.required && !row[f[0]]) return 'Cần bổ sung ' + f[1]
+      }
       if (!row[f[0]]) {
         return this.tab === 'entries' && ['debit', 'credit', 'amount'].includes(f[0]) && populated(row)
           ? 'Cần bổ sung ' + f[1]
@@ -780,7 +1082,7 @@ export default {
       }
       if (f[2] === 'accounts' && this.catalogs.accounts && !this.accountCodes.has(row[f[0]])) { return 'Tài khoản chưa có trong danh mục' }
       if (f[0] === 'amount' && lineAmount(row, this.scale) !== null) return ''
-      if (this.isNumeric(f) && parseAmount(row[f[0]], f[2] === 'money' ? this.scale : 6) === null) { return 'Kiểm tra số tiền hoặc số lẻ' }
+      if (this.isNumeric(f) && parseAmount(row[f[0]], f[2] === 'money' ? this.scale : 8) === null) { return 'Kiểm tra số tiền hoặc số lẻ' }
       if (f[2] === 'date' && !isoDate(row[f[0]])) return 'Ngày chưa hợp lệ'
       return ''
     },
@@ -790,16 +1092,21 @@ export default {
     },
     deriveRow(row) {
       this.applySuggestion(row)
+      if (this.tab.startsWith('invoice') && populated(row)) this.invoicePartner(row)
       for (const [key, value] of derive(this.tab, row, this.scale, this.auto)) this.$set(row, key, value)
+      this.refreshAmounts()
       this.autoTick++
     },
-    formatCell(row, f) {
+    rememberCell(row, f) { this.previousValue = row[f[0]] },
+    formatCell(row, f, el) {
+      if (['debit', 'credit'].includes(f[0])) this.syncAccount(row, f[0], row[f[0]] !== this.previousValue)
+      if (f[0] === 'maVatTu' && (this.previousValue !== row.maVatTu || !row.tenVatTu)) this.directItem(row, el)
       let val = row[f[0]]
       if (!val) return this.deriveRow(row)
       if (this.isNumeric(f)) {
-        const expanded = expandAmount(val, f[2] === 'money' ? this.scale : 6)
+        const expanded = expandAmount(val, f[2] === 'money' ? this.scale : 8)
         if (expanded !== val) this.$set(row, f[0], (val = expanded))
-        const parsed = parseAmount(val, f[2] === 'money' ? this.scale : 6)
+        const parsed = parseAmount(val, f[2] === 'money' ? this.scale : 8)
         if (parsed !== null) this.$set(row, f[0], moneyText(parsed))
       }
       if (f[2] === 'date' && isoDate(val)) this.$set(row, f[0], localDate(isoDate(val)))
@@ -813,6 +1120,7 @@ export default {
       const above = this.lines[i - 1][f[0]]
       if (above === undefined || above === '') return
       this.$set(this.lines[i], f[0], above)
+      if (['debit', 'credit'].includes(f[0])) this.syncAccount(this.lines[i], f[0], true)
       this.deriveRow(this.lines[i])
       this.$nextTick(() => el.select && el.select())
     },
@@ -849,7 +1157,7 @@ export default {
     applySuggestion(row) {
       const s = this.offered(row)
       if (!Object.keys(s).length || !populated(row)) return
-      for (const [key, value] of Object.entries(s)) if (!row[key]) this.$set(row, key, value)
+      for (const [key, value] of Object.entries(s)) if (!row[key]) this.putAuto(row, key, value)
       this.suggestions.delete(row.key)
     },
     formatDate() {
@@ -876,16 +1184,19 @@ export default {
     drop(i) {
       this.removed = { row: this.lines.splice(i, 1)[0], i, tab: this.tab }
       if (!this.lines.length) this.lines.push(blankLine())
+      this.refreshAmounts()
       this.focusCell(Math.min(i, this.lines.length - 1), 0)
     },
     undo() {
       const { i, row } = this.removed
       if (this.lines.length === 1 && !populated(this.lines[0])) this.lines.splice(0, 1)
       this.lines.splice(i, 0, row)
+      this.refreshAmounts()
       this.removed = null
       this.focusCell(i, 0)
     },
     editorKey(e) {
+      if (e.isComposing || e.keyCode === 229) return
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'd' && e.target.hasAttribute('data-cell')) {
         e.preventDefault()
         this.copyAbove(e.target)
@@ -911,15 +1222,35 @@ export default {
         this.moveCell(e.target, e.shiftKey ? -1 : 1)
         return
       }
+      if (!e.shiftKey) {
+        const primary = this.$refs.transaction.querySelector('[data-header]')
+        if (e.target === primary) return this.toLedger()
+        if (e.target === (this.foreign ? this.$refs.rateInput : this.$refs.currency)) {
+          if (this.data.partner || this.data.header.khachHang || this.data.header.nhaCungCap) return this.toLedger()
+          this.$refs.transaction.open = true
+          return primary.focus()
+        }
+      }
       const inputs = Array.from(this.$refs.form.querySelectorAll('input:not([type=checkbox]),select')).filter(
         (x) => !x.disabled && !x.closest('details:not([open])') && x.getClientRects().length
       )
       const next = inputs[inputs.indexOf(e.target) + (e.shiftKey ? -1 : 1)]
       if (next) next.focus()
     },
+    toLedger() {
+      this.switchTab('entries')
+      this.focusCell(0, 0)
+    },
     moveCell(el, step) {
       const i = Number(el.dataset.row)
-      const c = Number(el.dataset.cell) + step
+      let c = Number(el.dataset.cell) + step
+      if (this.tab === 'entries' && step > 0 && (c === 1 || c === 3)) {
+        const row = this.lines[i]
+        const side = this.fields[c - 1][0]
+        this.syncAccount(row, side, row[side] !== this.previousValue)
+        const spec = this.detailSpec(row[side])
+        if (!spec.required || row[this.fields[c][0]]) c++
+      }
       if (c >= 0 && c < this.fields.length) this.focusCell(i, c)
       else if (i + step >= 0 && i + step < this.lines.length) { this.focusCell(i + step, step > 0 ? 0 : this.fields.length - 1) } else if (step > 0 && populated(this.lines[i])) this.addLine()
       else if (step < 0 && i === 0) {
@@ -938,15 +1269,33 @@ export default {
         this.showLookup(row, key, source, e.currentTarget)
       }
     },
-    showLookup(row, key, source, el) {
-      this.lookup = { row, key, source, el }
-      this.fetchCatalog(source)
+    showLookup(row, key, source, el, term = '') {
+      let code
+      if (source === 'details') {
+        code = row[key === 'chiTietNo' ? 'debit' : 'credit']
+        if (!code) { this.error = 'Chọn tài khoản trước khi tra cứu chi tiết.'; return }
+        source = this.detailSpec(code).source || 'accountDetails'
+      }
+      this.lookup = { row, key, source, el, term, code, all: false }
+      this.loadLookup()
     },
-    // Customers and suppliers are views of the one partner list.
+    async loadLookup() {
+      const lookup = this.lookup
+      if (lookup.source !== 'accountDetails') return this.fetchCatalog(lookup.source)
+      this.lookupBusy = true
+      this.lookupError = ''
+      const result = await this.ensureDetails(lookup.code)
+      if (lookup !== this.lookup) return
+      this.lookupBusy = false
+      if (result.error) this.lookupError = 'Chưa tải được chi tiết tài khoản.'
+    },
     catalogKey(source) {
-      return source === 'customers' || source === 'suppliers' ? 'partners' : source
+      if (source === 'itemGroups') return 'items'
+      return ['customers', 'suppliers', 'customerDetails', 'supplierDetails'].includes(source) ? 'partners' : source
     },
     async fetchCatalog(lookupSource, quiet) {
+      if (!this.sameContext()) return
+      const cache = this.catalogs
       const source = this.catalogKey(lookupSource)
       if (this.catalogs[source]) {
         if (!quiet) {
@@ -961,11 +1310,13 @@ export default {
       }
       try {
         let items = []
-        if (source === 'bankNames') {
+        if (source === 'taxableGoods') {
+          items = ['0%', '5%', '8%', '10%', 'KCT', 'KKKNT'].map(code => ({ code, name: code }))
+        } else if (source === 'bankNames') {
           items = banks.map(([code, name]) => ({ code, name }))
         } else if (source === 'accounts') {
           const r = await request.get('/dm/accounts', { localErrors: true, preserveEditor: true })
-          items = r.items.map((a) => ({ code: a.sohieutk, name: a.ten_tk }))
+          items = r.items.map((a) => ({ code: a.sohieutk, name: a.ten_tk, active: a.trang_thai === 1 }))
         } else {
           let page = 1
           let total
@@ -981,18 +1332,26 @@ export default {
             page++
           } while (items.length < total)
         }
+        if (cache !== this.catalogs || !this.sameContext()) return
+        if (source === 'items') items = yearItems(items, this.context.year)
         this.$set(
           this.catalogs,
           source,
           Object.freeze(
             (source === 'currencies' && !items.some(c => c.code === 'VND') ? [{ code: 'VND', name: 'Đồng Việt Nam' }, ...items] : items).map((a) => ({
               ...a,
-              hint: a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
+              hint: source === 'items' ? [a.warehouse, a.category, a.account, a.unit].filter(Boolean).join(' · ') : a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
               matchCode: fold(a.code),
-              match: fold([a.code, a.name, a.unit, a.kind, a.partner].join(' '))
+              match: fold([a.code, a.name, a.unit, a.kind, a.partner, a.warehouse, a.category, a.account].join(' '))
             }))
           )
         )
+        if (source === 'payment_methods' && this.draft && !this.draft.version && !this.paymentManual) {
+          const clean = !this.dirty
+          const code = defaultPayment(this.data.kind)
+          if (code === 'CK') this.$set(this.data.header, 'hinhThucTT', resolvePaymentCode(code, items))
+          if (clean) this.baseline = signature(this.draft)
+        }
       } catch {
         if (!quiet && this.lookup && this.catalogKey(this.lookup.source) === source) this.lookupError = 'Chưa tải được danh mục.'
       } finally {
@@ -1004,15 +1363,13 @@ export default {
     // side is 'customer' or 'supplier' when the person chose from that field; otherwise it follows the partner and the voucher.
     fillPartner(item, side) {
       const h = this.data.header
-      if (!side) {
-        side = item.customer_id && item.supplier_id ? (this.supplierSide ? 'supplier' : 'customer')
-          : item.supplier_id ? 'supplier' : 'customer'
-      }
-      const values = { maSoThue: item.code, tenDonVi: item.name, diaChi: item.address, dienThoai: item.phone,
-        soTaiKhoan: item.bank_account, nganHang: item.bank,
-        khachHang: side === 'customer' ? item.customer_id : '', nhaCungCap: side === 'supplier' ? item.supplier_id : '' }
+      const role = this.role === 'both' ? 'both' : side || this.role
+      const values = { maSoThue: item.code, tenDonVi: item.name || item.code, diaChi: item.address, dienThoai: item.phone,
+        email: item.email, soTaiKhoan: item.bank_account, nganHang: item.bank,
+        khachHang: role === 'supplier' ? '' : item.customer_id, nhaCungCap: role === 'customer' ? '' : item.supplier_id }
       for (const [key, value] of Object.entries(values)) this.$set(h, key, value || '')
-      this.partnerFilled = item.name || item.code || ''
+      this.data.partner = h.tenDonVi
+      this.syncPartner()
       if (this.$refs.transaction) this.$refs.transaction.open = true
     },
     closeLookup(item) {
@@ -1033,12 +1390,17 @@ export default {
           this.$set(row, key, source === 'bankNames' ? item.name : item.code)
         }
         if (source === 'items') {
-          this.$set(row, 'tenVatTu', item.name)
-          this.$set(row, 'dvt', item.unit || '')
+          this.fillItem(row, item)
+        } else if (source === 'taxableGoods') {
+          this.$set(row, 'thueSuat', item.code)
+          this.deriveRow(row)
+        } else if (source === 'accounts' && this.tab === 'entries') {
+          this.syncAccount(row, key, true)
         }
       }
       this.lookup = null
       this.$nextTick(() => {
+        if (item && row === this.data.header && ['partners', 'customers', 'suppliers'].includes(source)) return this.toLedger()
         el.focus()
         if (item && el.hasAttribute('data-cell')) this.moveCell(el, 1)
       })
@@ -1047,6 +1409,12 @@ export default {
 }
 </script>
 <style scoped>
+.identity { margin: 6px 20px 12px; color: var(--tb-muted); font-size: 13px; }
+.voucher .numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.voucher .tb-notice button { margin: 4px; }
+@media(min-width: 1200px) {
+  .voucher .entry-panel .transaction-info .tb-form { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
 .voucher-heading-text {
   display: grid;
   gap: 8px;

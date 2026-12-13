@@ -1,5 +1,5 @@
-import { isoDate, parseAmount, voucherSections, fold } from '@/views/portal/voucher-fields'
-import { editDraft, sameWrite, storedDraft } from '@/views/portal/voucher-draft'
+import { partnerRole, yearItems, resolvePaymentCode, isoDate, parseAmount, voucherSections, fold } from '@/views/portal/voucher-fields'
+import { newDraft, editDraft, sameWrite, storedDraft } from '@/views/portal/voucher-draft'
 import { vouchers } from '@/views/portal/catalog'
 import { unpack } from '@/views/portal/work'
 
@@ -19,6 +19,20 @@ describe('Nhập chứng từ', () => {
     ['0', 0, '0'],
     ['90.071.992.547.409.931', 0, '90071992547409931']
   ])('số %s với %i chữ số lẻ', (text, scale, result) => expect(parseAmount(text, scale)).toBe(result))
+  test('mặc định, nháp tiền mặt và vật tư theo năm',()=>{
+    expect(partnerRole(vouchers[4][0])).toBe('both')
+    expect(newDraft(vouchers[2][0],'2026').details.header.hinhThucTT).toBe('CK')
+    expect(resolvePaymentCode('CK',[{code:'ck'}])).toBe('ck')
+    const draft=newDraft(vouchers[1][0],'2026')
+    draft.details.partner='Cũ'
+    draft.details.header.hinhThucTT='CK'
+    expect(editDraft(draft).details.header.tenDonVi).toBe('Cũ')
+    expect(storedDraft(draft,'2026').details.header.hinhThucTT).toBe('TM')
+    expect(draft.details.header.hinhThucTT).toBe('CK')
+    const rows=[{code:'a',year:2025},{code:'a',year:2026},{code:'a',year:2026},{code:'b',year:2025}]
+    expect(yearItems(rows,'2026')).toEqual([rows[1]])
+    expect(yearItems(rows,'2027')).toHaveLength(2)
+  })
   test('ngày Việt Nam và năm nhuận', () => {
     expect(isoDate('29022024')).toBe('2024-02-29')
     expect(isoDate('29/02/2026')).toBe(null)
