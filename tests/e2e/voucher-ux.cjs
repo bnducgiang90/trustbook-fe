@@ -79,13 +79,18 @@ async function main() {
         .locator('main h1')
         .filter({ hasText: titles[types.indexOf(kind)] })
         .waitFor()
+      assert.equal(await page.locator('.transaction-info').evaluate(el => el.open), true)
       if (kind === 'phieuthutienmat') {
+        assert.equal(await field('Nhà cung cấp').count(), 0)
+        assert.equal(await field('Khách hàng').count(), 1)
+      }
+      if (kind === 'phieuchitienmat') {
         const summary = page.locator('.transaction-info > summary')
-        await summary.click()
+        assert.equal(await field('Email').getAttribute('maxlength'), '254')
         for (const width of [1920, 1600, 1366, 1280, 1024, 768, 390]) {
           await page.setViewportSize({ width, height: 768 })
           const result = await page.locator('.transaction-info[open] .tb-form').evaluate(checkTransactionFields)
-          assert.equal(result.fields, 12)
+          assert.equal(result.fields, 11)
           assert.deepEqual(result.issues, [], 'Transaction fields crossing their column at ' + width)
         }
         await page.setViewportSize({ width: 1366, height: 768 })
@@ -103,13 +108,13 @@ async function main() {
         assert.equal(await suppliers.getByRole('option').count(), 1)
         await page.keyboard.press('Enter')
         assert.equal(await field('Nhà cung cấp').inputValue(), 'NCC-UI')
-        assert.equal(await field('Khách hàng').inputValue(), '')
+        assert.equal(await field('Khách hàng').count(), 0)
         assert.equal(await field('MST đối tác').inputValue(), '9900000099')
         assert.equal(await field('Tên đối tác').inputValue(), 'Công ty kiểm thử dịch vụ kế toán Quảng Ninh')
-        // Payment methods come from the shared list; an empty value reads Chưa chọn.
         const payment = field('Hình thức thanh toán')
-        assert.equal(await payment.inputValue(), '')
-        assert.deepEqual(await payment.locator('option').allTextContents(), ['Chưa chọn', 'Thanh toán thử'])
+        assert.equal(await payment.inputValue(), 'TM')
+        assert.equal(await payment.isDisabled(), true)
+        assert.equal(await payment.locator('option:checked').textContent(), 'Tiền mặt')
         // Currency: VND and this unit's own currencies only.
         await page.getByRole('button', { name: 'Tra cứu Tiền tệ' }).click()
         const currencies = page.getByRole('dialog', { name: 'Tra cứu tiền tệ' })
