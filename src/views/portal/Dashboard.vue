@@ -2,14 +2,14 @@
   <main class="tb-page">
     <header class="tb-heading tb-dashboard-heading"><div><h1>Tổng quan</h1><p v-if="scope.mst"><strong class="tb-mst">MST {{ scope.mst }}</strong> <span class="tb-period">Kỳ {{ dayRange(scope.from, scope.to) }}</span></p></div><div class="tb-actions"><router-link class="tb-primary" to="/portal/drafts?new=1">Lập chứng từ</router-link><router-link class="tb-secondary" to="/portal/drafts">Tiếp tục bản nháp</router-link></div></header>
     <onboarding-checklist />
-    <p v-if="error" role="alert" class="tb-notice">Không tải được tổng quan. <button @click="load">Thử lại</button></p>
+    <p v-if="error" role="alert" class="tb-notice">Không tải được tổng quan. {{ errorMessage }} <button @click="load">Thử lại</button></p>
     <div v-else v-loading="loading" class="tb-stats"><router-link v-for="card in cards" :key="card[0]" :to="card[2]" class="tb-stat"><span>{{ card[1] }}</span><strong>{{ money(metrics[card[0]]) }}</strong></router-link></div>
     <div class="tb-dashboard-grid">
       <section class="tb-panel"><div class="tb-section"><h2>Doanh thu và giá vốn (VND)</h2><router-link class="tb-link" to="/portal/income">Xem phát sinh</router-link></div>
         <revenue-cost-chart v-if="monthly.length" :rows="monthly" />
         <p v-else class="tb-notice">{{ loading ? 'Đang tải…' : error ? 'Không tải được dữ liệu.' : 'Chưa có phát sinh doanh thu hoặc giá vốn trong kỳ.' }}</p></section>
       <section class="tb-panel"><div class="tb-section"><h2>Lịch cần xử lý</h2><router-link class="tb-link" to="/portal/schedules">Mở lịch</router-link></div>
-        <div v-for="item in upcoming" :key="item.id" class="tb-listrow"><span>{{item.date}}</span><strong>{{item.title}}</strong></div>
+        <div v-for="item in upcoming" :key="item.id" class="tb-listrow"><span>{{ item.date }}</span><strong>{{ item.title }}</strong></div>
         <p v-if="!upcoming.length" class="tb-notice">{{ loading ? 'Đang tải…' : error ? 'Không tải được lịch.' : 'Chưa có lịch báo cáo đang thực hiện.' }}</p></section>
     </div>
     <section class="tb-panel"><div class="tb-section"><h2>Chứng từ gần nhất trong kỳ</h2><router-link class="tb-link" to="/portal/documents">Mở sổ chứng từ</router-link></div>
@@ -20,9 +20,9 @@
       </el-table>
     </section>
     <section class="tb-panel"><div class="tb-section"><h2>Báo cáo gần đây</h2><router-link class="tb-link" to="/portal/reports">Mở báo cáo</router-link></div>
-      <div v-for="r in recentReports" :key="r.id" class="tb-listrow"><router-link class="tb-link" :to="{path:r.details.form.startsWith('tax-')?'/portal/tax-reports':'/portal/reports',query:{id:r.id}}">{{r.title}}</router-link><span>{{r.details.from}} - {{r.details.to}}</span></div>
+      <div v-for="r in recentReports" :key="r.id" class="tb-listrow"><router-link class="tb-link" :to="{path:r.details.form.startsWith('tax-')?'/portal/tax-reports':'/portal/reports',query:{id:r.id}}">{{ r.title }}</router-link><span>{{ r.details.from }} - {{ r.details.to }}</span></div>
       <p v-if="!recentReports.length" class="tb-notice">{{ loading ? 'Đang tải…' : error ? 'Không tải được báo cáo.' : 'Chưa có bản làm việc đã lưu.' }}</p></section>
-    <div class="tb-shortcuts"><router-link v-if="mode !== 'agency'" to="/portal/units">Công việc theo đơn vị</router-link><router-link v-for="shortcut in shortcuts" :key="shortcut[0]" :to="shortcut[0]">{{shortcut[1]}}</router-link></div>
+    <div class="tb-shortcuts"><router-link v-if="mode !== 'agency'" to="/portal/units">Công việc theo đơn vị</router-link><router-link v-for="shortcut in shortcuts" :key="shortcut[0]" :to="shortcut[0]">{{ shortcut[1] }}</router-link></div>
   </main>
 </template>
 <script>
@@ -37,40 +37,44 @@ export default {
   name: 'WorkspaceOverview',
   components: { RowAction, RevenueCostChart, OnboardingChecklist },
   data() {
-    return { scope: {}, metrics: {}, recent: [], monthly:[], upcoming:[], recentReports:[], mode:'', error: false, loading: true,
-      cards: [['documents','Chứng từ trong kỳ','/portal/documents'],['linked_documents','Chứng từ có phát sinh sổ','/portal/ledger'],
-        ['supplier_credit','Dư Có NCC theo danh mục (VND)','/portal/partners?search=Nhà cung cấp'],['stock_opening','Giá trị tồn đầu năm (VND)','/portal/items']] }
+    return { scope: {}, metrics: {}, recent: [], monthly: [], upcoming: [], recentReports: [], mode: '', error: false, errorMessage: '', loading: true,
+      cards: [['documents', 'Chứng từ trong kỳ', '/portal/documents'], ['linked_documents', 'Chứng từ có phát sinh sổ', '/portal/ledger'],
+        ['supplier_credit', 'Dư Có NCC theo danh mục (VND)', '/portal/partners?search=Nhà cung cấp'], ['stock_opening', 'Giá trị tồn đầu năm (VND)', '/portal/items']] }
   },
-  created() { this.load() },
   computed: {
     shortcuts() {
-      const lists={
-        household:[['/portal/drafts','Lập chứng từ nháp'],['/portal/inbox','Hộp thư hóa đơn'],['/portal/tax-reports','Báo cáo thuế']],
-        agency:[['/portal/units','Đơn vị phụ trách'],['/portal/schedules','Lịch báo cáo'],['/portal/share','Chia sẻ báo cáo']],
-        enterprise:[['/portal/trial','Bảng cân đối tài khoản'],['/portal/reports','Báo cáo tài chính'],['/portal/reconciliation','Đối chiếu sổ và chứng từ']]
+      const lists = {
+        household: [['/portal/drafts', 'Lập chứng từ nháp'], ['/portal/inbox', 'Hộp thư hóa đơn'], ['/portal/tax-reports', 'Báo cáo thuế']],
+        agency: [['/portal/units', 'Đơn vị phụ trách'], ['/portal/schedules', 'Lịch báo cáo'], ['/portal/share', 'Chia sẻ báo cáo']],
+        enterprise: [['/portal/trial', 'Bảng cân đối tài khoản'], ['/portal/reports', 'Báo cáo tài chính'], ['/portal/reconciliation', 'Đối chiếu sổ và chứng từ']]
       }
-      return lists[this.mode] || [['/portal/ledger','Sổ tài khoản'],['/portal/reconciliation','Đối chiếu sổ và chứng từ'],['/portal/vat','Tổng hợp thuế GTGT']]
+      return lists[this.mode] || [['/portal/ledger', 'Sổ tài khoản'], ['/portal/reconciliation', 'Đối chiếu sổ và chứng từ'], ['/portal/vat', 'Tổng hợp thuế GTGT']]
     }
   },
+  created() { this.load() },
   methods: {
     dayRange,
-    money(value) { return displayValue('amount',value) },
+    money(value) { return displayValue('amount', value) },
     async load() {
       this.error = false
+      this.errorMessage = ''
       this.loading = true
       try {
-        const [scope, docs, monthly, tasks, reports,units] = await Promise.all([
-          request.get('/portal/dashboard',{ localErrors:true }),request.get('/portal/documents',{params:{size:5},localErrors:true}),
-          request.get('/portal/performance',{params:{size:500},localErrors:true}),readWork('schedules'),readWork('reports'),request.get('/portal/access/units',{localErrors:true})
+        const [scope, docs, monthly, tasks, reports, units] = await Promise.all([
+          request.get('/portal/dashboard', { localErrors: true }), request.get('/portal/documents', { params: { size: 5 }, localErrors: true }),
+          request.get('/portal/performance', { params: { size: 500 }, localErrors: true }), readWork('schedules'), readWork('reports'), request.get('/portal/access/units', { localErrors: true })
         ])
         this.scope = scope
-        this.mode=(units.find(u=>u.mst===scope.mst)||{}).mode
+        this.mode = (units.find(u => u.mst === scope.mst) || {}).mode
         this.metrics = scope.rows[0]
         this.recent = docs.rows
-        this.monthly=monthly.rows
-        this.upcoming=tasks.filter(t=>t.details.status!=='Hoàn thành').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5)
-        this.recentReports=reports.slice(0,5)
-      } catch { this.error = true } finally { this.loading = false }
+        this.monthly = monthly.rows
+        this.upcoming = tasks.filter(t => t.details.status !== 'Hoàn thành').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
+        this.recentReports = reports.slice(0, 5)
+      } catch (e) {
+        this.error = true
+        this.errorMessage = (e.response && e.response.data && e.response.data.message) || ''
+      } finally { this.loading = false }
     }
   }
 }

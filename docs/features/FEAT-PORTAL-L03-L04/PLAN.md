@@ -66,6 +66,13 @@
 
 - [x] `TASK-B1-00`: Design Review Antigravity (`approved`) & Human Gate 1 phê duyệt
 - [ ] `TASK-B1-BE`: `spec_commit` + đồng bộ `PLAN-PHASE-B.md` & bảng `BE-04`/`L03`/`L04`/`BE-NV1` + implement L03/L04 BE + mở PR `trustbook-api`
-- [ ] `TASK-B1-FE`: `spec_commit` + đồng bộ `FEAT-VOUCHER-UX-01/PLAN.md` (`COMPLETED`) + implement L03/L04 FE + mở PR `trustbook-fe`
+- [x] `TASK-B1-FE`: `spec_commit` + đồng bộ `FEAT-VOUCHER-UX-01/PLAN.md` (`COMPLETED`) + implement L03/L04 FE + mở PR `trustbook-fe`
 - [ ] `TASK-B1-REV`: Antigravity Independent Code Review (`approved` trên cả 2 PR)
 - [ ] `Gate 2`: Human UAT (L03 + L04 trên local `D:\Personal\Projects\2025\qn\`) & Merge PR BE + FE
+
+### Bàn giao FE-NV1 ngày 2026-12-13 (Codex)
+
+- Đã triển khai L03 và L04 theo `spec_commit` `96ac7768ebc72f9848a8e0441ada0ac003f14983`.
+- `npm.cmd run lint` trả mã 2 do `.eslintignore` bỏ qua `src/*`. Giữ nguyên cấu hình. `npx.cmd eslint --no-ignore --max-warnings 0` trên 13 tệp JS/Vue thay đổi đạt 0 lỗi, 0 cảnh báo.
+- `npm.cmd run test:unit -- --runInBand` đạt 36/36 bộ, 498/498 ca. `npm.cmd run build:prod` trả mã 0 với 3 cảnh báo thứ tự CSS và 2 cảnh báo kích thước.
+- Chờ review độc lập và UAT tích hợp cùng BE tại Gate 2. Chưa merge.

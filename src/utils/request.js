@@ -22,7 +22,7 @@ service.interceptors.request.use(
       config.baseURL = ''
     }
     if (store.getters.token) {
-        const discoversUnits = config.method === 'get' && ['/portal/access/units','/portal/access/workload'].includes(config.url)
+      const discoversUnits = config.method === 'get' && ['/portal/access/units', '/portal/access/workload'].includes(config.url)
       // Catalog screens call `${VUE_APP_KLKT_APP_BASE_API}/dm/...` with the API prefix or a full address included.
       const path = config.url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/api(?=\/)/, '')
       const scoped = !discoversUnits && /^\/(?:portal|dm)\//.test(path)
@@ -50,6 +50,17 @@ service.interceptors.response.use(
     endRequest(error.config)
     // Xử lý lỗi HTTP status hoặc lỗi mạng
     const { response } = error
+    if (response && response.status === 403 && response.data && response.data.code === 'book_access_archived') {
+      const onUnitsPage = /^#?\/portal\/units(?:$|[/?#])/.test(window.location.hash || '')
+      if (!onUnitsPage && !unitRevoked) {
+        unitRevoked = true
+        if (delegatedUnit()) setUnit('')
+        sessionStorage.setItem('tb-unit-notice', response.data.message || 'Đã hết thời gian truy cập sổ.')
+        window.location.hash = '/portal/units'
+        window.location.reload()
+      }
+      return Promise.reject(error)
+    }
     // Spec P7: access to the selected unit was revoked while working. Go back to the unit list once and say why.
     if (response && response.status === 403 && response.data && response.data.code === 'unit_access_revoked') {
       if (!unitRevoked) {
@@ -120,13 +131,11 @@ service.interceptors.response.use(
         default:
           errorMessage = `Lỗi không xác định (${status})`
       }
-    }
-    // Lỗi không có phản hồi (mất mạng, timeout...)
-    else if (error.request) {
+    } else if (error.request) {
+      // Lỗi không có phản hồi (mất mạng, timeout...)
       errorMessage = 'Không kết nối được với máy chủ'
-    }
-    // Lỗi khi thiết lập request
-    else {
+    } else {
+      // Lỗi khi thiết lập request
       errorMessage = error.message
     }
 

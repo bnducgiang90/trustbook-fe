@@ -6,6 +6,7 @@ import 'nprogress/nprogress.css' // progress bar style
 import { getToken } from '@/utils/auth' // get token from cookie
 import { delegatedUnit, unassigned, unitPath, UNASSIGNED_PATHS, setUnit } from '@/utils/work-unit'
 import getPageTitle from '@/utils/get-page-title'
+import { bookAccessInfo } from '@/utils/unit-switch'
 import request from '@/utils/request'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
@@ -24,6 +25,7 @@ async function enterOnlyUnit(to) {
   try { units = await request.get('/portal/access/units', { localErrors: true }) } catch (e) { return false }
   if (!units || units.length !== 1) return false
   const unit = units[0]
+  if (!bookAccessInfo(unit).canEnter) return false
   const year = (unit.years || '').split(',')[0]
   setUnit(unit.mst, year ? Number(year) : undefined)
   window.location.hash = unit.mode === 'household' ? '/portal/thu-chi/' + unit.mst : '/dashboard'
