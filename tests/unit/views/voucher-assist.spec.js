@@ -91,3 +91,12 @@ test('thuế đầu vào, đầu ra 0/1/nhiều dòng', () => {
     expect(run('3', '9')).toEqual([])
   }
 })
+
+test('stockOut separates cost, sales and discounted payment', () => {
+  const row = { soLuong: '3', donGiaVon: '2,5', chietKhau: '1' }
+  const calc = values => Object.fromEntries(derive('stockOut', { ...row, ...values }, 0, new Map()))
+  expect(calc({})).toEqual({ thanhTien: '8', thanhToan: '7' })
+  expect(calc({ donGiaBan: '10' })).toEqual({ thanhTien: '8', thanhTienBan: '30', thanhToan: '29' })
+  expect(calc({ donGiaBan: '10', thanhTienBan: '20' }).thanhToan).toBe('19')
+  expect(calc({ donGiaVon: '', donGiaBan: '0' })).toEqual({ thanhTienBan: '0', thanhToan: '-1' })
+})

@@ -210,3 +210,82 @@ test('phản hồi cũ không ghi đè số của phiếu mới hoặc đơn v�
   await pending
   expect(vm.reviewMeta).toBeNull()
 })
+
+test('partner bank lookup stays scoped and invalidates frozen data on save', async() => {
+  const h = vm.data.header
+  const el = wrapper.find('[data-header="soTaiKhoan"]').element
+  expect(el.maxLength).toBe(50)
+  expect(wrapper.find('[data-header="nganHang"]').element.maxLength).toBe(150)
+  expect(wrapper.find('[data-header="email"]').element.maxLength).toBe(254)
+  request.get.mockResolvedValueOnce({ rows: [{ partner: 'M', code: '01', name: 'Bank', is_default: 'true' }] })
+  await vm.fetchCatalog('partnerBanks', true)
+  expect(request.get).toHaveBeenCalledWith('/portal/partner_banks', expect.any(Object))
+  vm.$set(vm, 'lookup', { source: 'partnerBanks', row: h, key: 'soTaiKhoan', el })
+  expect(vm.lookupItems[0].hint).toBe('Mặc định · MST M')
+  fill(h, { maSoThue: 'other' })
+  expect(vm.lookupItems).toEqual([])
+  h.maSoThue = ' M '
+  const cached = vm.catalogs.partner_banks
+  expect(Object.isFrozen(cached)).toBe(true)
+  vm.closeLookup(vm.lookupItems[0])
+  expect(h).toMatchObject({ soTaiKhoan: '01', nganHang: 'Bank' })
+  expect(await vm.save()).toBe(true)
+  expect(vm.catalogs.partner_banks).toBeUndefined()
+  expect(cached).toHaveLength(1)
+})
+
+test('account flags override prefixes before details are requested', async() => {
+  vm.$delete(vm.catalogs, 'accounts')
+  fill(vm.data.entries[0], { debit: '131', credit: '111', amount: '1' })
+  fill(vm.data.header, { nhaCungCap: 'S' })
+  request.get.mockClear().mockResolvedValueOnce({ items: [
+    { sohieutk: '131', requires_detail: false, trang_thai: 1 },
+    { sohieutk: '111', requires_detail: true, detail_source: 'supplier', trang_thai: 1 },
+    { sohieutk: '331', requires_detail: true, detail_source: 'account_detail', trang_thai: 1 }
+  ] })
+  vm.install(vm.draft)
+  await vm.validateForSubmit()
+  expect(request.get.mock.calls.map(c => c[0])).not.toContain('/dm/accounts/details')
+  expect(vm.detailSpec('131')).toEqual({ required: false })
+  expect(vm.detailSpec('331')).toMatchObject({ required: true, pending: true, source: 'accountDetails' })
+  vm.syncPartner()
+  expect(vm.data.entries[0].chiTietCo).toBe('S')
+})
+
+test('only sales feed outgoing invoice, preserving manual amounts', () => {
+  vm.fresh(vouchers[3][0])
+  const invoice = vm.data.invoiceOut[0]
+  fill(invoice, { thueSuat: '10%', soHoaDon: '1' })
+  fill(vm.data.header, { maSoThue: 'M' })
+  fill(vm.data.stockOut[0], { thanhTien: '800' })
+  vm.refreshAmounts()
+  expect(invoice.tienHang).toBeUndefined()
+  fill(vm.data.stockOut[0], { thanhTienBan: '90' })
+  vm.data.stockOut.push({ key: 'second', thanhTienBan: '10' })
+  vm.refreshAmounts()
+  expect(invoice).toMatchObject({ tienHang: '100', tienThue: '10', tongTien: '110', maSoThue: 'M' })
+  vm.data.stockOut[0].thanhTienBan = '190'
+  vm.refreshAmounts()
+  expect(invoice.tongTien).toBe('220')
+  invoice.tienHang = '7'
+  vm.refreshAmounts()
+  expect(invoice.tienHang).toBe('7')
+})
+
+test('stock links, optional outgoing amounts and header limits', async() => {
+  vm.fresh(vouchers[6][0])
+  fill(vm.data.header, { soTaiKhoan: '1'.repeat(51), nganHang: 'a'.repeat(151) })
+  fill(vm.data.entries[0], { credit: '111', amount: '10' })
+  fill(vm.data.stockIn[0], { soLuong: '1', dongHachToan: '0' })
+  const out = vm.data.stockOut[0]
+  fill(out, { soLuong: '1', dongHachToan: '1' })
+  const issues = async() => (await vm.validateForSubmit()).map(i => i.tab + '.' + i.fieldKey)
+  const first = await issues()
+  expect(first).toEqual(expect.arrayContaining(['header.soTaiKhoan', 'header.nganHang', 'stockIn.dongHachToan', 'stockIn.thanhTien']))
+  expect(first).not.toContain('stockOut.thanhTien')
+  expect(first).not.toContain('stockOut.dongHachToan')
+  fill(out, { dongHachToan: '1.5', donGiaBan: '-1', donGiaVon: '1,123456789', thanhTien: '-5', thanhTienBan: '1,2' })
+  expect(await issues()).toEqual(expect.arrayContaining(['stockOut.dongHachToan', 'stockOut.donGiaBan', 'stockOut.donGiaVon', 'stockOut.thanhTien', 'stockOut.thanhTienBan']))
+  out.dongHachToan = '2'
+  expect(await issues()).toContain('stockOut.dongHachToan')
+})
