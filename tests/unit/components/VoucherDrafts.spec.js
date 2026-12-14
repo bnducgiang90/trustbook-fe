@@ -133,3 +133,80 @@ test.each(['Lưu chuyển nội bộ', 'Nhập vật tư - công cụ', 'Phiếu
   expect(request.post).toHaveBeenCalledTimes(1)
   expect(request.post.mock.calls[0][1].payload.invoiceIn).toEqual([])
 })
+
+const reviews = '/portal/voucher-reviews'
+
+test('ẩn số chỉ thay đổi hiển thị, loại số ở cả ba cấp khi gửi duyệt', async() => {
+  const fields = { voucherNumber: 'X', voucher_number: 'Y', bookNumber: 4, stt_gs: 5, header_id: 'Z' }
+  fill(vm.data, fields)
+  fill(vm.data.header, { ...fields, hienSoChungTu: false })
+  fill(vm.data.entries[0], { ...fields, debit: '111', credit: '331', chiTietCo: 'NCC', amount: '116' })
+  await vm.submitReview()
+  const { payload } = request.post.mock.calls[0][1]
+  expect(payload.header.hienSoChungTu).toBe(false)
+  for (const part of [payload, payload.header, payload.entries[0]]) {
+    for (const key of Object.keys(fields)) expect(part).not.toHaveProperty(key)
+  }
+})
+
+test('chỉ lấy số khi mở nháp đã lưu, ẩn số không ảnh hưởng STT', async() => {
+  expect(request.get.mock.calls.some(([url]) => url === reviews)).toBe(false)
+  const identity = () => wrapper.find('.identity').text()
+  expect(identity()).toContain('Chưa cấp (cấp khi duyệt)')
+  expect(identity()).toContain('Chưa cấp (cấp khi ghi sổ)')
+  const saved = { ...vm.draft, version: 1 }
+  request.get.mockResolvedValueOnce([{ id: 'other' }, { id: saved.id, voucher_number: 'PC26-1', stt_gs: 42 }])
+  vm.install(saved)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(request.get).toHaveBeenCalledWith(reviews, { localErrors: true, preserveEditor: true })
+  expect(identity()).toContain('PC26-1')
+  expect(identity()).toContain('STT ghi sổ · 42')
+  expect(vm.dirty).toBe(false)
+  fill(vm.data.header, { hienSoChungTu: false })
+  await vm.$nextTick()
+  expect(identity()).toContain('Đang ẩn khi xem/in (số vẫn do hệ thống cấp tự động)')
+  expect(identity()).not.toContain('PC26-1')
+  expect(identity()).toContain('STT ghi sổ · 42')
+  fill(vm.$route.query, { id: saved.id })
+  vm.fresh(vouchers[1][0])
+  expect(vm.reviewMeta).toBeNull()
+  expect(request.get.mock.calls.filter(([url]) => url === reviews)).toHaveLength(1)
+})
+
+test('xóa số khi lập phiếu mới hoặc xóa danh mục', async() => {
+  vm.reviewMeta = { voucher_number: 'PC26-1' }
+  await vm.startNew()
+  expect(vm.reviewMeta).toBeNull()
+  fill(vm, { reviewMeta: { voucher_number: 'PC26-2' }})
+  vm.clearCatalogs()
+  expect(vm.reviewMeta).toBeNull()
+})
+
+test('bỏ qua lỗi tải số khi mở theo id, vẫn lưu được nháp', async() => {
+  vm.$route.query.id = vm.draft.id
+  request.get.mockRejectedValueOnce(new Error('offline'))
+  vm.install(vm.draft)
+  await vm.$nextTick()
+  expect(request.get).toHaveBeenCalledWith(reviews, expect.any(Object))
+  expect(vm.reviewMeta).toBeNull()
+  expect(vm.error).toBe('')
+  expect(await vm.save()).toBe(true)
+})
+
+test('phản hồi cũ không ghi đè số của phiếu mới hoặc đơn vị mới', async() => {
+  const id = vm.draft.id
+  let finish
+  request.get.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  vm.install({ ...vm.draft, version: 1 })
+  vm.fresh(vouchers[1][0])
+  finish([{ id, voucher_number: 'OLD' }])
+  await vm.$nextTick()
+  expect(vm.reviewMeta).toBeNull()
+  request.get.mockResolvedValueOnce([{ id: vm.draft.id, voucher_number: 'OLD' }])
+  fill(vm.draft, { version: 1 })
+  const pending = vm.loadReviewMeta(vm.draft.id)
+  expect(request.get.mock.calls.filter(([url]) => url === reviews)).toHaveLength(2)
+  voucherContext.mockReturnValue({ mst: 'other' })
+  await pending
+  expect(vm.reviewMeta).toBeNull()
+})

@@ -6,24 +6,20 @@
         <h1>Mua hàng nhập kho</h1>
       </div>
       <div v-if="scopes.length" class="context">
-        <label
-          >Đơn vị kế toán<select :value="mst" @change="switchUnit($event)">
-            <option v-for="u in units" :key="u.mst" :value="u.mst">
-              {{ u.name }} · {{ u.mst }}
-            </option>
-          </select></label
-        >
-        <label
-          >Kỳ kế toán<select :value="period" @change="switchPeriod($event)">
-            <option
-              v-for="p in periods"
-              :key="p.month"
-              :value="p.month.slice(0, 7)"
-            >
-              {{ monthLabel(p.month) }}{{ p.is_open ? '' : ' · Đã khóa' }}
-            </option>
-          </select></label
-        >
+        <label>Đơn vị kế toán<select :value="mst" @change="switchUnit($event)">
+          <option v-for="u in units" :key="u.mst" :value="u.mst">
+            {{ u.name }} · {{ u.mst }}
+          </option>
+        </select></label>
+        <label>Kỳ kế toán<select :value="period" @change="switchPeriod($event)">
+          <option
+            v-for="p in periods"
+            :key="p.month"
+            :value="p.month.slice(0, 7)"
+          >
+            {{ monthLabel(p.month) }}{{ p.is_open ? '' : ' · Đã khóa' }}
+          </option>
+        </select></label>
       </div>
     </header>
     <div v-if="error" role="alert" class="error">
@@ -76,9 +72,9 @@
           <header class="register-head">
             <div>
               <h2>{{ activeTab.label }}</h2>
-              <small v-if="tab !== 'docs'"
-                >Phát sinh từ phiếu nhập đã ghi sổ trong kỳ</small
-              >
+              <small
+                v-if="tab !== 'docs'"
+              >Phát sinh từ phiếu nhập đã ghi sổ trong kỳ</small>
             </div>
             <div class="actions">
               <button class="secondary" @click="refresh">Làm mới</button>
@@ -91,7 +87,7 @@
               type="search"
               placeholder="Tìm số phiếu, hóa đơn, nhà cung cấp"
               aria-label="Tìm chứng từ"
-            />
+            >
             <select v-model="status" aria-label="Trạng thái">
               <option value="">Mọi trạng thái</option>
               <option v-for="c in cards" :key="c.key" :value="c.key">
@@ -103,7 +99,8 @@
             <table v-if="tab === 'docs'">
               <thead>
                 <tr>
-                  <th>Số phiếu</th>
+                  <th>Số chứng từ</th>
+                  <th>STT ghi sổ</th>
                   <th>Ngày hạch toán</th>
                   <th>Nhà cung cấp</th>
                   <th>Hóa đơn</th>
@@ -114,9 +111,10 @@
                 <tr v-for="d in visible" :key="d.id">
                   <td>
                     <button class="source" @click="openDoc(d.id)">
-                      {{ d.code }}
+                      {{ d.voucher_number || 'Chưa cấp' }}
                     </button>
                   </td>
+                  <td>{{ d.stt_gs != null ? d.stt_gs : 'Chưa cấp' }}</td>
                   <td>{{ day(d.body.date) }}</td>
                   <td>{{ partner(d.body.supplier) }}</td>
                   <td>{{ d.body.series }} / {{ d.body.invoice }}</td>
@@ -142,7 +140,7 @@
                 <tr v-for="e in data.entries" :key="e.id + '-' + e.line">
                   <td>
                     <button class="source" @click="openDoc(e.id)">
-                      {{ e.code }}
+                      {{ e.voucher_number || e.code }}
                     </button>
                   </td>
                   <td>{{ e.debit }}</td>
@@ -166,7 +164,7 @@
                 <tr v-for="(s, i) in data.stock" :key="i">
                   <td>
                     <button class="source" @click="openDoc(s.id)">
-                      {{ s.code }}
+                      {{ s.voucher_number || s.code }}
                     </button>
                   </td>
                   <td>{{ s.sku }} · {{ s.name }}</td>
@@ -190,13 +188,13 @@
                   <td>{{ partner(p.supplier) }}</td>
                   <td>
                     <button class="source" @click="openDoc(p.id)">
-                      {{ p.code }}
+                      {{ p.voucher_number || p.code }}
                     </button>
                   </td>
                   <td class="right">{{ money(p.amount) }}</td>
                   <td class="right">{{ money(p.remaining) }}</td>
                   <td><row-action v-if="scope && scope.reviewer && p.remaining>0" icon="el-icon-money" label="Lập thanh toán" @click="beginPayment(p)" />
-                    <span v-for="item in p.payments" :key="item.id">{{ item.header_id }} · {{ money(item.amount) }} </span></td>
+                    <span v-for="item in p.payments" :key="item.id">{{ item.voucher_number || item.header_id }}<template v-if="item.stt_gs != null"> · STT ghi sổ: {{ item.stt_gs }}</template> · {{ money(item.amount) }} </span></td>
                 </tr>
               </tbody>
             </table>
@@ -213,7 +211,7 @@
     </template>
     <el-dialog v-if="payment" :visible="true" title="Thanh toán công nợ qua ngân hàng" @close="payment=null">
       <form @submit.prevent="submitPayment">
-        <p>{{ payment.code }} · Còn phải trả {{ money(payment.remaining) }} VND</p>
+        <p>{{ paymentNumber }} · Còn phải trả {{ money(payment.remaining) }} VND</p>
         <label>Ngày thanh toán<input v-model="payment.date" type="date" required></label>
         <label>Tài khoản ngân hàng<input v-model.trim="payment.bank" required maxlength="10"></label>
         <label>Số tiền<input v-model.number="payment.amount" type="number" required min="1" step="1" :max="payment.remaining"></label>
@@ -232,13 +230,13 @@ const empty = () => ({
   partners: [],
   items: [],
   entries: [],
-  stock: [],
+  stock: []
 })
 const labels = {
   DRAFT: 'Nháp',
   PENDING: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
-  POSTED: 'Đã ghi sổ',
+  POSTED: 'Đã ghi sổ'
 }
 export default {
   name: 'PurchaseWorkspace',
@@ -246,7 +244,7 @@ export default {
   data() {
     return {
       productName: settings.title,
-      payment:null,
+      payment: null,
       scopes: [],
       mst: '',
       period: '',
@@ -266,8 +264,8 @@ export default {
         { key: 'docs', label: 'Chứng từ' },
         { key: 'entries', label: 'Sổ cái' },
         { key: 'stock', label: 'Thẻ kho' },
-        { key: 'payables', label: 'Công nợ' },
-      ],
+        { key: 'payables', label: 'Công nợ' }
+      ]
     }
   },
   computed: {
@@ -299,11 +297,15 @@ export default {
       return this.data.docs.filter(
         (d) =>
           (!this.status || d.status === this.status) &&
-          [d.code, d.body.invoice, this.partner(d.body.supplier)]
+          [d.voucher_number, d.code, d.body.invoice, this.partner(d.body.supplier)]
             .join(' ')
             .toLocaleLowerCase('vi')
             .includes(q)
       )
+    },
+    paymentNumber() {
+      const source = this.data.entries.find(entry => entry.id === this.payment.receipt)
+      return (source && source.voucher_number) || this.payment.code
     },
     payables() {
       const byDoc = new Map()
@@ -313,9 +315,9 @@ export default {
           if (!byDoc.has(e.id)) byDoc.set(e.id, { ...e, amount: 0 })
           byDoc.get(e.id).amount += Number(e.amount)
         })
-      return [...byDoc.values()].map(doc=>{
-        const payments=(this.data.payments || []).filter(p=>p.receipt===doc.id)
-        return {...doc,payments,remaining:doc.amount-payments.reduce((sum,p)=>sum+Number(p.amount),0)}
+      return [...byDoc.values()].map(doc => {
+        const payments = (this.data.payments || []).filter(p => p.receipt === doc.id)
+        return { ...doc, payments, remaining: doc.amount - payments.reduce((sum, p) => sum + Number(p.amount), 0) }
       })
     },
     rowCount() {
@@ -323,9 +325,9 @@ export default {
         docs: this.visible,
         entries: this.data.entries,
         stock: this.data.stock,
-        payables: this.payables,
+        payables: this.payables
       }[this.tab].length
-    },
+    }
   },
   created() {
     this.init()
@@ -354,13 +356,13 @@ export default {
       return p ? p.name : id
     },
     async init() {
-      await this.run(async () => {
+      await this.run(async() => {
         this.scopes = await request.get('/purchases', { localErrors: true })
         this.loaded = true
-        const target=this.$route.query.mst
-        const scope=target?this.scopes.find(s=>s.mst===target):this.scopes[0]
-        if(scope)await this.load(scope.mst,scope.month.slice(0,7))
-        else if(target)this.error='Chưa được phân công kỳ mua hàng ở đơn vị này.'
+        const target = this.$route.query.mst
+        const scope = target ? this.scopes.find(s => s.mst === target) : this.scopes[0]
+        if (scope) await this.load(scope.mst, scope.month.slice(0, 7))
+        else if (target) this.error = 'Chưa được phân công kỳ mua hàng ở đơn vị này.'
       })
     },
     async load(mst, period) {
@@ -406,13 +408,14 @@ export default {
     switchUnit(e) {
       const mst = e.target.value
       e.target.value = this.mst
-      if (this.canLeave())
+      if (this.canLeave()) {
         this.run(() =>
           this.load(
             mst,
             this.scopes.find((s) => s.mst === mst).month.slice(0, 7)
           )
         )
+      }
     },
     switchPeriod(e) {
       const period = e.target.value
@@ -420,15 +423,15 @@ export default {
       if (this.canLeave()) this.run(() => this.load(this.mst, period))
     },
     beginPayment(doc) {
-      this.error=''
-      this.payment={id:crypto.randomUUID(),receipt:doc.id,code:doc.code,remaining:doc.remaining,amount:doc.remaining,bank:'112',date:''}
+      this.error = ''
+      this.payment = { id: crypto.randomUUID(), receipt: doc.id, code: doc.code, remaining: doc.remaining, amount: doc.remaining, bank: '112', date: '' }
     },
     submitPayment() {
-      return this.run(async()=>{
-        const p=this.payment
-        await request.post(this.base+'/'+p.receipt+'/payments',p,{localErrors:true})
-        this.payment=null
-        this.data=await request.get(this.base,{localErrors:true})
+      return this.run(async() => {
+        const p = this.payment
+        await request.post(this.base + '/' + p.receipt + '/payments', p, { localErrors: true })
+        this.payment = null
+        this.data = await request.get(this.base, { localErrors: true })
       })
     },
     create() {
@@ -451,7 +454,7 @@ export default {
       else this.run(() => this.load(this.mst, this.period))
     },
     refresh() {
-      this.run(async () => {
+      this.run(async() => {
         this.scopes = await request.get('/purchases', { localErrors: true })
         if (this.scope) this.data = await request.get(this.base, { localErrors: true })
         else if (this.scopes.length) await this.load(this.scopes[0].mst, this.scopes[0].month.slice(0, 7))
@@ -459,10 +462,10 @@ export default {
       })
     },
     command(cmd) {
-      this.run(async () => {
+      this.run(async() => {
         await request.post(this.base + '/' + this.id, {
           ...cmd,
-          version: this.selected ? this.selected.version : 0,
+          version: this.selected ? this.selected.version : 0
         }, { localErrors: true })
         this.data = await request.get(this.base, { localErrors: true })
         this.$message.success(
@@ -471,12 +474,12 @@ export default {
             SUBMIT: 'Đã gửi duyệt',
             RETURN: 'Đã trả lại',
             APPROVE: 'Đã duyệt',
-            POST: 'Đã ghi sổ',
+            POST: 'Đã ghi sổ'
           }[cmd.action]
         )
       })
-    },
-  },
+    }
+  }
 }
 </script>
 <style lang="scss" src="./purchase.scss"></style>
