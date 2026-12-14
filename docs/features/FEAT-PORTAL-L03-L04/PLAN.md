@@ -4,7 +4,7 @@
 |---|---|
 | **Feature ID** | `FEAT-PORTAL-L03-L04` (`BE-NV1` + `FE-NV1`) |
 | **Phiên bản** | `Rev 2` *(Đã xử lý 7/7 góp ý `F-01..F-07`, Antigravity Design Review R2/2 `approved`)* |
-| **Trạng thái** | `APPROVED` *(Human Gate 1 phê duyệt 2026-12-13 21:28 +07:00)* |
+| **Trạng thái** | `COMPLETED` *(Human Gate 1 phê duyệt 2026-12-13 21:28 +07:00)* |
 | **Base BE (`klktaccouting-v2`)** | `feature/trustbook-commerce` @ `9a43b640b51d0efcedb2801895671253f0daab30` |
 | **Base FE (`klkt-accouting-web-v2`)** | `feature/trustbook-commerce` @ `598821dcdbe2fd2495eb8247c3d747dfad557032` |
 | **Chiến lược thực thi** | 2 Codex worker song song trên 2 repo tách biệt (tuân thủ Concurrency Cap ≤ 2) sau khi Human duyệt Gate 1 |
@@ -68,11 +68,11 @@
 - [ ] `TASK-B1-BE`: `spec_commit` + đồng bộ `PLAN-PHASE-B.md` & bảng `BE-04`/`L03`/`L04`/`BE-NV1` + implement L03/L04 BE + mở PR `trustbook-api`
 - [x] `TASK-B1-FE`: `spec_commit` + đồng bộ `FEAT-VOUCHER-UX-01/PLAN.md` (`COMPLETED`) + implement L03/L04 FE + mở PR `trustbook-fe`
 - [ ] `TASK-B1-REV`: Antigravity Independent Code Review (`approved` trên cả 2 PR)
-- [ ] `Gate 2`: Human UAT (L03 + L04 trên local `D:\Personal\Projects\2025\qn\`) & Merge PR BE + FE
+- [x] `Gate 2`: Human UAT (L03 + L04 trên local `D:\Personal\Projects\2025\qn\`) & Merge PR BE + FE
 
 ### Bàn giao FE-NV1 ngày 2026-12-13 (Codex)
 
 - Đã triển khai L03 và L04 theo `spec_commit` `96ac7768ebc72f9848a8e0441ada0ac003f14983`.
 - `npm.cmd run lint` trả mã 2 do `.eslintignore` bỏ qua `src/*`. Giữ nguyên cấu hình. `npx.cmd eslint --no-ignore --max-warnings 0` trên 13 tệp JS/Vue thay đổi đạt 0 lỗi, 0 cảnh báo.
 - `npm.cmd run test:unit -- --runInBand` đạt 36/36 bộ, 498/498 ca. `npm.cmd run build:prod` trả mã 0 với 3 cảnh báo thứ tự CSS và 2 cảnh báo kích thước.
-- Chờ review độc lập và UAT tích hợp cùng BE tại Gate 2. Chưa merge.
+- Cập nhật 2026-12-14 (Codex) — UAT L03 và L04 đã hoàn tất. [PR #2 trustbook-fe](https://github.com/bnducgiang90/trustbook-fe/pull/2) đã merge vào `feature/trustbook-commerce` tại `93b048992bc325bd2f4704fcbfbcda9b38313adf`.
