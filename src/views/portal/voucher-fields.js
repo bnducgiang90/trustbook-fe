@@ -20,9 +20,9 @@ const stock = [
   ['tenVatTu', 'Tên vật tư'],
   ['dvt', 'ĐVT'],
   ['soLuong', 'Số lượng', 'quantity'],
-  ['soLuongTheoChungTu', 'Số lượng theo chứng từ', 'quantity'],
-  ['donGiaBan', 'Đơn giá', 'quantity'],
-  ['thanhTien', 'Thành tiền', 'money'],
+  ['soLuongTheoChungTu', 'Số lượng theo chứng từ', 'quantity']
+]
+const stockTotals = [
   ['khuyenMai', 'Khuyến mại', 'flag'],
   ['chietKhau', 'Chiết khấu', 'quantity'],
   ['thanhToan', 'Thanh toán', 'money'],
@@ -50,11 +50,14 @@ export const sections = {
   entries: ['Hạch toán', ledger],
   stockIn: [
     'Nhập vật tư',
-    [['tkNhap', 'TK nhập', 'accounts'], ['maKhoNhap', 'Kho nhập', 'warehouses'], ...stock]
+    [['tkNhap', 'TK nhập', 'accounts'], ['maKhoNhap', 'Kho nhập', 'warehouses'], ...stock,
+      ['donGiaBan', 'Đơn giá', 'quantity'], ['thanhTien', 'Thành tiền', 'money'], ...stockTotals]
   ],
   stockOut: [
     'Xuất vật tư',
-    [['tkXuat', 'TK xuất', 'accounts'], ['maKhoXuat', 'Kho xuất', 'warehouses'], ...stock]
+    [['tkXuat', 'TK xuất', 'accounts'], ['maKhoXuat', 'Kho xuất', 'warehouses'], ...stock,
+      ['donGiaVon', 'Đơn giá vốn', 'quantity'], ['thanhTien', 'Thành tiền vốn', 'money'],
+      ['donGiaBan', 'Đơn giá bán', 'quantity'], ['thanhTienBan', 'Thành tiền bán', 'money'], ...stockTotals]
   ],
   invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice('bán')]],
   invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice('mua')]]
@@ -72,7 +75,7 @@ export const headerFields = [
   ['diaChi', 'Địa chỉ'],
   ['dienThoai', 'Điện thoại'],
   ['email', 'Email'],
-  ['soTaiKhoan', 'Số tài khoản'],
+  ['soTaiKhoan', 'Số tài khoản', 'partnerBanks'],
   ['nganHang', 'Ngân hàng', 'bankNames'],
   ['hinhThucTT', 'Hình thức thanh toán', 'payment'],
   ['tenNguoiGiaoDich', 'Người giao dịch', 'contacts'],

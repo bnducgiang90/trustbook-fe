@@ -14,7 +14,7 @@ export function newDraft(kind, year, date = localDate(defaultDate(year))) {
     title: '',
     date,
     details: {
-      schemaVersion: 2,
+      schemaVersion: 3,
       kind,
       year: String(year),
       currency: 'VND',
@@ -37,6 +37,14 @@ export function editDraft(row) {
     data[section] = (data[section] || []).map((line) => ({ ...line, key: line.key || crypto.randomUUID() }))
     if (!data[section].length) data[section].push(blankLine())
   }
+  if (!data.schemaVersion || data.schemaVersion < 3) {
+    for (const line of data.stockOut) {
+      if (line.donGiaBan != null && line.donGiaBan !== '' && line.donGiaVon === undefined && line.thanhTienBan === undefined) {
+        line.donGiaVon = line.donGiaBan
+        delete line.donGiaBan
+      }
+    }
+  }
   for (const line of data.entries) {
     if (!data.schemaVersion && data.currency === 'VND' && /[.]\d*[1-9]/.test(String(line.amount))) { line.originalAmount = String(line.amount) }
     line.amount = line.inputAmount === undefined ? moneyText(line.amount) : line.inputAmount
@@ -53,7 +61,7 @@ export function storedDraft(editor, year) {
   if (defaultPayment(data.kind) === 'TM') data.header.hinhThucTT = 'TM'
   if (data.header.email) data.header.email = data.header.email.trim()
   data.partner = data.header.tenDonVi || ''
-  data.schemaVersion = 2
+  data.schemaVersion = 3
   data.year = String(year)
   data.inputTitle = item.title
   data.inputDate = item.date

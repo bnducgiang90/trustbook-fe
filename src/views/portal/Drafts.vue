@@ -83,7 +83,7 @@
                 <small v-if="cash">{{ data.header.hinhThucTT === 'TM' ? 'Khóa theo phiếu tiền mặt' : 'Phiếu tiền mặt áp dụng hình thức Tiền mặt khi lưu' }}</small>
               </label>
               <div v-else-if="isLookup(f[2])" :key="f[0]" class="lookup-field">
-                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :data-header="f[0]" :aria-label="f[1]" :title="'F2 để tra cứu ' + f[1]" @input="headerInput(f[0])" @keydown="lookupKey($event, data.header, f[0], f[2])"><small v-if="f[0]==='tenNguoiGiaoDich'">{{ data.header.maNguoiGiaoDich }}</small></label>
+                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :data-header="f[0]" :maxlength="{ soTaiKhoan: 50, nganHang: 150 }[f[0]]" :aria-label="f[1]" :title="'F2 để tra cứu ' + f[1]" @input="headerInput(f[0])" @keydown="lookupKey($event, data.header, f[0], f[2])"><small v-if="f[0]==='tenNguoiGiaoDich'">{{ data.header.maNguoiGiaoDich }}</small></label>
                 <button
                   type="button"
                   :aria-label="'Tra cứu ' + f[1]"
@@ -380,7 +380,7 @@ export default {
         details: 'chi tiết tài khoản', customerDetails: 'khách hàng', supplierDetails: 'nhà cung cấp', accountDetails: 'chi tiết tài khoản',
         taxableGoods: 'hàng hóa chịu thuế', itemGroups: 'nhóm vật tư',
         accounts: 'tài khoản', partners: 'đối tác', customers: 'khách hàng', suppliers: 'nhà cung cấp', items: 'vật tư',
-        warehouses: 'kho', bankNames: 'ngân hàng', contacts: 'người giao dịch', currencies: 'tiền tệ'
+        partnerBanks: 'tài khoản ngân hàng đối tác', warehouses: 'kho', bankNames: 'ngân hàng', contacts: 'người giao dịch', currencies: 'tiền tệ'
       },
       leaveDecision: null,
       expired: false,
@@ -433,7 +433,7 @@ export default {
       const currency = this.data.currency.trim().toUpperCase()
       return fields.map(field => {
         const [key, label, type] = field
-        if (type !== 'money' && key !== 'donGiaBan' && key !== 'chietKhau') return field
+        if (type !== 'money' && key !== 'donGiaVon' && key !== 'donGiaBan' && key !== 'chietKhau') return field
         return [key, currency ? label + ' (' + currency + ')' : label, type]
       })
     },
@@ -459,6 +459,10 @@ export default {
       if (!this.lookup) return []
       const { source } = this.lookup
       const all = this.catalogs[this.catalogKey(source)] || []
+      if (source === 'partnerBanks') {
+        const mst = (this.data.header.maSoThue || '').trim()
+        return mst ? all.filter(i => i.partner === mst) : all
+      }
       const { row } = this.lookup
       if (source === 'accountDetails') return this.detailSpec(this.lookup.code).items || []
       if (source === 'customerDetails' || source === 'supplierDetails') {
@@ -624,9 +628,22 @@ export default {
     detailKey(code) { return signature([this.context.owner, this.context.mst, this.context.year, code]) },
     detailSpec(code) {
       if (!code) return { required: false }
-      if (/^131/.test(code)) return { required: true, source: 'customerDetails', value: this.data.header.khachHang }
-      if (/^331/.test(code)) return { required: true, source: 'supplierDetails', value: this.data.header.nhaCungCap }
+      const acct = (this.catalogs.accounts || []).find(a => a.code === code)
+      if (acct && typeof acct.requiresDetail === 'boolean') {
+        if (!acct.requiresDetail) return { required: false }
+        if (acct.detailSource === 'account_detail') {
+          const cached = this.detailsCache[this.detailKey(code)] || { pending: true }
+          return { ...cached, required: true, source: 'accountDetails' }
+        }
+      }
+      const source = acct && acct.requiresDetail === true ? acct.detailSource : null
+      if (source ? source === 'customer' : /^131/.test(code)) return { required: true, source: 'customerDetails', value: this.data.header.khachHang }
+      if (source ? source === 'supplier' : /^331/.test(code)) return { required: true, source: 'supplierDetails', value: this.data.header.nhaCungCap }
       return this.detailsCache[this.detailKey(code)] || { pending: true }
+    },
+    needsDetails(code) {
+      const spec = this.detailSpec(code)
+      return spec.pending || spec.error || spec.source === 'accountDetails'
     },
     ensureDetails(code) {
       const spec = this.detailSpec(code)
@@ -677,7 +694,7 @@ export default {
     },
     syncPartner() {
       for (const row of this.data.entries) {
-        for (const side of ['debit', 'credit']) if (/^(131|331)/.test(row[side])) this.syncAccount(row, side)
+        for (const side of ['debit', 'credit']) if (['customerDetails', 'supplierDetails'].includes(this.detailSpec(row[side]).source)) this.syncAccount(row, side)
       }
       for (const tab of this.invoiceTabs) {
         for (const row of this.data[tab].filter(populated)) this.invoicePartner(row, true)
@@ -703,17 +720,23 @@ export default {
       this.putAuto(row, 'amount', action.value)
     },
     refreshAmounts() {
-      const invoice = this.tabs.includes('invoiceIn') && this.data.invoiceIn[0]
-      const stock = this.tabs.includes('stockIn') ? this.data.stockIn.filter(populated) : []
-      if (stock.length && invoice && populated(invoice) && (!invoice.tienHang || this.isAuto(invoice, 'tienHang'))) {
-        const values = stock.map(r => parseAmount(r.thanhToan || r.thanhTien, this.scale))
-        if (values.every(v => v !== null)) {
-          this.putAuto(invoice, 'tienHang', moneyText(values.reduce((sum, v) => sum.plus(v), Big(0)).toFixed()))
-          this.invoicePartner(invoice)
-          for (const [k, v] of derive('invoiceIn', invoice, this.scale, this.auto)) this.$set(invoice, k, v)
-        }
+      if (this.tabs.includes('invoiceIn') && this.tabs.includes('stockIn')) {
+        this.fillInvoice('invoiceIn', this.data.stockIn.filter(populated).map(r => r.thanhToan || r.thanhTien))
+      }
+      if (this.tabs.includes('invoiceOut') && this.tabs.includes('stockOut')) {
+        const sold = this.data.stockOut.filter(r => populated(r) && r.thanhTienBan != null && String(r.thanhTienBan).trim())
+        this.fillInvoice('invoiceOut', sold.map(r => r.thanhTienBan))
       }
       for (const action of this.invoiceActions()) if (action.type === 'auto') this.applyTax(action)
+    },
+    fillInvoice(tab, amounts) {
+      const invoice = this.data[tab][0]
+      if (!amounts.length || !invoice || !populated(invoice) || (invoice.tienHang && !this.isAuto(invoice, 'tienHang'))) return
+      const values = amounts.map(value => parseAmount(value, this.scale))
+      if (values.some(v => v === null || Big(v).lt(0))) return
+      this.putAuto(invoice, 'tienHang', moneyText(values.reduce((sum, v) => sum.plus(v), Big(0)).toFixed()))
+      this.invoicePartner(invoice)
+      for (const [k, v] of derive(tab, invoice, this.scale, this.auto)) this.$set(invoice, k, v)
     },
     itemFilters(row) { return [row.tkNhap || row.tkXuat, row.maKhoNhap || row.maKhoXuat, row.maNhom] },
     matchesItem(row, item) {
@@ -804,9 +827,10 @@ export default {
       this.paymentManual = !!draft.version
       if (!draft.version) this.changeKind()
       this.baseline = signature(draft)
-      for (const row of this.data.entries) {
-        this.ensureDetails(row.debit)
-        this.ensureDetails(row.credit)
+      if (this.catalogs.accounts) {
+        for (const row of this.data.entries) {
+          for (const code of [row.debit, row.credit]) if (this.needsDetails(code)) this.ensureDetails(code)
+        }
       }
       this.$nextTick(() => { if (this.$refs.transaction) this.$refs.transaction.open = true })
     },
@@ -893,16 +917,20 @@ export default {
       const errors = []
       const add = (tab, rowIndex, fieldKey, message) => {
         const field = tab === 'header' ? null : sections[tab][1].concat(ledgerDetails).find(f => f[0] === fieldKey)
-        const fieldLabel = field ? field[1] : { date: 'Ngày chứng từ', rateInput: 'Tỷ giá', email: 'Email' }[fieldKey]
+        const fieldLabel = field ? field[1] : { date: 'Ngày chứng từ', rateInput: 'Tỷ giá', email: 'Email', soTaiKhoan: 'Số tài khoản', nganHang: 'Ngân hàng' }[fieldKey]
         errors.push({ tab, rowIndex, fieldKey, fieldLabel, message, elementRef: tab === 'header' ? fieldKey : [tab, rowIndex, fieldKey].join('-') })
       }
       if (!this.validDate || this.validDate.slice(0, 4) !== this.context.year) add('header', 0, 'date', 'Nhập ngày hợp lệ trong năm làm việc')
       if (this.foreign && !this.rateValue) add('header', 0, 'rateInput', 'Tỷ giá phải lớn hơn 0')
       const email = (this.data.header.email || '').trim()
       if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) add('header', 0, 'email', 'Email không hợp lệ')
+      for (const [key, max] of [['soTaiKhoan', 50], ['nganHang', 150]]) {
+        if ((this.data.header[key] || '').length > max) add('header', 0, key, 'Tối đa ' + max + ' ký tự')
+      }
       const codes = new Set()
       for (const row of this.data.entries) for (const side of ['debit', 'credit']) if (row[side]) codes.add(row[side])
-      const jobs = [this.fetchCatalog('accounts', true), ...Array.from(codes, this.ensureDetails)]
+      await this.fetchCatalog('accounts', true)
+      const jobs = Array.from(codes).filter(this.needsDetails).map(this.ensureDetails)
       if (this.tabs.some(tab => tab.startsWith('stock') && this.data[tab].some(populated))) jobs.push(this.fetchCatalog('items', true))
       await Promise.all(jobs)
       if (!this.entryCount) add('entries', 0, 'debit', 'Cần ít nhất một dòng hạch toán')
@@ -934,9 +962,18 @@ export default {
             else if (this.catalogs.items && !this.catalogs.items.some(item => item.code === row.maVatTu && item.warehouse === row[warehouse] && (item.category || '') === (row.maNhom || ''))) issue('maVatTu', 'Mã vật tư không khớp kho và nhóm')
             const qty = parseAmount(row.soLuong, 8)
             if (!qty || !Big(qty).gt(0)) issue('soLuong', 'Số lượng phải lớn hơn 0')
-            const total = parseAmount(row.thanhTien, this.scale)
-            const price = parseAmount(row.donGiaBan, 8)
-            if (total ? Big(total).lt(0) : !qty || !price || Big(price).lt(0)) issue('thanhTien', 'Nhập thành tiền không âm hoặc đơn giá')
+            const link = row.dongHachToan == null ? '' : String(row.dongHachToan).trim()
+            if (link && (!/^\d+$/.test(link) || Number(link) < 1 || Number(link) > this.entryCount)) issue('dongHachToan', 'Chọn dòng hạch toán hợp lệ')
+            if (tab === 'stockIn') {
+              const total = parseAmount(row.thanhTien, this.scale)
+              const price = parseAmount(row.donGiaBan, 8)
+              if (total ? Big(total).lt(0) : !qty || !price || Big(price).lt(0)) issue('thanhTien', 'Nhập thành tiền không âm hoặc đơn giá')
+            } else {
+              for (const key of ['donGiaVon', 'donGiaBan', 'thanhTien', 'thanhTienBan']) {
+                const value = parseAmount(row[key], key.startsWith('donGia') ? 8 : this.scale)
+                if (value !== null && Big(value).lt(0)) issue(key, 'Số tiền không được âm')
+              }
+            }
           } else if (tab.startsWith('invoice')) {
             for (const key of ['soHoaDon', 'ngayHoaDon', 'maSoThue']) {
               if (missing(key) || (key === 'ngayHoaDon' && !isoDate(row[key]))) issue(key, 'Cần thông tin hóa đơn hợp lệ để ghi sổ. Có thể lưu nháp chờ phát hành.')
@@ -1060,6 +1097,8 @@ export default {
         }
         if (!this.sameContext()) return false
         this.lastAttempt = null
+        const header = snapshot.details.header
+        if (header.maSoThue && header.soTaiKhoan && this.catalogs.partner_banks) this.$delete(this.catalogs, 'partner_banks')
         snapshot.version = saved.version
         snapshot.details.savedAt = saved.details.savedAt
         editing.version = saved.version
@@ -1330,6 +1369,7 @@ export default {
       if (result.error) this.lookupError = 'Chưa tải được chi tiết tài khoản.'
     },
     catalogKey(source) {
+      if (source === 'partnerBanks') return 'partner_banks'
       if (source === 'itemGroups') return 'items'
       return ['customers', 'suppliers', 'customerDetails', 'supplierDetails'].includes(source) ? 'partners' : source
     },
@@ -1356,7 +1396,7 @@ export default {
           items = banks.map(([code, name]) => ({ code, name }))
         } else if (source === 'accounts') {
           const r = await request.get('/dm/accounts', { localErrors: true, preserveEditor: true })
-          items = r.items.map((a) => ({ code: a.sohieutk, name: a.ten_tk, active: a.trang_thai === 1 }))
+          items = r.items.map((a) => ({ code: a.sohieutk, name: a.ten_tk, active: a.trang_thai === 1, requiresDetail: a.requires_detail, detailSource: a.detail_source }))
         } else {
           let page = 1
           let total
@@ -1373,6 +1413,7 @@ export default {
           } while (items.length < total)
         }
         if (cache !== this.catalogs || !this.sameContext()) return
+        if (source === 'partner_banks') items = items.map(a => ({ ...a, hint: (a.is_default === 'true' ? 'Mặc định · ' : '') + 'MST ' + a.partner }))
         if (source === 'items') items = yearItems(items, this.context.year)
         this.$set(
           this.catalogs,
@@ -1380,7 +1421,7 @@ export default {
           Object.freeze(
             (source === 'currencies' && !items.some(c => c.code === 'VND') ? [{ code: 'VND', name: 'Đồng Việt Nam' }, ...items] : items).map((a) => ({
               ...a,
-              hint: source === 'items' ? [a.warehouse, a.category, a.account, a.unit].filter(Boolean).join(' · ') : a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
+              hint: source === 'items' ? [a.warehouse, a.category, a.account, a.unit].filter(Boolean).join(' · ') : a.hint || a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
               matchCode: fold(a.code),
               match: fold([a.code, a.name, a.unit, a.kind, a.partner, a.warehouse, a.category, a.account].join(' '))
             }))
@@ -1420,6 +1461,9 @@ export default {
         if (partner && (row === this.data || row === this.data.header)) {
           if (row === this.data) this.$set(row, key, item.name || item.code)
           this.fillPartner(item, { customers: 'customer', suppliers: 'supplier' }[source])
+        } else if (source === 'partnerBanks') {
+          this.$set(row, 'soTaiKhoan', item.code)
+          this.$set(row, 'nganHang', item.name || '')
         } else if (source === 'contacts') {
           this.$set(row, 'maNguoiGiaoDich', item.code || '')
           this.$set(row, 'tenNguoiGiaoDich', item.name || '')

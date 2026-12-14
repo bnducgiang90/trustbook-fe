@@ -110,9 +110,13 @@ export function derive(section, row, scale, auto) {
   }
   if (section === 'stockIn' || section === 'stockOut') {
     const qty = amount(view, 'soLuong', 8)
-    const price = amount(view, 'donGiaBan', 8)
+    const outgoing = section === 'stockOut'
+    const price = amount(view, outgoing ? 'donGiaVon' : 'donGiaBan', 8)
     if (qty !== null && price !== null) put('thanhTien', qty.times(price))
-    const total = amount(view, 'thanhTien', scale)
+    const sale = outgoing ? amount(view, 'donGiaBan', 8) : null
+    if (qty !== null && sale !== null) put('thanhTienBan', qty.times(sale))
+    const sold = outgoing && view.thanhTienBan != null && String(view.thanhTienBan).trim()
+    const total = amount(view, sold ? 'thanhTienBan' : 'thanhTien', scale)
     if (total !== null) put('thanhToan', total.minus(amount(view, 'chietKhau', 8) || 0))
   }
   if (section === 'invoiceIn' || section === 'invoiceOut') {
