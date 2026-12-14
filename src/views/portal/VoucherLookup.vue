@@ -17,6 +17,8 @@
         type="search"
         autocomplete="off"
       ></label>
+      <p v-if="filterNote">{{ filterNote }}</p>
+      <button v-if="canShowAll" type="button" @click="$emit('show-all')">Xem tất cả vật tư trong đơn vị</button>
       <p aria-live="polite">{{ busy ? 'Đang tải danh mục…' : error || results.length + ' kết quả' }}</p>
       <button v-if="error" type="button" @click="$emit('retry')">Thử lại</button>
       <div class="lookup-results" role="listbox" :aria-label="label">
@@ -48,8 +50,9 @@
 <script>
 import { fold } from './voucher-fields'
 export default {
-  props: { label: String, items: Array, busy: Boolean, error: String },
-  data: () => ({ term: '', index: 0 }),
+  props: { label: { type: String, required: true }, items: { type: Array, required: true }, busy: Boolean, error: { type: String, default: '' },
+    initialTerm: { type: String, default: '' }, filterNote: { type: String, default: '' }, canShowAll: Boolean },
+  data() { return { term: this.initialTerm, index: 0 } },
   computed: {
     results() {
       const text = fold(this.term)
@@ -76,6 +79,7 @@ export default {
     }
   },
   watch: {
+    items() { this.index = 0 },
     term() {
       this.index = 0
     }

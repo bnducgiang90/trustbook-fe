@@ -1,5 +1,5 @@
-import { isoDate, parseAmount, voucherSections, fold } from '@/views/portal/voucher-fields'
-import { editDraft, sameWrite, storedDraft } from '@/views/portal/voucher-draft'
+import { partnerRole, yearItems, resolvePaymentCode, isoDate, parseAmount, voucherSections, fold } from '@/views/portal/voucher-fields'
+import { newDraft, editDraft, sameWrite, storedDraft } from '@/views/portal/voucher-draft'
 import { vouchers } from '@/views/portal/catalog'
 import { unpack } from '@/views/portal/work'
 
@@ -7,7 +7,21 @@ jest.mock('@/utils/request', () => ({}))
 
 describe('Nhập chứng từ', () => {
   beforeAll(() => {
-    Object.defineProperty(window, 'crypto', { configurable: true, value: { randomUUID: () => 'line-test' } })
+    Object.defineProperty(window, 'crypto', { configurable: true, value: { randomUUID: () => 'line-test' }})
+  })
+  test.each([undefined, 1, 2, 3])('stockOut migration for version %s', schemaVersion => {
+    const draft = newDraft(vouchers[3][0], '2026')
+    expect(draft.details.schemaVersion).toBe(3)
+    const saved = storedDraft(draft, '2026')
+    expect(saved.details.schemaVersion).toBe(3)
+    saved.details.schemaVersion = schemaVersion
+    saved.details.stockOut = [{ donGiaBan: '10' }, { donGiaBan: '8', thanhTienBan: '16' }, { donGiaBan: '9', donGiaVon: '4' }]
+    const rows = editDraft(saved).details.stockOut
+    expect(rows[0].donGiaBan).toBe(schemaVersion === 3 ? '10' : undefined)
+    expect(rows[0].donGiaVon).toBe(schemaVersion === 3 ? undefined : '10')
+    expect(rows[1].donGiaBan).toBe('8')
+    expect(rows[2].donGiaVon).toBe('4')
+    expect(saved.details.stockOut[0].donGiaBan).toBe('10')
   })
   test.each([
     ['1.234', 0, '1234'],
@@ -19,13 +33,27 @@ describe('Nhập chứng từ', () => {
     ['0', 0, '0'],
     ['90.071.992.547.409.931', 0, '90071992547409931']
   ])('số %s với %i chữ số lẻ', (text, scale, result) => expect(parseAmount(text, scale)).toBe(result))
+  test('mặc định, nháp tiền mặt và vật tư theo năm', () => {
+    expect(partnerRole(vouchers[4][0])).toBe('both')
+    expect(newDraft(vouchers[2][0], '2026').details.header.hinhThucTT).toBe('CK')
+    expect(resolvePaymentCode('CK', [{ code: 'ck' }])).toBe('ck')
+    const draft = newDraft(vouchers[1][0], '2026')
+    draft.details.partner = 'Cũ'
+    draft.details.header.hinhThucTT = 'CK'
+    expect(editDraft(draft).details.header.tenDonVi).toBe('Cũ')
+    expect(storedDraft(draft, '2026').details.header.hinhThucTT).toBe('TM')
+    expect(draft.details.header.hinhThucTT).toBe('CK')
+    const rows = [{ code: 'a', year: 2025 }, { code: 'a', year: 2026 }, { code: 'a', year: 2026 }, { code: 'b', year: 2025 }]
+    expect(yearItems(rows, '2026')).toEqual([rows[1]])
+    expect(yearItems(rows, '2027')).toHaveLength(2)
+  })
   test('ngày Việt Nam và năm nhuận', () => {
     expect(isoDate('29022024')).toBe('2024-02-29')
     expect(isoDate('29/02/2026')).toBe(null)
   })
   test('mỗi phiếu có hạch toán và các tab nghiệp vụ', () => {
     expect(vouchers).toHaveLength(10)
-    for (const [name] of vouchers.slice(7)) expect(voucherSections(name)).toEqual(['entries','assets'])
+    for (const [name] of vouchers.slice(7)) expect(voucherSections(name)).toEqual(['entries', 'assets'])
     expect(voucherSections(vouchers[1][0])).toEqual(['entries', 'stockIn', 'invoiceIn'])
     expect(voucherSections(vouchers[6][0])).toEqual(['entries', 'stockIn', 'stockOut'])
     expect(fold('Đầu tư')).toBe('dau tu')
@@ -39,10 +67,10 @@ describe('Nhập chứng từ', () => {
     expect(voucherSections(draft.details.kind)).toEqual(['entries', 'stockIn', 'invoiceIn'])
   })
   test('số tiền lẻ của nháp VND cũ vẫn giữ nguyên khi bổ sung diễn giải', () => {
-    const editor = editDraft({id:'old',version:1,title:'Cũ',date:'2026-06-01',
-      details:{kind:vouchers[0][0],entries:[{amount:'123.45'}]}})
+    const editor = editDraft({ id: 'old', version: 1, title: 'Cũ', date: '2026-06-01',
+      details: { kind: vouchers[0][0], entries: [{ amount: '123.45' }] }})
     editor.title = 'Đã bổ sung'
-    expect(storedDraft(editor,'2026').details.entries[0].amount).toBe('123.45')
+    expect(storedDraft(editor, '2026').details.entries[0].amount).toBe('123.45')
   })
   test('mở nháp cũ, giữ nguồn hóa đơn và bản nhập dở khi lưu lại', () => {
     const item = {

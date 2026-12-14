@@ -110,6 +110,7 @@
   </main>
 </template>
 <script>
+import { verifyUnitEntry } from '@/utils/unit-switch'
 import request from '@/utils/request'
 import { setUnit, unassigned } from '@/utils/work-unit'
 import { money, quote, solutions } from './offers'
@@ -384,7 +385,10 @@ export default {
         await this.$router.replace('/portal/service'); await this.load()
       })
     },
-    openBook(u) {
+    async openBook(u) {
+      const result = await verifyUnitEntry(u.mst)
+      if (result.units) this.books = result.units
+      if (!result.ok) return this.$message.warning(result.reason)
       setUnit(u.mst, Number(u.opened.slice(0, 4)))
       if (u.mode === 'household') return this.$router.push({ path: '/portal/thu-chi/' + u.mst, query: { day: u.opened }})
       window.location.hash = '/dashboard'; window.location.reload()

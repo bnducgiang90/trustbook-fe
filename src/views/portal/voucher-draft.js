@@ -1,5 +1,5 @@
 import { dateToday } from './work'
-import { blankLine, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
+import { defaultPayment, blankLine, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
 
 export function defaultDate(year) {
   const today = dateToday()
@@ -14,12 +14,12 @@ export function newDraft(kind, year, date = localDate(defaultDate(year))) {
     title: '',
     date,
     details: {
-      schemaVersion: 2,
+      schemaVersion: 3,
       kind,
       year: String(year),
       currency: 'VND',
       partner: '',
-      header: { hienSoChungTu: true },
+      header: { hienSoChungTu: true, hinhThucTT: defaultPayment(kind) },
       ...tables
     }
   }
@@ -30,14 +30,23 @@ export function editDraft(row) {
   item.title = data.inputTitle === undefined ? item.title : data.inputTitle
   item.date = data.inputDate === undefined ? localDate(item.date) : data.inputDate
   data.currency = data.currency || (data.invoice && data.invoice.currency) || 'VND'
-  data.header = data.header || {}
+  data.header = { hienSoChungTu: true, ...data.header }
+  data.header.tenDonVi = data.header.tenDonVi || data.partner || ''
+  data.partner = data.header.tenDonVi
   for (const section of Object.keys(sections)) {
     data[section] = (data[section] || []).map((line) => ({ ...line, key: line.key || crypto.randomUUID() }))
     if (!data[section].length) data[section].push(blankLine())
   }
+  if (!data.schemaVersion || data.schemaVersion < 3) {
+    for (const line of data.stockOut) {
+      if (line.donGiaBan != null && line.donGiaBan !== '' && line.donGiaVon === undefined && line.thanhTienBan === undefined) {
+        line.donGiaVon = line.donGiaBan
+        delete line.donGiaBan
+      }
+    }
+  }
   for (const line of data.entries) {
-    if (!data.schemaVersion && data.currency === 'VND' && /[.]\d*[1-9]/.test(String(line.amount)))
-      line.originalAmount = String(line.amount)
+    if (!data.schemaVersion && data.currency === 'VND' && /[.]\d*[1-9]/.test(String(line.amount))) { line.originalAmount = String(line.amount) }
     line.amount = line.inputAmount === undefined ? moneyText(line.amount) : line.inputAmount
   }
   return item
@@ -45,7 +54,14 @@ export function editDraft(row) {
 export function storedDraft(editor, year) {
   const item = JSON.parse(JSON.stringify(editor))
   const data = item.details
-  data.schemaVersion = 2
+  for (const key of ['owner', 'mst', 'voucherNumber', 'bookNumber', 'stt_gs']) {
+    delete data[key]
+    delete data.header[key]
+  }
+  if (defaultPayment(data.kind) === 'TM') data.header.hinhThucTT = 'TM'
+  if (data.header.email) data.header.email = data.header.email.trim()
+  data.partner = data.header.tenDonVi || ''
+  data.schemaVersion = 3
   data.year = String(year)
   data.inputTitle = item.title
   data.inputDate = item.date

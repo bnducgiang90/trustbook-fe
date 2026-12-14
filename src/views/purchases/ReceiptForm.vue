@@ -5,66 +5,63 @@
         <button class="back" @click="$emit('close')">
           ← Danh sách chứng từ
         </button>
-        <h2>{{ doc ? doc.code : 'Lập phiếu nhập kho' }}</h2>
+        <h2>{{ doc ? (doc.voucher_number || 'Phiếu nhập kho (chưa cấp số)') : 'Lập phiếu nhập kho' }}</h2>
+        <p>
+          Số chứng từ: {{ doc && doc.voucher_number ? doc.voucher_number : 'Chưa cấp (cấp khi duyệt)' }}
+          · STT ghi sổ: {{ doc && doc.stt_gs != null ? doc.stt_gs : 'Chưa cấp (cấp khi ghi sổ)' }}
+        </p>
       </div>
       <span :class="['status', status]">{{ labels[status] }}</span>
     </header>
     <form @submit.prevent="save">
       <div class="receipt-fields">
-        <label
-          >Nhà cung cấp<select
-            v-model="form.supplier"
-            :disabled="!editable"
-            required
-          >
-            <option value="" disabled>Chọn nhà cung cấp</option>
-            <option v-for="p in partners" :key="p.id" :value="p.id">
-              {{ p.name }}
-            </option>
-            <option
-              v-if="
-                form.supplier && !partners.some((p) => p.id === form.supplier)
-              "
-              :value="form.supplier"
-            >
-              {{ form.supplier }}
-            </option>
-          </select></label
+        <label>Nhà cung cấp<select
+          v-model="form.supplier"
+          :disabled="!editable"
+          required
         >
-        <label
-          >Ngày hạch toán<input
-            v-model="form.date"
-            type="date"
-            :disabled="!editable"
-            required
-        /></label>
-        <label
-          >Ký hiệu hóa đơn<input
-            v-model.trim="form.series"
-            maxlength="20"
-            :disabled="!editable"
-            required
-        /></label>
-        <label
-          >Số hóa đơn<input
-            v-model.trim="form.invoice"
-            maxlength="15"
-            :disabled="!editable"
-            required
-        /></label>
-        <label
-          >Ngày hóa đơn<input
-            v-model="form.invoiceDate"
-            type="date"
-            :disabled="!editable"
-            required
-        /></label>
-        <label
-          >Diễn giải<input
-            v-model.trim="form.note"
-            maxlength="150"
-            :disabled="!editable"
-        /></label>
+          <option value="" disabled>Chọn nhà cung cấp</option>
+          <option v-for="p in partners" :key="p.id" :value="p.id">
+            {{ p.name }}
+          </option>
+          <option
+            v-if="
+              form.supplier && !partners.some((p) => p.id === form.supplier)
+            "
+            :value="form.supplier"
+          >
+            {{ form.supplier }}
+          </option>
+        </select></label>
+        <label>Ngày hạch toán<input
+          v-model="form.date"
+          type="date"
+          :disabled="!editable"
+          required
+        ></label>
+        <label>Ký hiệu hóa đơn<input
+          v-model.trim="form.series"
+          maxlength="20"
+          :disabled="!editable"
+          required
+        ></label>
+        <label>Số hóa đơn<input
+          v-model.trim="form.invoice"
+          maxlength="15"
+          :disabled="!editable"
+          required
+        ></label>
+        <label>Ngày hóa đơn<input
+          v-model="form.invoiceDate"
+          type="date"
+          :disabled="!editable"
+          required
+        ></label>
+        <label>Diễn giải<input
+          v-model.trim="form.note"
+          maxlength="150"
+          :disabled="!editable"
+        ></label>
       </div>
       <h3>Hàng nhập kho</h3>
       <div class="scroll">
@@ -101,7 +98,7 @@
                   <option
                     v-if="
                       line.sku &&
-                      !items.some((i) => itemKey(i) === itemKey(line))
+                        !items.some((i) => itemKey(i) === itemKey(line))
                     "
                     :value="itemKey(line)"
                   >
@@ -118,7 +115,7 @@
                   :disabled="!editable"
                   required
                   aria-label="Số lượng"
-                />
+                >
               </td>
               <td>
                 <input
@@ -129,7 +126,7 @@
                   :disabled="!editable"
                   required
                   aria-label="Đơn giá (VND)"
-                />
+                >
               </td>
               <td>
                 <input
@@ -141,7 +138,7 @@
                   :disabled="!editable"
                   required
                   aria-label="Thuế suất"
-                />
+                >
               </td>
               <td class="right">{{ money(net(line)) }}</td>
               <td>
@@ -169,13 +166,7 @@
         ＋ Thêm dòng hàng
       </button>
       <div class="totals">
-        <span
-          >Tiền hàng (VND) <b>{{ money(totals.net) }}</b></span
-        ><span
-          >Thuế GTGT (VND) <b>{{ money(totals.tax) }}</b></span
-        ><strong
-          >Phải trả NCC (VND) <b>{{ money(totals.net + totals.tax) }}</b></strong
-        >
+        <span>Tiền hàng (VND) <b>{{ money(totals.net) }}</b></span><span>Thuế GTGT (VND) <b>{{ money(totals.tax) }}</b></span><strong>Phải trả NCC (VND) <b>{{ money(totals.net + totals.tax) }}</b></strong>
       </div>
       <div v-if="open" class="actions">
         <button v-if="editable" type="submit" class="secondary">
@@ -212,9 +203,7 @@
         </button>
       </div>
       <div v-if="returning" class="return-box">
-        <label
-          >Lý do trả lại<input v-model.trim="reason" maxlength="500" /></label
-        ><button
+        <label>Lý do trả lại<input v-model.trim="reason" maxlength="500"></label><button
           type="button"
           class="secondary"
           :disabled="!reason"
@@ -240,7 +229,7 @@ const labels = {
   DRAFT: 'Nháp',
   PENDING: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
-  POSTED: 'Đã ghi sổ',
+  POSTED: 'Đã ghi sổ'
 }
 export default {
   props: {
@@ -249,7 +238,7 @@ export default {
     partners: { type: Array, required: true },
     period: { type: String, required: true },
     reviewer: Boolean,
-    open: Boolean,
+    open: Boolean
   },
   data() {
     const now = new Date()
@@ -261,14 +250,14 @@ export default {
     const form = this.doc
       ? JSON.parse(JSON.stringify(this.doc.body))
       : {
-          date: today,
-          invoiceDate: today,
-          supplier: '',
-          series: '',
-          invoice: '',
-          note: '',
-          lines: [this.blank()],
-        }
+        date: today,
+        invoiceDate: today,
+        supplier: '',
+        series: '',
+        invoice: '',
+        note: '',
+        lines: [this.blank()]
+      }
     form.lines.forEach((l) => {
       l.key = l.key || this.key()
     })
@@ -283,8 +272,8 @@ export default {
         SUBMIT: 'Gửi duyệt',
         APPROVE: 'Duyệt',
         RETURN: 'Trả lại',
-        POST: 'Ghi sổ',
-      },
+        POST: 'Ghi sổ'
+      }
     }
   },
   computed: {
@@ -313,7 +302,7 @@ export default {
         },
         { net: 0, tax: 0 }
       )
-    },
+    }
   },
   methods: {
     money(n) {
@@ -338,7 +327,7 @@ export default {
         account: '',
         qty: 1,
         price: '',
-        vat: 0,
+        vat: 0
       }
     },
     itemKey(i) {
@@ -362,11 +351,11 @@ export default {
           account,
           qty,
           price,
-          vat,
+          vat
         })
       )
-      this.$emit('command', { action: 'SAVE', draft: { ...this.form, lines } })
-    },
-  },
+      this.$emit('command', { action: 'SAVE', draft: { ...this.form, lines }})
+    }
+  }
 }
 </script>

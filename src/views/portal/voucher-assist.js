@@ -77,10 +77,9 @@ export function expandAmount(input, scale) {
 
 // Tax rate written as "10", "10%", "8 %", "0,5"; "KCT", "KKKNT" and empty mean no tax.
 export function taxRate(input) {
-  const s = String(input == null ? '' : input).trim().replace('%', '').trim()
-  if (!s || /^k/i.test(s)) return Big(0)
-  const v = number(s)
-  return v === null ? null : v
+  const s = String(input == null ? '' : input).trim()
+  if (!s || /^(KCT|KKKNT)$/i.test(s)) return Big(0)
+  return /^\d+(?:[.,]\d+)?\s*%?$/.test(s) ? Big(s.replace(/[\s%]/g, '').replace(',', '.')) : null
 }
 
 function amount(row, key, scale) {
@@ -111,16 +110,20 @@ export function derive(section, row, scale, auto) {
   }
   if (section === 'stockIn' || section === 'stockOut') {
     const qty = amount(view, 'soLuong', 8)
-    const price = amount(view, 'donGiaBan', 8)
+    const outgoing = section === 'stockOut'
+    const price = amount(view, outgoing ? 'donGiaVon' : 'donGiaBan', 8)
     if (qty !== null && price !== null) put('thanhTien', qty.times(price))
-    const total = amount(view, 'thanhTien', scale)
+    const sale = outgoing ? amount(view, 'donGiaBan', 8) : null
+    if (qty !== null && sale !== null) put('thanhTienBan', qty.times(sale))
+    const sold = outgoing && view.thanhTienBan != null && String(view.thanhTienBan).trim()
+    const total = amount(view, sold ? 'thanhTienBan' : 'thanhTien', scale)
     if (total !== null) put('thanhToan', total.minus(amount(view, 'chietKhau', 8) || 0))
   }
   if (section === 'invoiceIn' || section === 'invoiceOut') {
     const goods = amount(view, 'tienHang', scale)
     const rate = taxRate(view.thueSuat)
-    if (goods !== null && rate !== null) {
-      put('tienThue', goods.times(rate).div(100))
+    if (goods !== null) {
+      if (rate !== null) put('tienThue', goods.times(rate).div(100))
       const tax = amount(view, 'tienThue', scale)
       if (tax !== null) put('tongTien', goods.plus(tax))
     }
@@ -165,7 +168,12 @@ export function purchaseGap(data, scale) {
   }
   for (const row of invoices) {
     const v = amount(row, 'tienThue', scale)
-    if (v !== null) expected = expected.plus(v)
+    if (!stock.length) {
+      const total = amount(row, 'tongTien', scale)
+      const goods = amount(row, 'tienHang', scale)
+      if (!total && !goods) return null
+      expected = expected.plus(total || goods.plus(v || 0))
+    } else if (v !== null) expected = expected.plus(v)
   }
   let booked = Big(0)
   for (const row of entries) {
@@ -175,4 +183,52 @@ export function purchaseGap(data, scale) {
   }
   const gap = booked.minus(expected)
   return gap.eq(0) ? '' : moneyText(gap.toFixed())
+}
+
+export function serializeTaxRate(raw) {
+  const text = String(raw == null ? '' : raw).trim()
+  if (!text || /^(KCT|KKKNT)$/i.test(text)) return ''
+  const rate = taxRate(text)
+  if (!rate) throw new Error('Thuế suất không hợp lệ')
+  return rate.toFixed()
+}
+
+export function taxDiff(row, scale) {
+  const rate = taxRate(row.thueSuat)
+  const goods = amount(row, 'tienHang', scale)
+  const tax = amount(row, 'tienThue', scale)
+  if (!String(row.thueSuat || '').trim() || !rate || !goods || !tax) return ''
+  const diff = tax.minus(round(goods.times(rate).div(100), scale))
+  return diff.eq(0) ? '' : moneyText(diff.toFixed())
+}
+
+// Return actions instead of mutating ledger rows during render.
+export function syncTaxEntry(data, invoiceTab, scale, auto) {
+  const incoming = invoiceTab === 'invoiceIn'
+  const side = incoming ? 'debit' : 'credit'
+  const opposite = incoming ? 'credit' : 'debit'
+  const totals = new Map()
+  for (const row of (data[invoiceTab] || []).filter(populated)) {
+    const code = incoming ? row.tkThueDauVao || '1331' : row.tkThueDauRa || '33311'
+    const tax = amount(row, 'tienThue', scale)
+    if (tax) totals.set(code, (totals.get(code) || Big(0)).plus(tax))
+  }
+  const actions = []
+  for (const [code, total] of totals) {
+    const rows = data.entries.filter(r => r[side] === code)
+    const value = moneyText(total.toFixed())
+    if (!rows.length) {
+      if (total.gt(0)) actions.push({ type: 'add', code, value, side, opposite, account: (data.entries.find(populated) || {})[opposite] || '' })
+      continue
+    }
+    const sum = rows.reduce((acc, row) => acc.plus(lineAmount(row, scale) || 0), Big(0))
+    const row = rows[0]
+    if (sum.eq(total) && rows.every(r => lineAmount(r, scale) !== null)) continue
+    if (rows.length > 1) actions.push({ type: 'warn', code, value })
+    else {
+      const automatic = !row.amount || (auto.get(row.key) || {}).amount === row.amount
+      actions.push({ type: automatic ? 'auto' : 'update', code, value, row })
+    }
+  }
+  return actions
 }

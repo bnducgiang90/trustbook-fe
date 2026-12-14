@@ -34,6 +34,8 @@
       <div class="form-row">
         <div class="form-label">Điện thoại:</div>
         <div class="form-value">{{ customerData.dien_thoai || '-' }}</div>
+        <div class="form-label">Email:</div>
+        <div class="form-value">{{ customerData.email || '-' }}</div>
       </div>
 
       <!-- Thông tin tài chính -->
@@ -49,6 +51,13 @@
         <div class="form-value">{{ customerData.tai_khoan || '-' }}</div>
         <div class="form-label">Ngân hàng:</div>
         <div class="form-value">{{ customerData.ngan_hang || '-' }}</div>
+      </div>
+      <div class="form-row">
+        <div class="form-label">Tài khoản ngân hàng bổ sung:</div>
+        <div class="form-value" style="grid-column: span 3;">
+          <div v-for="bank in additionalBanks" :key="bank.code">{{ bank.code }} {{ bank.name }}</div>
+          <span v-if="!additionalBanks.length">-</span>
+        </div>
       </div>
       <div class="form-row">
         <div class="form-label">Cấp:</div>
@@ -101,6 +110,9 @@
 
 <script>
 import { formatVndAmount } from '@/utils/amount'
+import service from '@/utils/request'
+const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API
+
 export default {
   name: 'CustomerDetail',
   props: {
@@ -113,34 +125,60 @@ export default {
       default: () => ({})
     }
   },
+  data() {
+    return { additionalBanks: [] }
+  },
   computed: {
+    partner() { return this.visible && this.customerData },
     dialogVisible: {
       get() {
-        return this.visible;
+        return this.visible
       },
       set(val) {
-        this.$emit('update:visible', val);
+        this.$emit('update:visible', val)
+      }
+    }
+  },
+  watch: {
+    partner: {
+      immediate: true,
+      async handler(row) {
+        this.additionalBanks = []
+        const ref = row && (row.mst_kh_ncc || '').trim()
+        if (!ref) return
+        try {
+          const result = await service.get(baseUrl + '/portal/partner_banks', {
+            params: { ref, size: 500 }, localErrors: true
+          })
+          if (this.partner !== row) return
+          const primary = (row.tai_khoan || '').trim()
+          this.additionalBanks = result.rows.filter(b => (!b.partner || b.partner === ref) && b.code.trim() !== primary)
+        } catch (error) {
+          if (this.partner !== row) return
+          const data = error.response && error.response.data
+          this.$message.error((data && (data.errorMessage || data.message)) || 'Không tải được tài khoản ngân hàng')
+        }
       }
     }
   },
   methods: {
     formatNumber(value) {
-      if (value === null || value === undefined) return '-';
-      return new Intl.NumberFormat('vi-VN').format(value);
+      if (value === null || value === undefined) return '-'
+      return new Intl.NumberFormat('vi-VN').format(value)
     },
     formatCurrency(value) {
-      if (value === null || value === undefined) return '-';
-      return formatVndAmount(value);
+      if (value === null || value === undefined) return '-'
+      return formatVndAmount(value)
     },
     handleClose() {
-      this.$emit('close');
+      this.$emit('close')
     }
   }
-};
+}
 </script>
 
 <style scoped>
 .dialog-footer {
   text-align: right;
 }
-</style> 
+</style>
