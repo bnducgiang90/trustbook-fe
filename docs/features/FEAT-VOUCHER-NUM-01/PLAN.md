@@ -64,6 +64,13 @@
 
 - [x] `TASK-B2-00`: Design Review Antigravity (`approved`) & Human Gate 1 phê duyệt
 - [ ] `TASK-B2-BE`: `spec_commit` + đóng B1 trong SSOT docs + implement `BE-NV2` + mở PR `trustbook-api`
-- [ ] `TASK-B2-FE`: `spec_commit` + chốt `FEAT-PORTAL-L03-L04` `COMPLETED` + implement `FE-NV2` + mở PR `trustbook-fe`
+- [x] `TASK-B2-FE`: `spec_commit` + chốt `FEAT-PORTAL-L03-L04` `COMPLETED` + implement `FE-NV2` + mở PR `trustbook-fe`
 - [ ] `TASK-B2-REV`: Antigravity Independent Code Review (`approved` trên cả 2 PR)
 - [ ] `Gate 2`: Human UAT (Đợt 2) & Merge PR BE + FE
+
+### Bàn giao FE-NV2 ngày 2026-12-14 (Codex)
+
+- Đã triển khai AC-NUM-09 theo `spec_commit` `46eefbb7f047a193ce57229a1d7079e5d34b4092` trên nhánh `feat/FEAT-VOUCHER-NUM-01-fe`.
+- `npm.cmd run lint` trả mã 2 do `.eslintignore` bỏ qua `src/*`. Giữ nguyên cấu hình. `npx.cmd eslint --no-ignore --max-warnings 0` trên 6 tệp JS/Vue thay đổi đạt 0 lỗi, 0 cảnh báo.
+- `npm.cmd run test:unit` đạt 37/37 bộ và 507/507 ca. `npm.cmd run build:prod` trả mã 0 với 5 cảnh báo.
+- Chờ review độc lập và UAT tích hợp cùng BE tại Gate 2. Chưa merge.

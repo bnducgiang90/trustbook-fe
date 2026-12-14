@@ -62,7 +62,11 @@
           Ngày chứng từ thuộc năm khác năm đang làm việc.
         </p>
         <p v-if="draft.date && !validDate" class="issue">Ngày chứng từ chưa hợp lệ. Ví dụ 01/02/2026.</p>
-        <p class="identity">Số chứng từ · Chưa cấp (cấp khi duyệt) &nbsp; STT ghi sổ · Chưa cấp (cấp khi ghi sổ)</p>
+        <p class="identity">
+          <span v-if="data.header.hienSoChungTu === false">Đang ẩn khi xem/in (số vẫn do hệ thống cấp tự động)</span>
+          <span v-else>Số chứng từ · {{ (reviewMeta && reviewMeta.voucher_number) || 'Chưa cấp (cấp khi duyệt)' }}</span>
+          <span>STT ghi sổ · {{ reviewMeta && reviewMeta.stt_gs != null ? reviewMeta.stt_gs : 'Chưa cấp (cấp khi ghi sổ)' }}</span>
+        </p>
         <details ref="transaction" open class="transaction-info">
           <summary>Thông tin giao dịch<span class="filled-note">{{ transactionSummary }}</span></summary>
           <div class="tb-form">
@@ -357,6 +361,7 @@ export default {
       unitName: '',
       rows: [],
       draft: null,
+      reviewMeta: null,
       baseline: '',
       loading: false,
       busy: false,
@@ -601,6 +606,7 @@ export default {
       if (['tenDonVi', 'maSoThue', 'khachHang', 'nhaCungCap'].includes(key)) this.syncPartner()
     },
     clearCatalogs() {
+      this.reviewMeta = null
       this.catalogs = {}
       this.detailsCache = {}
       this.inFlight.clear()
@@ -764,8 +770,24 @@ export default {
       this.install(newDraft(kind, this.context.year, date))
       this.$nextTick(() => this.$refs.date && this.$refs.date.focus())
     },
+    async loadReviewMeta(draftId) {
+      if (!this.draft || this.draft.id !== draftId || !(this.draft.version > 0 || this.$route.query.id === draftId)) return
+      this.reviewMeta = null
+      const editor = this.draft
+      const catalogs = this.catalogs
+      try {
+        const rows = await request.get('/portal/voucher-reviews', { localErrors: true, preserveEditor: true })
+        if (editor === this.draft && catalogs === this.catalogs && this.draft && this.draft.id === draftId && this.sameContext()) {
+          this.reviewMeta = rows.find(row => row.id === draftId) || null
+        }
+      } catch {
+        // Numbering is optional while editing a saved draft.
+      }
+    },
     install(draft) {
+      this.reviewMeta = null
       this.draft = draft
+      this.loadReviewMeta(draft.id)
       this.baseline = signature(draft)
       this.tab = 'entries'
       this.mobileIndex = 0
@@ -954,6 +976,11 @@ export default {
       this.busy = true
       try {
         const payload = snapshot.details
+        const numberFields = ['voucherNumber', 'voucher_number', 'bookNumber', 'stt_gs', 'header_id']
+        for (const key of numberFields) {
+          delete payload[key]
+          delete payload.header[key]
+        }
         for (const [tab, [, fields]] of Object.entries(sections)) {
           // Keep legacy hidden rows in the draft only.
           if (!this.tabs.includes(tab)) {
@@ -962,7 +989,7 @@ export default {
           }
           payload[tab] = payload[tab].filter(populated).map(line => {
             const body = { ...line }
-            for (const key of ['key', 'inputAmount', 'originalAmount', 'owner', 'mst', 'voucherNumber', 'bookNumber', 'stt_gs']) delete body[key]
+            for (const key of ['key', 'inputAmount', 'originalAmount', 'owner', 'mst', ...numberFields]) delete body[key]
             if (tab === 'invoiceIn' || tab === 'invoiceOut') body.thueSuat = serializeTaxRate(body.thueSuat)
             if (tab !== 'entries') {
               for (const [field, label, type] of fields) {
@@ -1054,6 +1081,7 @@ export default {
       }
     },
     copyConflict() {
+      this.reviewMeta = null
       this.draft.id = crypto.randomUUID()
       this.draft.version = 0
       this.conflict = null
@@ -1421,7 +1449,7 @@ export default {
 }
 </script>
 <style scoped>
-.identity { margin: 6px 20px 12px; color: var(--tb-muted); font-size: 13px; }
+.identity { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 20px 12px; color: var(--tb-muted); font-size: 13px; }
 .voucher .numeric { text-align: right; font-variant-numeric: tabular-nums; }
 .voucher .tb-notice button { margin: 4px; }
 @media(min-width: 1200px) {
