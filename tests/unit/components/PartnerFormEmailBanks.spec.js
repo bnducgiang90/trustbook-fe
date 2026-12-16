@@ -44,10 +44,25 @@ for (const [type, Form, Detail] of [['customer', CustomerForm, CustomerDetail], 
       service.post.mockRejectedValueOnce(failure)
       await vm.handleSubmit()
       expect(service.post).toHaveBeenCalledWith(expect.stringMatching(/dm\/upsert$/), expect.objectContaining({
-        email: row.email, bank_accounts: [{ code: '02', name: 'Second', is_default: true }]
+        email: row.email, bank_accounts: [{ code: '02', name: 'Second', is_default: true, active: true }]
       }), { localErrors: true })
       expect(error).toHaveBeenCalledTimes(1)
       expect(error).toHaveBeenCalledWith('Invalid')
+    })
+    test('ngừng dùng được tài khoản trên thẻ và tài khoản khác, không xóa dòng nào', async() => {
+      service.get.mockResolvedValue({ rows: [{ code: '01', name: 'Primary', is_default: 'true', active: 'true' }, { code: '02', name: 'Second', active: 'true' }, { code: '03', name: 'Old', active: 'false' }], total: 3 })
+      const vm = await open(Form)
+      expect(service.get.mock.calls[0][1].params.status).toBe('all')
+      expect(vm.otherBanks.map(b => b.code)).toEqual(['02', '03'])
+      vm.toggleBank(vm.cardBank())
+      vm.chooseDefault(vm.otherBanks[0])
+      vm.toggleBank(vm.otherBanks[1])
+      await vm.handleSubmit()
+      expect(service.post.mock.calls[0][1].bank_accounts).toEqual([
+        { code: '01', name: '', is_default: false, active: false },
+        { code: '02', name: 'Second', is_default: true, active: true },
+        { code: '03', name: 'Old', is_default: false, active: true }
+      ])
     })
     test('failed load preserves saved banks', async() => {
       service.get.mockRejectedValueOnce({ response: { data: { message: 'Offline' }}})
@@ -69,7 +84,7 @@ for (const [type, Form, Detail] of [['customer', CustomerForm, CustomerDetail], 
       vm.additionalBanks = rows
       await vm.handleSubmit()
       expect(service.get).not.toHaveBeenCalled()
-      expect(service.post.mock.calls[0][1].bank_accounts).toEqual([rows[1]])
+      expect(service.post.mock.calls[0][1].bank_accounts).toEqual([{ code: '02', name: 'Second', is_default: true, active: true }])
     })
     test('detail shows email and saved additional accounts', async() => {
       await open(Detail)

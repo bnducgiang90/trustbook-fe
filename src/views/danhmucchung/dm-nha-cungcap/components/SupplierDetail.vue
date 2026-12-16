@@ -46,14 +46,14 @@
       </div>
       <div class="form-row">
         <div class="form-label">Tài khoản:</div>
-        <div class="form-value">{{ supplierData.tai_khoan || 'N/A' }}</div>
+        <div class="form-value">{{ supplierData.tai_khoan || 'N/A' }}{{ bankState(primaryBank) }}</div>
         <div class="form-label">Ngân hàng:</div>
         <div class="form-value">{{ supplierData.ngan_hang || 'N/A' }}</div>
       </div>
       <div class="form-row">
         <div class="form-label">Tài khoản ngân hàng bổ sung:</div>
         <div class="form-value" style="grid-column: span 3;">
-          <div v-for="bank in additionalBanks" :key="bank.code">{{ bank.code }} {{ bank.name }}</div>
+          <div v-for="bank in additionalBanks" :key="bank.code">{{ bank.code }} {{ bank.name }}{{ bankState(bank) }}</div>
           <span v-if="!additionalBanks.length">-</span>
         </div>
       </div>
@@ -125,7 +125,7 @@ export default {
     }
   },
   data() {
-    return { additionalBanks: [] }
+    return { additionalBanks: [], primaryBank: null }
   },
   computed: {
     partner() { return this.visible && this.supplierData },
@@ -143,15 +143,18 @@ export default {
       immediate: true,
       async handler(row) {
         this.additionalBanks = []
+        this.primaryBank = null
         const ref = row && (row.mst_kh_ncc || '').trim()
         if (!ref) return
         try {
           const result = await service.get(baseUrl + '/portal/partner_banks', {
-            params: { ref, size: 500 }, localErrors: true
+            params: { ref, size: 500, status: 'all' }, localErrors: true
           })
           if (this.partner !== row) return
           const primary = (row.tai_khoan || '').trim()
-          this.additionalBanks = result.rows.filter(b => (!b.partner || b.partner === ref) && b.code.trim() !== primary)
+          const own = result.rows.filter(b => !b.partner || b.partner === ref)
+          this.primaryBank = own.find(b => b.code.trim() === primary) || null
+          this.additionalBanks = own.filter(b => b.code.trim() !== primary)
         } catch (error) {
           if (this.partner !== row) return
           const data = error.response && error.response.data
@@ -161,6 +164,11 @@ export default {
     }
   },
   methods: {
+    bankState(bank) {
+      if (!bank) return ''
+      if (bank.active === 'false') return ' (ngừng dùng)'
+      return bank.is_default === 'true' ? ' (mặc định)' : ''
+    },
     formatCurrency(value) {
       if (value === null || value === undefined) return '0'
       return formatVndAmount(value)

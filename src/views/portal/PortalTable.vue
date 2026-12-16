@@ -78,14 +78,14 @@ const lastRowByView = new Map()
 export default {
   name: 'PortalTable',
   components: { StatusText, RowAction, TablePager, DocumentFilter, OpeningWarning },
-  props: { view: { type: String, required: true } },
+  props: { view: { type: String, required: true }},
   data() {
     return { page: 1, total: 0, rows: [], loading: true, error: '', term: '', start: '', end: '',
-      context: '', applied: {}, period: {}, activeRequest: 0, exporting: false, preparing:false, showDetail: false, detail: null }
+      context: '', applied: {}, period: {}, activeRequest: 0, exporting: false, preparing: false, showDetail: false, detail: null }
   },
   computed: {
     spec() { return views[this.view] },
-    actions() { return (this.spec.actions || []).filter(action=>!delegatedUnit() || action[1].startsWith('/portal/') || this.view==='documents') },
+    actions() { return (this.spec.actions || []).filter(action => !delegatedUnit() || action[1].startsWith('/portal/') || this.view === 'documents') },
     fields() { return this.spec.columns.split(' ') },
     reference() { return this.$route.query.ref || '' }
   },
@@ -95,45 +95,43 @@ export default {
     this.start = this.$route.query.from || ''
     this.end = this.$route.query.to || ''
     this.showDetail = false
-    this.page = Math.max(1,parseInt(this.$route.query.page,10) || 1)
-    this.applied = {search:this.term,from:this.start || undefined,to:this.end || undefined,ref:this.reference}
+    this.page = Math.max(1, parseInt(this.$route.query.page, 10) || 1)
+    this.applied = { search: this.term, from: this.start || undefined, to: this.end || undefined, ref: this.reference }
     this.load()
-  } } },
+  } }},
   beforeDestroy() { this.activeRequest++ },
   methods: {
     display: displayValue,
     columnLabel, isNumericColumn,
     navigate(path) { this.$router.push(path) },
-    open(row,index) {
+    open(row, index) {
       this.detail = row; this.showDetail = true
-      this.remember(row,index)
+      this.remember(row, index)
     },
-    sourceDocument(ref) { return {path:'/portal/documents',query:{ref,...this.period}} },
-    followAmount(row,field,index) {
-      this.remember(row,index)
-      this.$router.push(this.amountLink(row,field))
+    sourceDocument(ref) { return { path: '/portal/documents', query: { ref, ...this.period }} },
+    followAmount(row, field, index) {
+      this.remember(row, index)
+      this.$router.push(this.amountLink(row, field))
     },
-    amountLink(row,field) {
-      if (!['debit','credit'].includes(field) || row[field] == null || Number(row[field]) === 0) return
-      if (this.view === 'income' && row.account) return {path:'/portal/ledger',query:{ref:row.account+'*',...this.period}}
-      if (['trial','balance','reconciliation'].includes(this.view) && row.account)
-        return {path:'/portal/ledger',query:{ref:row.account,...this.period}}
-      if (this.view === 'ledger' && row.document_id)
-        return {path:'/portal/entries',query:{ref:row.document_id,...this.period}}
+    amountLink(row, field) {
+      if (!['debit', 'credit'].includes(field) || row[field] == null || Number(row[field]) === 0) return
+      if (this.view === 'income' && row.account) return { path: '/portal/ledger', query: { ref: row.account + '*', ...this.period }}
+      if (['trial', 'balance', 'reconciliation'].includes(this.view) && row.account) { return { path: '/portal/ledger', query: { ref: row.account, ...this.period }} }
+      if (this.view === 'ledger' && row.document_id) { return { path: '/portal/entries', query: { ref: row.document_id, ...this.period }} }
     },
-    remember(row,index) {
-      const position = { route:this.$route.fullPath, scope:JSON.stringify(voucherContext()), index, id:row.document_id }
-      lastRowByView.set(this.view,position)
-      window.history.replaceState({...window.history.state,portalRow:position},'')
+    remember(row, index) {
+      const position = { route: this.$route.fullPath, scope: JSON.stringify(voucherContext()), index, id: row.document_id }
+      lastRowByView.set(this.view, position)
+      window.history.replaceState({ ...window.history.state, portalRow: position }, '')
     },
-    clearFilters(){this.term='';this.updateQuery(1,'')},
+    clearFilters() { this.term = ''; this.updateQuery(1, '') },
     async draftInvoice() {
-      this.preparing=true
+      this.preparing = true
       try {
-        const {seller,series,form,code}=this.detail
-        const draft=await request.post('/portal/inbox/draft',{seller,series,form,number:code},{localErrors:true})
-        this.$router.push({path:'/portal/drafts',query:{id:draft.id}})
-      } catch {this.$message.error('Chưa mở được chứng từ nháp.')} finally {this.preparing=false}
+        const { seller, series, form, code } = this.detail
+        const draft = await request.post('/portal/inbox/draft', { seller, series, form, number: code }, { localErrors: true })
+        this.$router.push({ path: '/portal/drafts', query: { id: draft.id }})
+      } catch { this.$message.error('Chưa mở được chứng từ nháp.') } finally { this.preparing = false }
     },
     async archive() {
       this.exporting = true
@@ -142,27 +140,27 @@ export default {
         let data
         const lines = []
         do {
-          data = await request.get('/portal/reconciliation', { params: { ...this.applied, size:500, page }, localErrors:true })
-          for (const r of data.rows) if (r.status === 'Chênh lệch') lines.push([r.account,r.debit,r.entry_debit,r.credit,r.entry_credit].join(' · '))
+          data = await request.get('/portal/reconciliation', { params: { ...this.applied, size: 500, page }, localErrors: true })
+          for (const r of data.rows) if (r.status === 'Chênh lệch') lines.push([r.account, r.debit, r.entry_debit, r.credit, r.entry_credit].join(' · '))
           page++
-        } while ((page-1)*500 < data.total)
-        await saveWork('reconciliations',{ id:crypto.randomUUID(), version:0,date:dateToday(),title:'Đối chiếu ' + dayRange(data.from, data.to),
-          details:{note: data.total + ' tài khoản · ' + lines.length + ' chênh lệch',lines, search:this.applied.search} })
+        } while ((page - 1) * 500 < data.total)
+        await saveWork('reconciliations', { id: crypto.randomUUID(), version: 0, date: dateToday(), title: 'Đối chiếu ' + dayRange(data.from, data.to),
+          details: { note: data.total + ' tài khoản · ' + lines.length + ' chênh lệch', lines, search: this.applied.search }})
         this.$message.success('Đã lưu vào lịch sử đối chiếu')
-      } catch { this.$message.error('Chưa lưu được kết quả đối chiếu.') } finally { this.exporting=false }
+      } catch { this.$message.error('Chưa lưu được kết quả đối chiếu.') } finally { this.exporting = false }
     },
     setReference(ref) { this.updateQuery(1, ref, this.applied) },
-    changePage(value) { this.updateQuery(value,this.reference,this.applied) },
-    apply() { this.updateQuery(1,this.reference) },
-    updateQuery(page,ref,filters = { search:this.term.trim(), from:this.start, to:this.end }) {
-      const query={}
-      if(filters.search)query.search=filters.search
-      if(this.spec.period && filters.from)query.from=filters.from
-      if(this.spec.period && filters.to)query.to=filters.to
-      if(ref)query.ref=ref
-      if(page>1)query.page=String(page)
-      const target={path:this.$route.path,query}
-      if(this.$router.resolve(target).route.fullPath===this.$route.fullPath)this.load()
+    changePage(value) { this.updateQuery(value, this.reference, this.applied) },
+    apply() { this.updateQuery(1, this.reference) },
+    updateQuery(page, ref, filters = { search: this.term.trim(), from: this.start, to: this.end }) {
+      const query = {}
+      if (filters.search)query.search = filters.search
+      if (this.spec.period && filters.from)query.from = filters.from
+      if (this.spec.period && filters.to)query.to = filters.to
+      if (ref)query.ref = ref
+      if (page > 1)query.page = String(page)
+      const target = { path: this.$route.path, query }
+      if (this.$router.resolve(target).route.fullPath === this.$route.fullPath) this.load()
       else this.$router.replace(target)
     },
     async load() {
@@ -177,15 +175,15 @@ export default {
         this.context = data.mst
         this.start = data.from
         this.end = data.to
-        this.period = {from:data.from,to:data.to}
-        const back=[(window.history.state || {}).portalRow,lastRowByView.get(this.view)].find(position =>
+        this.period = { from: data.from, to: data.to }
+        const back = [(window.history.state || {}).portalRow, lastRowByView.get(this.view)].find(position =>
           position && position.route === this.$route.fullPath && position.scope === JSON.stringify(voucherContext()))
-        if(back){
-          const index=back.id && (!this.rows[back.index] || this.rows[back.index].document_id!==back.id) ? this.rows.findIndex(row=>row.document_id===back.id) : back.index
-          this.$nextTick(()=>{
-            const selector='[data-detail="'+index+'"]'
-            const button=this.$el.querySelector('.el-table__fixed-right '+selector) || this.$el.querySelector(selector)
-            if(button)button.focus()
+        if (back) {
+          const index = back.id && (!this.rows[back.index] || this.rows[back.index].document_id !== back.id) ? this.rows.findIndex(row => row.document_id === back.id) : back.index
+          this.$nextTick(() => {
+            const selector = '[data-detail="' + index + '"]'
+            const button = this.$el.querySelector('.el-table__fixed-right ' + selector) || this.$el.querySelector(selector)
+            if (button)button.focus()
           })
         }
       } catch {
@@ -205,13 +203,13 @@ export default {
         let result
         do {
           result = await request.get('/portal/' + view, { params: { ...params, page }, localErrors: true })
-          for (const row of result.rows) lines.push(fields.map(field => csvCell(row[field])).join(','))
+          for (const row of result.rows) lines.push(fields.map(field => csvCell(field === 'deductible' && row[field] ? displayValue(field, row[field]) : row[field])).join(','))
           page++
         } while ((page - 1) * params.size < result.total)
         const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
         const anchor = document.createElement('a')
         anchor.href = url
-        anchor.download = [view,result.mst,result.from,result.to].join('-') + '.csv'
+        anchor.download = [view, result.mst, result.from, result.to].join('-') + '.csv'
         anchor.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       } catch { this.$message.error('Xuất dữ liệu thất bại. Vui lòng thử lại.') } finally { this.exporting = false }
