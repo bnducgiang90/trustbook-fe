@@ -253,6 +253,13 @@ export const asyncRoutes = [
         name: 'tblkhachhang_nhacungcap',
         meta: { title: 'Đối tác', icon: 'documentation', noCache: true }
       },
+      {
+        path: '/dm-doi-tac/ghep',
+        component: () => import('@/views/danhmucchung/dm-doi-tac/ghep'),
+        name: 'partner-merge',
+        hidden: true,
+        meta: { title: 'Ghép đối tác trùng', activeMenu: '/dm-doi-tac', noCache: true }
+      },
       // Saved links of the two former catalogs open the partner catalog with that role (FEAT-PARTNER-MERGE-01).
       { path: '/dm-khach-hang', name: 'tbldmkhachhang', hidden: true, redirect: to => ({ path: '/dm-doi-tac', query: { ...to.query, role: 'customer' }}) },
       { path: '/dm-nha-cung-cap', name: 'tbldmnhacungcap', hidden: true, redirect: to => ({ path: '/dm-doi-tac', query: { ...to.query, role: 'supplier' }}) },

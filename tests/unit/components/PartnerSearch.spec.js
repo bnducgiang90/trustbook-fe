@@ -180,6 +180,9 @@ describe('đường dẫn đã lưu', () => {
       expect(old.name).toBe(name)
       expect(old.redirect({ query: { search: 'a' }})).toEqual({ path: '/dm-doi-tac', query: { search: 'a', role }})
     })
+  test('màn Ghép là trang ẩn nằm dưới menu Đối tác', () => {
+    expect(routes.find(r => r.path === '/dm-doi-tac/ghep')).toMatchObject({ hidden: true, meta: { activeMenu: '/dm-doi-tac' }})
+  })
   test('địa chỉ màn Đối tác cũ cũng sang màn mới', () => {
     expect(routes.find(r => r.path === '/portal/partners').redirect({ query: { search: 'x' }})).toEqual({ path: '/dm-doi-tac', query: { search: 'x' }})
   })
