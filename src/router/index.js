@@ -161,6 +161,7 @@ export const asyncRoutes = [
   })),
   { path: '/portal', component: Layout, hidden: true, children: [
     { path: 'unlisted', name: 'unlisted-invoices', component: portalTable, props: { view: 'unlisted' }, meta: { title: 'Hóa đơn chưa có trong bảng kê', portal: 'unlisted', activeMenu: '/portal/inbox', noCache: true }},
+    { path: 'voucher-settings', name: 'voucher-settings', component: () => import('@/views/portal/VoucherSettings'), meta: { title: 'Thiết lập chứng từ', noCache: true }},
     { path: 'connection-notes', name: 'connection-notes', component: workRecords, props: { category: 'connections' }, meta: { title: 'Hồ sơ nhà cung cấp', noCache: true }},
     { path: 'voucher-reviews', name: 'voucher-reviews', component: () => import('@/views/portal/VoucherReviews'), meta: { title: 'Duyệt chứng từ', activeMenu: '/portal/documents', noCache: true }},
     { path: 'drafts', name: 'voucher-drafts', component: () => import('@/views/portal/Drafts'), meta: { title: 'Chứng từ nháp', activeMenu: '/portal/documents', noCache: true }},
@@ -310,8 +311,9 @@ export const asyncRoutes = [
       icon: 'el-icon-s-help'
     },
     children: [
-      ...[['tangtaisan', 'Tăng tài sản'], ['giamtaisan', 'Giảm tài sản'], ['khauhaotaisan', 'Khấu hao tài sản']].map(([path, title]) => ({
-        path, name: path, component: () => import('@/views/portal/Drafts'), meta: { title, noCache: true }
+      ...[['tangtaisan', 'Tăng tài sản'], ['giamtaisan', 'Giảm tài sản'], ['khauhaotaisan', 'Khấu hao tài sản'], ['phieuxuatvattucongcu', 'Phiếu xuất kho']].map(([path, title]) => ({
+        // Names start with nhap so that delegated sessions keep these routes.
+        path, name: 'nhap' + path, component: () => import('@/views/portal/Drafts'), meta: { title, noCache: true }
       })),
       {
         path: 'phieuthutienmat',

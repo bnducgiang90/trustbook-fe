@@ -62,7 +62,7 @@ export default {
       if (state.setting && !force) return state.setting
       try {
         const setting = await request.get('/portal/settings/vouchers', quiet)
-        if (state.scope === scope) commit('setting', setting)
+        if (state.scope === scope && setting && setting.numbering) commit('setting', setting)
       } catch {
         // Screens fall back to the defaults: number on approval, warn on overstock, pending invoices off.
       }

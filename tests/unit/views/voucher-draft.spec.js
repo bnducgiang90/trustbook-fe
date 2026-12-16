@@ -41,8 +41,10 @@ describe('Nhập chứng từ', () => {
     draft.details.partner = 'Cũ'
     draft.details.header.hinhThucTT = 'CK'
     expect(editDraft(draft).details.header.tenDonVi).toBe('Cũ')
-    expect(storedDraft(draft, '2026').details.header.hinhThucTT).toBe('TM')
-    expect(draft.details.header.hinhThucTT).toBe('CK')
+    // SPEC 1.4, D5: cash vouchers default to cash but the chosen method is kept.
+    expect(newDraft(vouchers[1][0], '2026').details.header.hinhThucTT).toBe('TM')
+    expect(storedDraft(draft, '2026').details.header.hinhThucTT).toBe('CK')
+    expect(storedDraft(draft, '2026').details.kindKey).toBe('phieuchitienmat')
     const rows = [{ code: 'a', year: 2025 }, { code: 'a', year: 2026 }, { code: 'a', year: 2026 }, { code: 'b', year: 2025 }]
     expect(yearItems(rows, '2026')).toEqual([rows[1]])
     expect(yearItems(rows, '2027')).toHaveLength(2)
@@ -52,8 +54,11 @@ describe('Nhập chứng từ', () => {
     expect(isoDate('29/02/2026')).toBe(null)
   })
   test('mỗi phiếu có hạch toán và các tab nghiệp vụ', () => {
-    expect(vouchers).toHaveLength(10)
-    for (const [name] of vouchers.slice(7)) expect(voucherSections(name)).toEqual(['entries', 'assets'])
+    expect(vouchers).toHaveLength(11)
+    expect(voucherSections(vouchers[7][0])).toEqual(['entries', 'assets', 'invoiceIn'])
+    expect(voucherSections(vouchers[8][0])).toEqual(['entries', 'assets', 'invoiceOut'])
+    expect(voucherSections(vouchers[9][0])).toEqual(['entries', 'assets'])
+    expect(voucherSections(vouchers[10][0])).toEqual(['entries', 'stockOut', 'invoiceOut'])
     expect(voucherSections(vouchers[1][0])).toEqual(['entries', 'stockIn', 'invoiceIn'])
     expect(voucherSections(vouchers[6][0])).toEqual(['entries', 'stockIn', 'stockOut'])
     expect(fold('Đầu tư')).toBe('dau tu')

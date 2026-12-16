@@ -20,7 +20,7 @@ const english = {
   'Khấu hao & phân bổ': 'Depreciation & allocations', 'Đối chiếu sổ và chứng từ': 'Reconciliation', 'Lịch sử đối chiếu': 'Reconciliation history',
   'Lịch báo cáo': 'Report schedule', 'Kết nối & quản trị': 'Integrations & administration', 'Hộp thư hóa đơn': 'Invoice inbox',
   'Nhận hóa đơn XML': 'Import invoice XML', 'Lịch sử nhận hóa đơn': 'Import history', 'Hồ sơ kết nối': 'Connections',
-  'Nguyên tắc hạch toán': 'Accounting policies', 'Người dùng & quyền truy cập': 'Users & access', 'Chứng từ nháp': 'Draft vouchers', 'Thông tin kết nối': 'Connections', 'Gói dịch vụ': 'Plans & billing'
+  'Nguyên tắc hạch toán': 'Accounting policies', 'Người dùng & quyền truy cập': 'Users & access', 'Chứng từ nháp': 'Draft vouchers', 'Thông tin kết nối': 'Connections', 'Gói dịch vụ': 'Plans & billing', 'Thiết lập chứng từ': 'Voucher settings'
 }
 export function navTitle(title) { return preferences.english ? english[title] || title : title }
 
@@ -47,7 +47,7 @@ export function navigation(delegated, unassigned = false) {
     ]),
     group('/quantri', 'Kết nối & quản trị', 'el-icon-setting', [
       table('inbox'), link('/portal/receive', 'Nhận hóa đơn XML'), link('/portal/imports', 'Lịch sử nhận hóa đơn'),
-      link('/portal/connection-notes', 'Hồ sơ kết nối'), link('/portal/policies', 'Nguyên tắc hạch toán'), link('/portal/people', 'Người dùng & quyền truy cập')
+      link('/portal/connection-notes', 'Hồ sơ kết nối'), link('/portal/policies', 'Nguyên tắc hạch toán'), link('/portal/voucher-settings', 'Thiết lập chứng từ'), link('/portal/people', 'Người dùng & quyền truy cập')
     ])
   ]
 }

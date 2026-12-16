@@ -1,5 +1,5 @@
 import Big from 'big.js'
-import { displayValue, vouchers } from './catalog'
+import { displayValue } from './catalog'
 
 const ledger = [
   ['debit', 'TK Nợ', 'accounts'],
@@ -100,21 +100,16 @@ export const headerFields = [
   ['nganHang', 'Ngân hàng', 'bankNames'],
   ['hinhThucTT', 'Hình thức thanh toán', 'payment'],
   ['tenNguoiGiaoDich', 'Người giao dịch', 'contacts'],
-  ['hienSoChungTu', 'Hiện số chứng từ', 'flag']
+  ['hienSoChungTu', 'In số chứng từ', 'flag']
 ]
-const layouts = {
-  tangtaisan: ['assets'], giamtaisan: ['assets'], khauhaotaisan: ['assets'],
-  phieuthutienmat: ['stockOut', 'invoiceOut'],
-  phieuchitienmat: ['stockIn', 'invoiceIn'],
-  phieunhapvattucongcu: ['stockIn', 'invoiceIn'],
-  banhangthutiensau: ['stockOut', 'invoiceOut'],
-  chungtunganhang: ['invoiceIn'],
-  chungtughiso: ['invoiceIn'],
-  chungtuluuchuyennoibo: ['stockIn', 'stockOut']
+// Drafts keep the voucher name as their key (SPEC B5); older ones wrote it with an en dash.
+export function kindByName(name, kinds = KINDS) {
+  const wanted = String(name || '').replace('\u2013', '-')
+  return kinds.find(k => k.name === wanted) || kinds.find(k => k.menu_name === wanted)
 }
-export function voucherSections(kind) {
-  const pair = vouchers.find((v) => v[0] === kind)
-  return ['entries', ...(pair ? layouts[pair[1].split('/').pop()] : [])]
+export function voucherSections(name, kinds = KINDS) {
+  const kind = kindByName(name, kinds)
+  return ['entries', ...(kind ? kind.tabs : [])]
 }
 export function blankLine() {
   return { key: crypto.randomUUID() }
@@ -173,14 +168,13 @@ export function fold(s) {
     .trim()
 }
 
-export function partnerRole(kind) {
-  if (['Phiếu chi tiền mặt', 'Nhập vật tư - công cụ'].includes(kind)) return 'supplier'
-  if (['Phiếu thu tiền mặt', 'Bán hàng thu tiền sau'].includes(kind)) return 'customer'
-  return 'both'
+export function partnerRole(name, kinds = KINDS) {
+  const kind = kindByName(name, kinds)
+  return kind ? kind.partner_role : 'both'
 }
-export function defaultPayment(kind) {
-  if (['Phiếu chi tiền mặt', 'Phiếu thu tiền mặt'].includes(kind)) return 'TM'
-  return ['Chứng từ ngân hàng', 'Nhập vật tư - công cụ', 'Bán hàng thu tiền sau'].includes(kind) ? 'CK' : ''
+export function defaultPayment(name, kinds = KINDS) {
+  const kind = kindByName(name, kinds)
+  return (kind && kind.default_payment) || ''
 }
 export function resolvePaymentCode(target, list = []) {
   const label = legacyPayments[target] || target

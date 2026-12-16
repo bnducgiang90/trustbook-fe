@@ -3,13 +3,17 @@
     <header class="tb-heading">
       <div class="voucher-heading-text">
         <router-link class="tb-link" to="/portal/documents">Sổ chứng từ</router-link>
-        <h1><i class="el-icon-tickets voucher-icon" aria-hidden="true" />{{ routeKind || 'Chứng từ nháp' }}</h1>
+        <h1><i class="el-icon-tickets voucher-icon" aria-hidden="true" />{{ routeTitle || 'Chứng từ nháp' }}</h1>
         <p>{{ unitName }} · <strong class="tb-mst">MST {{ context.mst }}</strong> · <span v-if="context.year">Năm {{ context.year }}</span><router-link v-else class="tb-link" to="/portal/units">Chọn năm tài chính</router-link></p>
       </div>
       <button class="tb-primary" @click="startNew">Lập chứng từ nháp</button>
     </header>
     <p v-if="error" class="tb-notice" role="alert">
       {{ error }} <button v-if="!draft" @click="load">Tải lại</button>
+    </p>
+    <p v-if="kindsFailed" class="tb-notice" role="status">
+      Chưa tải được danh mục loại chứng từ, đang dùng danh mục có sẵn.
+      <button type="button" class="tb-link" @click="$store.dispatch('vouchers/loadKinds', true)">Tải lại</button>
     </p>
     <section v-if="draft" class="tb-panel entry-panel">
       <form ref="form" novalidate @submit.prevent="save()" @keydown="editorKey">
@@ -20,7 +24,7 @@
         <div class="tb-form">
           <label>Loại chứng từ<select
             v-model="data.kind"
-            :disabled="!!routeKind || hasOtherLines"
+            :disabled="!!routeKind || hasOtherLines || !!voucherNumber"
             @change="changeKind"
           >
             <option v-for="v in vouchers" :key="v[1]">{{ v[0] }}</option>
@@ -59,12 +63,14 @@
         </div>
         <p v-if="foreign && !rateValue" class="issue">Nhập tỷ giá quy đổi {{ currencyCode }} sang VND. Số tiền nhập theo {{ currencyCode }}, sổ ghi theo VND.</p>
         <p v-if="context.year && validDate && validDate.slice(0, 4) !== context.year" class="issue">
-          Ngày chứng từ thuộc năm khác năm đang làm việc.
+          Ngày chứng từ thuộc năm khác năm đang làm việc.<template v-if="voucherNumber"> Phiếu đã có số nên không chuyển sang năm khác được.</template>
+        </p>
+        <p v-if="voucherNumber && !routeKind" class="tb-source kind-locked">
+          Phiếu đã có số nên không đổi được loại. Cần loại khác thì {{ canDelete ? 'xóa bản nháp này và lập phiếu mới' : 'lập phiếu mới' }}.
         </p>
         <p v-if="draft.date && !validDate" class="issue">Ngày chứng từ chưa hợp lệ. Ví dụ 01/02/2026.</p>
         <p class="identity">
-          <span v-if="data.header.hienSoChungTu === false">Đang ẩn khi xem/in (số vẫn do hệ thống cấp tự động)</span>
-          <span v-else>Số chứng từ · {{ (reviewMeta && reviewMeta.voucher_number) || 'Chưa cấp (cấp khi duyệt)' }}</span>
+          <span>Số chứng từ · {{ voucherNumber || numberPending }}<template v-if="data.header.hienSoChungTu === false">, không in trên chứng từ</template></span>
           <span>STT ghi sổ · {{ reviewMeta && reviewMeta.stt_gs != null ? reviewMeta.stt_gs : 'Chưa cấp (cấp khi ghi sổ)' }}</span>
         </p>
         <details ref="transaction" open class="transaction-info">
@@ -73,14 +79,13 @@
             <template v-for="f in visibleHeader">
               <label v-if="f[2] === 'flag'" :key="f[0]" class="check-field">
                 <input v-model="data.header[f[0]]" type="checkbox">
-                {{ f[1] }} <small>khi xem/in</small>
+                {{ f[1] }}
               </label>
               <label v-else-if="f[2] === 'payment'" :key="f[0]">{{ f[1] }}
-                <select :value="paymentCode" :disabled="cash" :aria-label="f[1]" @change="setPayment($event.target.value)">
+                <select :value="paymentCode" :aria-label="f[1]" @change="setPayment($event.target.value)">
                   <option value="">Chưa chọn</option>
                   <option v-for="m in paymentChoices" :key="m[0]" :value="m[0]">{{ m[1] }}</option>
                 </select>
-                <small v-if="cash">{{ data.header.hinhThucTT === 'TM' ? 'Khóa theo phiếu tiền mặt' : 'Phiếu tiền mặt áp dụng hình thức Tiền mặt khi lưu' }}</small>
               </label>
               <div v-else-if="isLookup(f[2])" :key="f[0]" class="lookup-field">
                 <label>{{ f[1] }}<input v-model="data.header[f[0]]" :data-header="f[0]" :maxlength="{ soTaiKhoan: 50, nganHang: 150 }[f[0]]" :aria-label="f[1]" :title="'F2 để tra cứu ' + f[1]" @input="headerInput(f[0])" @keydown="lookupKey($event, data.header, f[0], f[2])"><small v-if="f[0]==='tenNguoiGiaoDich'">{{ data.header.maNguoiGiaoDich }}</small></label>
@@ -238,6 +243,7 @@
             Tổng hạch toán<span v-if="data.currency"> ({{ data.currency.toUpperCase() }})</span> <strong>{{ totals.total }}</strong><span v-if="vndTotal">, quy đổi <strong>{{ vndTotal }}</strong> VND</span> · {{ entryCount }} dòng
             <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small><small v-if="gap" class="gap-note"> Hạch toán {{ gap.startsWith('-') ? 'thiếu' : 'thừa' }} {{ gap.replace('-', '') }} so với vật tư và thuế đầu vào.</small><span role="status">{{ status }}</span>
           </div>
+          <button v-if="canDelete" type="button" class="tb-secondary draft-delete" :disabled="busy" @click="removeDraft">Xóa nháp</button>
           <button type="button" class="tb-secondary" :disabled="busy" @click="submitReview">Gửi duyệt</button>
           <button type="submit" class="tb-primary" :disabled="busy">Lưu nháp</button>
           <button type="button" class="tb-secondary" :disabled="busy" @click="saveNext">Lưu nháp và nhập phiếu tiếp</button>
@@ -325,7 +331,7 @@
 import Big from 'big.js'
 import { vouchers } from './catalog'
 import { banks } from './banks'
-import { readWork, saveWork } from './work'
+import { readWork, saveWork, removeWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry } from './voucher-assist'
@@ -336,6 +342,7 @@ import {
   ledgerDetails,
   headerFields,
   voucherSections,
+  kindByName,
   populated,
   summarize,
   isoDate,
@@ -362,6 +369,10 @@ export default {
       rows: [],
       draft: null,
       reviewMeta: null,
+      // True once it is known whether this draft has a review; only drafts without one can be deleted.
+      reviewChecked: false,
+      // Sections an older draft already filled although its kind has no such tab (SPEC B4).
+      keptTabs: [],
       baseline: '',
       loading: false,
       busy: false,
@@ -406,13 +417,27 @@ export default {
       const v = vouchers.find((v) => v[1] === this.$route.path)
       return v && v[0]
     },
-    role() { return partnerRole(this.data.kind) },
-    cash() { return defaultPayment(this.data.kind) === 'TM' },
-    visibleHeader() {
-      return headerFields.filter(([key]) => this.data.header[key] ||
-        !(key === 'khachHang' && this.role === 'supplier' || key === 'nhaCungCap' && this.role === 'customer'))
+    kinds() { return this.$store.getters['vouchers/kinds'] },
+    kindsFailed() { return this.$store.state.vouchers.kindsFailed },
+    routeTitle() {
+      const kind = this.routeKind && kindByName(this.routeKind, this.kinds)
+      return kind ? kind.menu_name : this.routeKind
     },
-    paymentCode() { return this.cash ? 'TM' : this.data.header.hinhThucTT || '' },
+    voucherNumber() {
+      return (this.draft && this.draft.voucher_number) || (this.reviewMeta && this.reviewMeta.voucher_number) || ''
+    },
+    numberPending() {
+      const setting = this.$store.state.vouchers.setting
+      if (!setting) return 'Chưa cấp'
+      return setting.numbering === 'on_create' ? 'Chưa cấp (cấp khi lưu nháp lần đầu)' : 'Chưa cấp (cấp khi duyệt)'
+    },
+    canDelete() { return !!this.draft && this.draft.version > 0 && this.reviewChecked && !this.reviewMeta },
+    role() { return partnerRole(this.data.kind, this.kinds) },
+    visibleHeader() {
+      const hidden = { supplier: ['khachHang'], customer: ['nhaCungCap'], none: ['khachHang', 'nhaCungCap'] }[this.role] || []
+      return headerFields.filter(([key]) => this.data.header[key] || !hidden.includes(key))
+    },
+    paymentCode() { return this.data.header.hinhThucTT || '' },
     transactionSummary() {
       const payment = this.paymentChoices.find(m => m[0] === this.paymentCode)
       return [this.data.partner, this.data.header.maSoThue, payment && payment[1]].filter(Boolean).join(' · ')
@@ -421,7 +446,8 @@ export default {
       return this.invoiceActions().filter(a => a.type !== 'auto')
     },
     tabs() {
-      return voucherSections(this.data.kind)
+      const tabs = voucherSections(this.data.kind, this.kinds)
+      return tabs.concat(this.keptTabs.filter(tab => !tabs.includes(tab)))
     },
     invoiceTabs() {
       return this.tabs.filter(tab => tab === 'invoiceIn' || tab === 'invoiceOut')
@@ -475,7 +501,7 @@ export default {
         return Array.from(new Set(groups), code => this.option(code, code))
       }
       if (source === 'items' && !this.lookup.all) return all.filter(i => this.matchesItem(row, i))
-      if (source === 'partners' && row === this.data.header && this.role !== 'both') return all.filter(i => i[this.role + '_id'])
+      if (source === 'partners' && row === this.data.header && ['customer', 'supplier'].includes(this.role)) return all.filter(i => i[this.role + '_id'])
       if (source === 'customers') return all.filter(p => p.customer_id)
       if (source === 'suppliers') return all.filter(p => p.supplier_id)
       if (source === 'contacts') {
@@ -559,6 +585,8 @@ export default {
     this.auto = new Map()
     this.suggestions = new Map()
     registerWorkGuard(this.mayLeave)
+    this.$store.dispatch('vouchers/loadKinds')
+    this.$store.dispatch('vouchers/loadSetting', true)
     await this.load()
     if (this._isDestroyed) return
     this.applyRoute()
@@ -590,10 +618,10 @@ export default {
     populated,
     changeKind() {
       this.tab = 'entries'
-      if (this.cash || !this.paymentManual) {
-        const code = defaultPayment(this.data.kind)
-        this.$set(this.data.header, 'hinhThucTT', this.cash ? 'TM' : resolvePaymentCode(code, this.catalogs.payment_methods))
-        this.paymentManual = false
+      this.keptTabs = []
+      if (!this.paymentManual) {
+        const code = defaultPayment(this.data.kind, this.kinds)
+        this.$set(this.data.header, 'hinhThucTT', code && resolvePaymentCode(code, this.catalogs.payment_methods))
       }
     },
     setPayment(code) {
@@ -611,6 +639,7 @@ export default {
     },
     clearCatalogs() {
       this.reviewMeta = null
+      this.reviewChecked = false
       this.catalogs = {}
       this.detailsCache = {}
       this.inFlight.clear()
@@ -796,12 +825,14 @@ export default {
     async loadReviewMeta(draftId) {
       if (!this.draft || this.draft.id !== draftId || !(this.draft.version > 0 || this.$route.query.id === draftId)) return
       this.reviewMeta = null
+      this.reviewChecked = false
       const editor = this.draft
       const catalogs = this.catalogs
       try {
         const rows = await request.get('/portal/voucher-reviews', { localErrors: true, preserveEditor: true })
         if (editor === this.draft && catalogs === this.catalogs && this.draft && this.draft.id === draftId && this.sameContext()) {
           this.reviewMeta = rows.find(row => row.id === draftId) || null
+          this.reviewChecked = true
         }
       } catch {
         // Numbering is optional while editing a saved draft.
@@ -809,6 +840,7 @@ export default {
     },
     install(draft) {
       this.reviewMeta = null
+      this.reviewChecked = !draft.version
       this.draft = draft
       this.loadReviewMeta(draft.id)
       this.baseline = signature(draft)
@@ -826,6 +858,7 @@ export default {
       this.conflicts = []
       this.paymentManual = !!draft.version
       if (!draft.version) this.changeKind()
+      this.keptTabs = Object.keys(sections).filter(name => name !== 'entries' && draft.details[name].some(populated))
       this.baseline = signature(draft)
       if (this.catalogs.accounts) {
         for (const row of this.data.entries) {
@@ -1014,7 +1047,7 @@ export default {
       try {
         const payload = snapshot.details
         const numberFields = ['voucherNumber', 'voucher_number', 'bookNumber', 'stt_gs', 'header_id']
-        for (const key of numberFields) {
+        for (const key of [...numberFields, 'kindKey']) {
           delete payload[key]
           delete payload.header[key]
         }
@@ -1070,7 +1103,6 @@ export default {
         return false
       }
       this.trimEmail()
-      if (this.cash) this.$set(this.data.header, 'hinhThucTT', 'TM')
       const editing = this.draft
       const snapshot = JSON.parse(JSON.stringify(editing))
       const payload = storedDraft(snapshot, this.context.year)
@@ -1083,7 +1115,8 @@ export default {
         try {
           saved = await saveWork('vouchers', payload)
         } catch (e) {
-          if (!e.response || e.response.status !== 409) {
+          const code = e.response && e.response.data && e.response.data.code
+          if (!e.response || e.response.status !== 409 || (code && code !== 'version_conflict')) {
             this.lastAttempt = payload
             throw e
           }
@@ -1102,6 +1135,10 @@ export default {
         snapshot.version = saved.version
         snapshot.details.savedAt = saved.details.savedAt
         editing.version = saved.version
+        if (saved.voucher_number) {
+          snapshot.voucher_number = saved.voucher_number
+          this.$set(editing, 'voucher_number', saved.voucher_number)
+        }
         this.$set(editing.details, 'savedAt', saved.details.savedAt)
         this.baseline = signature(snapshot)
         this.rows = [saved, ...this.rows.filter((r) => r.id !== saved.id)]
@@ -1110,18 +1147,51 @@ export default {
         return !this.dirty
       } catch (e) {
         if (e.response && e.response.status === 401) this.expired = true
+        const data = (e.response && e.response.data) || {}
         this.error = this.conflict
           ? 'Bản nháp đã được sửa ở tab khác.'
           : e.response && e.response.status === 401
             ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
-            : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
+            : data.code && data.message
+              ? data.message
+              : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
         return false
       } finally {
         this.busy = false
       }
     },
+    async removeDraft() {
+      const number = this.voucherNumber
+      const message = number
+        ? 'Số ' + number + ' sẽ bỏ trống, không dùng lại cho phiếu khác. Xóa bản nháp này?'
+        : 'Nội dung bản nháp sẽ mất. Xóa bản nháp này?'
+      try {
+        await this.$confirm(message, 'Xóa nháp', { confirmButtonText: 'Xóa nháp', cancelButtonText: 'Giữ lại' })
+      } catch { return }
+      if (this.busy || !this.canDelete || !this.sameContext()) return
+      const id = this.draft.id
+      this.busy = true
+      this.error = ''
+      try {
+        await removeWork('vouchers', this.draft)
+        this.rows = this.rows.filter(row => row.id !== id)
+        this.draft = null
+        this.conflict = null
+        this.$store.dispatch('vouchers/loadCounts')
+        this.$message.success('Đã xóa chứng từ nháp')
+      } catch (e) {
+        this.error = e.response && e.response.status === 409
+          ? 'Bản nháp đã được sửa ở nơi khác. Tải lại trang rồi xóa.'
+          : 'Chưa xóa được bản nháp. Thử lại sau.'
+      } finally {
+        this.busy = false
+      }
+      if (!this.draft && this.$route.query.id === id) this.$router.replace('/portal/drafts')
+    },
     copyConflict() {
       this.reviewMeta = null
+      this.reviewChecked = true
+      this.$delete(this.draft, 'voucher_number')
       this.draft.id = crypto.randomUUID()
       this.draft.version = 0
       this.conflict = null
@@ -1430,8 +1500,8 @@ export default {
         )
         if (source === 'payment_methods' && this.draft && !this.draft.version && !this.paymentManual) {
           const clean = !this.dirty
-          const code = defaultPayment(this.data.kind)
-          if (code === 'CK') this.$set(this.data.header, 'hinhThucTT', resolvePaymentCode(code, items))
+          const code = defaultPayment(this.data.kind, this.kinds)
+          if (code) this.$set(this.data.header, 'hinhThucTT', resolvePaymentCode(code, items))
           if (clean) this.baseline = signature(this.draft)
         }
       } catch {
@@ -1445,7 +1515,7 @@ export default {
     // side is 'customer' or 'supplier' when the person chose from that field; otherwise it follows the partner and the voucher.
     fillPartner(item, side) {
       const h = this.data.header
-      const role = this.role === 'both' ? 'both' : side || this.role
+      const role = ['customer', 'supplier'].includes(this.role) ? side || this.role : 'both'
       const values = { maSoThue: item.code, tenDonVi: item.name || item.code, diaChi: item.address, dienThoai: item.phone,
         email: item.email, soTaiKhoan: item.bank_account, nganHang: item.bank,
         khachHang: role === 'supplier' ? '' : item.customer_id, nhaCungCap: role === 'customer' ? '' : item.supplier_id }

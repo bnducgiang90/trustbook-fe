@@ -23,6 +23,7 @@ beforeEach(async() => {
   request.get.mockImplementation(async path => {
     if (path === '/dm/accounts') return { items: ['111', '131', '331', '33311'].map(sohieutk => ({ sohieutk, trang_thai: 1 })) }
     if (path === '/portal/payment_methods') return { rows: [] }
+    if (path === '/portal/settings/vouchers') return { numbering: 'on_approve', overstock: 'warn', pending_invoice: false, version: 0, may_edit: false }
     return []
   })
   saveWork.mockImplementation(async(_, item) => ({ ...item, version: 1 }))
@@ -36,7 +37,7 @@ test('đầu phiếu và chi tiết giữ mã sửa tay', async() => {
   expect(vm.dirty).toBe(false)
   expect(wrapper.find('.transaction-info').element.open).toBe(true)
   expect(wrapper.find('[data-header="khachHang"]').exists()).toBe(false)
-  expect(wrapper.find('[aria-label="Hình thức thanh toán"]').element.disabled).toBe(true)
+  expect(wrapper.find('[aria-label="Hình thức thanh toán"]').element.disabled).toBe(false)
   expect(vm.fields.map(f => f[0])).toEqual(['debit', 'chiTietNo', 'credit', 'chiTietCo', 'amount', 'memo'])
   vm.fresh(vouchers[4][0])
   const row = vm.data.entries[0]
@@ -165,8 +166,7 @@ test('chỉ lấy số khi mở nháp đã lưu, ẩn số không ảnh hưởng
   expect(vm.dirty).toBe(false)
   fill(vm.data.header, { hienSoChungTu: false })
   await vm.$nextTick()
-  expect(identity()).toContain('Đang ẩn khi xem/in (số vẫn do hệ thống cấp tự động)')
-  expect(identity()).not.toContain('PC26-1')
+  expect(identity()).toContain('PC26-1, không in trên chứng từ')
   expect(identity()).toContain('STT ghi sổ · 42')
   fill(vm.$route.query, { id: saved.id })
   vm.fresh(vouchers[1][0])

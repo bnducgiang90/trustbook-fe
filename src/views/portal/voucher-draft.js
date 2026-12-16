@@ -1,5 +1,5 @@
 import { dateToday } from './work'
-import { defaultPayment, blankLine, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
+import { defaultPayment, kindByName, blankLine, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
 
 export function defaultDate(year) {
   const today = dateToday()
@@ -58,10 +58,12 @@ export function storedDraft(editor, year) {
     delete data[key]
     delete data.header[key]
   }
-  if (defaultPayment(data.kind) === 'TM') data.header.hinhThucTT = 'TM'
   if (data.header.email) data.header.email = data.header.email.trim()
   data.partner = data.header.tenDonVi || ''
   data.schemaVersion = 3
+  // The server numbers a draft at save time only when the client names the kind (SPEC 4.2).
+  const kind = kindByName(data.kind)
+  if (kind) data.kindKey = kind.kind
   data.year = String(year)
   data.inputTitle = item.title
   data.inputDate = item.date
