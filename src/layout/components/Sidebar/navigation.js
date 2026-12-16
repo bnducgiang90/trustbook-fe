@@ -38,7 +38,7 @@ export function navigation(delegated, unassigned = false) {
     table('trial', 'el-icon-data-board'), link('/portal/share', 'Xuất báo cáo & chia sẻ', 'el-icon-share'), link('/portal/connections', 'Thông tin kết nối', 'el-icon-connection'),
     link('/portal/service', 'Gói dịch vụ', 'el-icon-shopping-cart-2'),
     group('/dm', 'Quản lý danh mục', 'el-icon-collection', [
-      link('/dm-tai-khoan', 'Danh mục tài khoản'), link('/dm-nhan-vien', 'Danh mục nhân viên'), ...['partners', 'assets', 'items', 'warehouses', 'rates', 'banks'].map(key => table(key)),
+      link('/dm-tai-khoan', 'Danh mục tài khoản'), link('/dm-nhan-vien', 'Danh mục nhân viên'), link('/dm-doi-tac', views.partners.title), ...['assets', 'items', 'warehouses', 'rates', 'banks'].map(key => table(key)),
       ...(delegated ? [] : [link('/dm-others', 'Danh mục khác')])
     ]),
     group('/sach', 'Sổ và đối chiếu', 'el-icon-reading', [

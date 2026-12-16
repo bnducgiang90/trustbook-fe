@@ -24,7 +24,8 @@ export const vouchers = [
 
 export const views = {
   units: { title: 'Đơn vị kế toán', columns: 'code name address phone email' },
-  partners: { title: 'Đối tác', columns: 'code name kind customer_debit customer_credit supplier_debit supplier_credit supplier_name phone address', actions: [['Quản lý khách hàng', '/dm-khach-hang'], ['Quản lý nhà cung cấp', '/dm-nha-cung-cap']] },
+  // The menu title; the screen itself is the partner catalog (/dm-doi-tac).
+  partners: { title: 'Đối tác' },
   assets: { title: 'Tài sản & chi phí trả trước', columns: 'code name kind account warehouse cost accumulated residual', actions: [['Quản lý tài sản', '/dm-tai-san'], ['Quản lý chi phí trả trước', '/dm-chiphi-tratruoc']] },
   warehouses: { title: 'Danh mục kho', columns: 'code name account', actions: [['Quản lý kho', '/dm-kho-hang']] },
   items: { title: 'Vật tư hàng hóa', columns: 'code name warehouse category account unit year quantity amount', actions: [['Quản lý vật tư', '/dm-vatu-hanghoa']] },
