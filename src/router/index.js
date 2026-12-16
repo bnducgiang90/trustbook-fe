@@ -6,12 +6,6 @@ Vue.use(Router)
 /* Layout */
 import Layout from '@/layout'
 
-/* Router Modules */
-import componentsRouter from './modules/components'
-import chartsRouter from './modules/charts'
-import tableRouter from './modules/table'
-import nestedRouter from './modules/nested'
-
 /**
  * Note: sub-menu only appear when route children.length >= 1
  * Detail see: https://panjiachen.github.io/vue-element-admin-site/guide/essentials/router-and-nav.html
@@ -42,6 +36,11 @@ import { views as portalViews, groups as portalGroups } from '@/views/portal/cat
 const portalTable = () => import('@/views/portal/PortalTable')
 const reportForms = () => import('@/views/portal/Reports')
 const workRecords = () => import('@/views/portal/Records')
+// Portal pages with their own screen. The document ledger has one address per voucher kind (SPEC A4).
+const ownPortalPages = {
+  units: { path: '/portal/units', component: () => import('@/views/portal/Units') },
+  documents: { path: '/portal/documents/:kind?', component: () => import('@/views/portal/Documents') }
+}
 const workRoutes = [
   // Spec P10, P12: opening balances and the monthly lock of the books.
   ['Khởi tạo và khóa sổ', 'el-icon-lock', [
@@ -147,8 +146,11 @@ export const constantRoutes = [
 export const asyncRoutes = [
   ...portalGroups.map(([title, icon, keys]) => ({
     path: '/portal-' + keys[0], component: Layout, alwaysShow: true, meta: { title, icon },
-    children: keys.map(key => ({ path: '/portal/' + key, name: 'portal-' + key, component: key === 'units' ? () => import('@/views/portal/Units') : portalTable, props: key === 'units' ? {} : { view: key },
-      meta: { title: portalViews[key].title, portal: key, noCache: true }}))
+    children: keys.map(key => {
+      const own = ownPortalPages[key]
+      return { path: own ? own.path : '/portal/' + key, name: 'portal-' + key, component: own ? own.component : portalTable, props: own ? {} : { view: key },
+        meta: { title: portalViews[key].title, portal: key, noCache: true }}
+    })
   })),
   ...workRoutes.map(([title, icon, items]) => ({
     path: '/workspace-' + items[0][0], component: Layout, alwaysShow: true, meta: { title, icon },
@@ -567,10 +569,6 @@ export const asyncRoutes = [
   // },
 
   // /** when your routing map is too long, you can split it into small modules **/
-  // componentsRouter,
-  // chartsRouter,
-  // nestedRouter,
-  // tableRouter,
 
   // {
   //   path: '/example',

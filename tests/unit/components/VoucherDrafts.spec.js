@@ -4,6 +4,7 @@ import { vouchers } from '@/views/portal/catalog'
 import { voucherContext } from '@/views/portal/voucher-session'
 import request from '@/utils/request'
 import { saveWork } from '@/views/portal/work'
+import { voucherStore } from '../voucher-store'
 
 jest.mock('@/utils/request', () => ({ get: jest.fn(), post: jest.fn() }))
 jest.mock('@/views/portal/work', () => ({ dateToday: () => '2026-01-01', readWork: async() => [], saveWork: jest.fn() }))
@@ -25,7 +26,7 @@ beforeEach(async() => {
     return []
   })
   saveWork.mockImplementation(async(_, item) => ({ ...item, version: 1 }))
-  wrapper = shallowMount(Drafts, { attachTo: document.body, stubs: ['router-link', 'el-dialog'], mocks: { $route: { query: {}, path: vouchers[1][1] }, $message: { success: jest.fn() }, $router: { push: jest.fn() }}})
+  wrapper = shallowMount(Drafts, { store: voucherStore(), attachTo: document.body, stubs: ['router-link', 'el-dialog'], mocks: { $route: { query: {}, path: vouchers[1][1] }, $message: { success: jest.fn() }, $router: { push: jest.fn() }}})
   vm = wrapper.vm
   await new Promise(resolve => setTimeout(resolve, 0))
 })

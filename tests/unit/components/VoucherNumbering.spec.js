@@ -14,11 +14,12 @@ afterEach(() => {
 })
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+const store = { dispatch: jest.fn() }
 const review = { id: 'r', title: 'Phiếu chi', body: '{"entries":[]}', history: '[]', version: 1, state: 'pending', may_review: true }
 async function openReview(row, mocks = {}) {
   request.get.mockResolvedValueOnce([row])
   wrapper = shallowMount(VoucherReviews, {
-    mocks: { $route: { query: { id: row.id }}, ...mocks },
+    mocks: { $route: { query: { id: row.id }}, $store: store, ...mocks },
     stubs: { 'router-link': RouterLinkStub }
   })
   await flush()
@@ -35,6 +36,8 @@ test('duyệt không có $message vẫn tải lại số chính thức', async()
   request.get.mockResolvedValueOnce([{ ...review, ...result }])
   await wrapper.vm.decide('approve')
   expect(wrapper.vm.error).toBe('')
+  // The numbers on the voucher menu are read again after a decision.
+  expect(store.dispatch).toHaveBeenCalledWith('vouchers/loadCounts')
   expect(wrapper.find('tbody').text()).toContain('PC26-1')
   expect(wrapper.text()).toContain('Số chứng từ: PC26-1')
   expect(wrapper.text()).toContain('Chưa cấp (cấp khi ghi sổ)')

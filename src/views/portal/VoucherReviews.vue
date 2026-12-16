@@ -59,6 +59,7 @@ export default {
       try {
         const res = await request.post('/portal/voucher-reviews/' + this.selected, { action, version: this.detail.version, reason: this.reason }, { localErrors: true })
         this.reason = ''
+        this.$store.dispatch('vouchers/loadCounts')
         await this.load()
         if (res && this.$message && this.$message.success) {
           const issued = []

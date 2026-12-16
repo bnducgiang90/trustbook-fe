@@ -62,6 +62,27 @@ export const sections = {
   invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice('bán')]],
   invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice('mua')]]
 }
+// The voucher kinds of SPEC section B, the same rows as GET /portal/voucher_kinds. Used until that
+// catalog has loaded and when it cannot be loaded, so the menu and the entry screens keep working.
+const declare = ([kind, code, name, menuName, tabs, partnerRole, payment, entryPath], index) => Object.freeze({
+  kind, code, name, menu_name: menuName, tabs, partner_role: partnerRole, default_payment: payment,
+  menu_order: index + 1, entry_path: entryPath
+})
+export const KINDS = Object.freeze([
+  ['phieuthutienmat', 'PT', 'Phiếu thu tiền mặt', 'Phiếu thu tiền mặt', ['stockOut', 'invoiceOut'], 'customer', 'TM', '/nhap/phieuthutienmat'],
+  ['phieuchitienmat', 'PC', 'Phiếu chi tiền mặt', 'Phiếu chi tiền mặt', ['stockIn', 'invoiceIn'], 'supplier', 'TM', '/nhap/phieuchitienmat'],
+  ['chungtunganhang', 'NH', 'Chứng từ ngân hàng', 'Chứng từ ngân hàng', ['invoiceIn'], 'both', 'CK', '/nhap/chungtunganhang'],
+  ['purchase.receipt', 'PN', 'Mua hàng chưa thanh toán', 'Mua hàng chưa thanh toán', [], 'supplier', null, '/mua-hang/nhap-kho'],
+  ['banhangthutiensau', 'BH', 'Bán hàng thu tiền sau', 'Bán hàng thu tiền sau', ['stockOut', 'invoiceOut'], 'customer', 'CK', '/nhap/banhangthutiensau'],
+  ['phieunhapvattucongcu', 'PN', 'Nhập vật tư - công cụ', 'Phiếu nhập vật tư - công cụ', ['stockIn', 'invoiceIn'], 'supplier', 'CK', '/nhap/phieunhapvattucongcu'],
+  ['chungtuluuchuyennoibo', 'LC', 'Lưu chuyển nội bộ', 'Chứng từ lưu chuyển nội bộ', ['stockIn', 'stockOut'], 'none', null, '/nhap/chungtuluuchuyennoibo'],
+  ['tangtaisan', 'TT', 'Tăng tài sản', 'Tăng tài sản - CP trả trước', ['assets', 'invoiceIn'], 'both', 'CK', '/nhap/tangtaisan'],
+  ['giamtaisan', 'GT', 'Giảm tài sản', 'Giảm tài sản - CP trả trước', ['assets', 'invoiceOut'], 'both', 'CK', '/nhap/giamtaisan'],
+  ['chungtughiso', 'GS', 'Chứng từ ghi sổ', 'Chứng từ ghi sổ', ['invoiceIn'], 'both', 'CK', '/nhap/chungtughiso'],
+  ['phieuxuatvattucongcu', 'PX', 'Phiếu xuất kho', 'Phiếu xuất kho', ['stockOut', 'invoiceOut'], 'both', null, '/nhap/phieuxuatvattucongcu'],
+  ['khauhaotaisan', 'KH', 'Khấu hao tài sản', 'Khấu hao & phân bổ tháng', ['assets'], 'none', null, '/nhap/khauhaotaisan']
+].map(declare))
+
 // Codes of the shared payment method list (tbldmhinhthuctt), used until that list has loaded.
 export const paymentMethods = [['TM', 'Tiền mặt'], ['CK', 'Chuyển khoản']]
 // Values an older version of the entry screens saved.

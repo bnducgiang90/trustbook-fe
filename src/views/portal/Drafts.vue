@@ -1105,6 +1105,7 @@ export default {
         this.$set(editing.details, 'savedAt', saved.details.savedAt)
         this.baseline = signature(snapshot)
         this.rows = [saved, ...this.rows.filter((r) => r.id !== saved.id)]
+        this.$store.dispatch('vouchers/loadCounts')
         this.$message.success('Đã lưu chứng từ nháp')
         return !this.dirty
       } catch (e) {
