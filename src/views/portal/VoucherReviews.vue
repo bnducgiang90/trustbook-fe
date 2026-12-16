@@ -11,7 +11,7 @@
       <p>STT ghi sổ: {{ detail.stt_gs != null ? detail.stt_gs : 'Chưa cấp (cấp khi ghi sổ)' }}</p>
       <ul v-if="warnings.length" class="tb-notice review-warnings" role="status"><li v-for="(warning,i) in warnings" :key="i">{{ warning.message }}</li></ul>
       <table class="tb-grid"><thead><tr><th>Nợ</th><th>Có</th><th>Số tiền (VND)</th><th>Diễn giải</th></tr></thead><tbody>
-        <tr v-for="(line,index) in detail.body.entries" :key="index"><td>{{ line.debit }}</td><td>{{ line.credit }}</td><td>{{ money(line.amount) }}</td><td>{{ line.memo }}</td></tr></tbody></table>
+        <tr v-for="(line,index) in detail.body.entries" :key="index"><td>{{ line.debit }}<small v-if="line.chiTietNo" class="review-line review-object">{{ objectText(line.debit, line.chiTietNo) }}</small></td><td>{{ line.credit }}<small v-if="line.chiTietCo" class="review-line review-object">{{ objectText(line.credit, line.chiTietCo) }}</small></td><td>{{ money(line.amount) }}</td><td>{{ line.memo }}</td></tr></tbody></table>
       <details><summary>Thông tin chứng từ gửi duyệt</summary><pre>{{ JSON.stringify(detail.body,null,2) }}</pre></details>
       <div v-if="detail.may_review && detail.state==='pending'" class="tb-actions">
         <label>Lý do trả lại<input v-model.trim="reason" maxlength="500"></label>
@@ -50,11 +50,15 @@ import request from '@/utils/request'
 import { voucherContext } from './voucher-session'
 import StatusText from '@/components/StatusText'
 import { resendOnce, noAnswer } from './voucher-draft'
+
+// Accounts 131 and 331 hold a partner code.
+const partnerSide = account => ({ 131: 'customer', 331: 'supplier' })[String(account || '').slice(0, 3)] || ''
 export default {
   name: 'VoucherReviews',
   components: { StatusText },
   data() {
     return { filter: '', rows: [], selected: this.$route.query.id, busy: false, error: '', reason: '', invoice: null, context: voucherContext(),
+      partners: null, ownDetails: [], namesAsked: false,
       invoiceFields: [{ key: 'mauHoaDon', label: 'Mẫu số', max: 20 }, { key: 'kyHieu', label: 'Ký hiệu', max: 20 }, { key: 'soHoaDon', label: 'Số hóa đơn', max: 15 }, { key: 'ngayHoaDon', label: 'Ngày hóa đơn', type: 'date' }, { key: 'maTraCuu', label: 'Mã tra cứu (nếu có)', max: 50 }],
       labels: { pending: 'Chờ duyệt', approved: 'Đã duyệt', posted: 'Đã ghi sổ', returned: 'Đã trả lại', submit: 'Gửi duyệt', resubmit: 'Gửi lại', approve: 'Duyệt', sign: 'Ký cấp hai', post: 'Ghi sổ', return: 'Trả lại', invoice: 'Điền hóa đơn' }}
   },
@@ -73,14 +77,55 @@ export default {
       const stored = (this.$store.state.vouchers || {}).warnings
       return stored && stored.id === this.selected ? stored.list : []
     },
+    needsNames() {
+      const entries = (this.detail && (this.detail.body || {}).entries) || []
+      return entries.some(l => (partnerSide(l.debit) && l.chiTietNo) || (partnerSide(l.credit) && l.chiTietCo))
+    },
     invoiceLines() {
       const detail = this.detail
       return (detail && detail.state === 'posted' && detail.invoice_lines) || []
     }
   },
-  watch: { selected() { this.invoice = null } },
+  watch: {
+    selected() { this.invoice = null },
+    needsNames(needed) { if (needed) this.loadNames() }
+  },
   created() { this.load() },
   methods: {
+    // Names are extra information: the voucher is reviewed without them when they cannot be read.
+    async loadNames() {
+      if (this.namesAsked) return
+      this.namesAsked = true
+      const options = { localErrors: true, background: true }
+      try {
+        const accounts = await request.get('/dm/accounts', options)
+        // An account that lists its own detail codes does not hold partner codes.
+        this.ownDetails = (accounts.items || []).filter(a => a.detail_source === 'account_detail').map(a => a.sohieutk)
+        const rows = []
+        for (let page = 1; ; page++) {
+          const result = await request.get('/portal/partners', { params: { page, size: 500 }, ...options })
+          rows.push(...result.rows)
+          if (!result.rows.length || rows.length >= result.total) break
+        }
+        this.partners = rows
+      } catch (e) {
+        this.namesAsked = false
+      }
+    },
+    // As the server reads a stored code: a partner code or an earlier code, else a tax code of exactly one partner.
+    partnerName(side, code) {
+      const only = list => list.length === 1 ? list[0] : null
+      const found = this.partners.find(p => p.partner_code === code) ||
+        only(this.partners.filter(p => (p.old_codes || []).includes(code) && p[side + '_id'])) ||
+        only(this.partners.filter(p => (p.old_codes || []).includes(code))) ||
+        only(this.partners.filter(p => p.code === code))
+      return found ? found.name : 'Chưa xác định'
+    },
+    objectText(account, code) {
+      const side = partnerSide(account)
+      if (!side || !this.partners || this.ownDetails.includes(String(account))) return code
+      return code + ', ' + this.partnerName(side, code)
+    },
     money(value) { return Number(value).toLocaleString('vi-VN') },
     shortDate(value) { return value ? value.split('-').reverse().join('/') : '' },
     // Posted vouchers carry the state from the server. Before posting, a sales line with neither number nor date waits.
@@ -186,6 +231,7 @@ export default {
 </script>
 <style scoped>pre { white-space:pre-wrap; overflow-wrap:anywhere }
 .review-line { display: block; }
+.review-object { color: var(--tb-muted); overflow-wrap: anywhere; }
 .review-invoices { overflow-x: auto; }
 /* The tables scroll sideways on a phone, so words, dates and amounts are not broken apart. */
 .tb-grid th, .tb-grid td { overflow-wrap: normal; }
