@@ -4,7 +4,7 @@
       <button class="tb-secondary" :disabled="busy" @click="load">Tải lại</button></header>
     <p v-if="error" class="tb-notice" role="alert">{{ error }}</p>
     <section class="tb-panel"><label>Trạng thái <select v-model="filter"><option value="">Tất cả</option><option v-for="state in ['pending','approved','returned','posted']" :key="state" :value="state">{{ labels[state] }}</option></select></label><table class="tb-grid"><thead><tr><th>Ngày</th><th>Chứng từ</th><th>Số chứng từ</th><th>STT ghi sổ</th><th>Trạng thái</th></tr></thead>
-      <tbody><tr v-for="row in visibleRows" :key="row.id"><td>{{ row.day }}</td><td><button class="tb-link" @click="selected=row.id; reason=''">{{ row.title }}</button></td><td>{{ row.voucher_number || 'Chưa cấp' }}</td><td>{{ row.stt_gs != null ? row.stt_gs : 'Chưa cấp' }}</td><td><status-text :text="labels[row.state]" /><status-text v-if="awaitingInvoice(row)" tag="small" class="review-line" text="Chờ phát hành" /></td></tr></tbody></table>
+      <tbody><tr v-for="row in visibleRows" :key="row.id"><td class="review-nowrap">{{ row.day }}</td><td><button class="tb-link" @click="selected=row.id; reason=''">{{ row.title }}</button></td><td>{{ row.voucher_number || 'Chưa cấp' }}</td><td>{{ row.stt_gs != null ? row.stt_gs : 'Chưa cấp' }}</td><td><status-text :text="labels[row.state]" /><status-text v-if="awaitingInvoice(row)" tag="small" class="review-line" text="Chờ phát hành" /></td></tr></tbody></table>
       <p v-if="!busy && !visibleRows.length">Chưa có chứng từ trong năm làm việc.</p></section>
     <section v-if="detail" class="tb-panel"><h2>{{ detail.title }}</h2><p>{{ detail.day }} · {{ labels[detail.state] }}<template v-if="awaitingInvoice(detail)"> · <status-text text="Chờ phát hành" /></template></p>
       <p>Số chứng từ: {{ detail.voucher_number || (detail.signing_required && detail.state === 'approved' && !detail.signed_by ? 'Chờ ký cấp hai' : 'Chưa cấp (cấp khi duyệt)') }}</p>
@@ -28,7 +28,7 @@
           <tbody><tr v-for="line in invoiceLines" :key="line.line">
             <td>{{ line.line }}</td><td>{{ line.nguoiMuaBan }}<small v-if="line.maSoThue" class="review-line">MST {{ line.maSoThue }}</small></td>
             <td class="numeric">{{ money(line.tienHang) }}</td><td class="numeric">{{ money(line.tienThue) }}</td>
-            <td>{{ line.kyHieu }}</td><td>{{ line.soHoaDon }}</td><td>{{ shortDate(line.ngayHoaDon) }}</td>
+            <td>{{ line.kyHieu }}</td><td>{{ line.soHoaDon }}</td><td class="review-nowrap">{{ shortDate(line.ngayHoaDon) }}</td>
             <td><status-text :text="line.status === 'pending' ? 'Chờ phát hành' : 'Đã phát hành'" />
               <button v-if="canFill(line)" type="button" class="tb-link review-line" :disabled="busy" @click="openInvoice(line)">{{ line.status === 'pending' ? 'Điền hóa đơn' : 'Sửa hóa đơn' }}</button></td>
           </tr></tbody></table>
@@ -187,5 +187,9 @@ export default {
 <style scoped>pre { white-space:pre-wrap; overflow-wrap:anywhere }
 .review-line { display: block; }
 .review-invoices { overflow-x: auto; }
+/* The tables scroll sideways on a phone, so words, dates and amounts are not broken apart. */
+.tb-grid th, .tb-grid td { overflow-wrap: normal; }
+.review-nowrap, .tb-grid .numeric { white-space: nowrap; }
+.review-invoices td:nth-child(2) { min-width: 180px; }
 .review-invoice-form h4, .review-invoice-form > p { flex-basis: 100%; margin: 0; }
 .review-warnings { list-style: none; margin: 0; }</style>
