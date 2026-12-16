@@ -228,7 +228,7 @@
                     <small v-if="f[0]==='tienThue' && taxDiff(row,scale)" class="issue">Chênh lệch thuế {{ taxDiff(row,scale) }}</small>
                     <small v-if="f[0]==='hangHoaChiuThue' && goodsName(row)">{{ goodsName(row) }}</small>
                     <small v-if="row.thueKhongKhauTru && (tab==='entries' && f[0]==='amount' || tab==='stockIn' && f[0]==='thanhTien')">+ {{ money(row.thueKhongKhauTru) }} thuế không khấu trừ</small>
-                    <small v-if="tab==='invoiceOut' && f[0]==='soHoaDon' && populated(row) && !row.soHoaDon">Chưa có số HĐĐT — nháp chờ phát hành</small>
+                    <small v-if="tab==='invoiceOut' && f[0]==='soHoaDon' && populated(row) && !row.soHoaDon">{{ awaitingIssue(row) ? 'Chờ phát hành, điền hóa đơn sau khi ghi sổ' : 'Chưa có số hóa đơn, mới lưu nháp được' }}</small>
                     <template v-if="detailConflict(row,f[0])">
                       <button type="button" @click="acceptChanges(row,f[0])">Cập nhật</button>
                       <button type="button" @click="acceptChanges(row,f[0],true)">Xóa</button>
@@ -497,6 +497,10 @@ export default {
       return !list.some(bank => bank.partner + '|' + bank.code === this.bankKey)
     },
     // Tax of invoices marked as not deductible and where it goes; null when nothing is marked.
+    pendingInvoice() {
+      const setting = ((this.$store.state.vouchers || {}).setting)
+      return !!(setting && setting.pending_invoice)
+    },
     deduction() {
       if (!this.tabs.includes('invoiceIn')) return null
       const total = nonDeductibleTax(this.data, this.scale)
@@ -1174,6 +1178,9 @@ export default {
       if (ledgerDetails.some(([k]) => k === fieldKey)) this.expanded = true
       this.focusCell(rowIndex, this.fields.findIndex(f => f[0] === fieldKey))
     },
+    awaitingIssue(row) {
+      return this.pendingInvoice && !String(row.soHoaDon || '').trim() && !String(row.ngayHoaDon || '').trim()
+    },
     async validateForSubmit() {
       const errors = []
       const add = (tab, rowIndex, fieldKey, message) => {
@@ -1247,7 +1254,12 @@ export default {
               }
             }
           } else if (tab.startsWith('invoice')) {
-            for (const key of ['soHoaDon', 'ngayHoaDon', 'maSoThue']) {
+            // G9: with "Chờ phát hành" on, a sales line may leave both the number and the date empty.
+            const waits = tab === 'invoiceOut' && this.pendingInvoice
+            const half = waits && missing('soHoaDon') !== missing('ngayHoaDon')
+            if (half) issue(missing('soHoaDon') ? 'soHoaDon' : 'ngayHoaDon', 'Nhập cả số và ngày hóa đơn, hoặc để trống cả hai nếu chờ phát hành.')
+            for (const key of this.awaitingIssue(row) && tab === 'invoiceOut' ? [] : ['soHoaDon', 'ngayHoaDon', 'maSoThue']) {
+              if (half && missing(key) && key !== 'maSoThue') continue
               if (missing(key) || (key === 'ngayHoaDon' && !isoDate(row[key]))) issue(key, 'Cần thông tin hóa đơn hợp lệ để ghi sổ. Có thể lưu nháp chờ phát hành.')
             }
             if (taxRate(row.thueSuat) === null) issue('thueSuat', 'Thuế suất không hợp lệ')
@@ -1533,7 +1545,8 @@ export default {
         if (prev && prev[key] && this.fields.some(f => f[0] === key)) line[key] = prev[key]
       }
       if (this.tab === 'invoiceIn' || this.tab === 'invoiceOut') {
-        if (this.validDate) line.ngayHoaDon = this.draft.date
+        // A date without a number is refused when sales invoices may be filled in later.
+        if (this.validDate && !(this.tab === 'invoiceOut' && this.pendingInvoice)) line.ngayHoaDon = this.draft.date
         if (this.data.partner) line.nguoiMuaBan = this.data.partner
         if (this.data.header.maSoThue) line.maSoThue = this.data.header.maSoThue
       }

@@ -240,3 +240,18 @@ describe('màn thiết lập chứng từ', () => {
     expect(vm.error).toContain('Kiểm tra bản mới rồi lưu lại')
   })
 })
+
+test.each([[false], [true]])('chờ phát hành %s: hóa đơn bán ra để trống cả số và ngày', async pending => {
+  request.get.mockImplementation(catalog())
+  const base = request.get.getMockImplementation()
+  request.get.mockImplementation(async(path, options) => path === '/portal/settings/vouchers' ? { ...settings, pending_invoice: pending } : base(path, options))
+  const vm = await drafts('/nhap/phieuthutienmat')
+  const row = { key: 'h1', tienHang: '100', tienThue: '10', thueSuat: '10%' }
+  vm.$set(vm.data, 'invoiceOut', [row])
+  const fields = async() => (await vm.validateForSubmit()).filter(i => i.tab === 'invoiceOut').map(i => i.fieldKey)
+  expect(await fields()).toEqual(pending ? [] : ['soHoaDon', 'ngayHoaDon', 'maSoThue'])
+  vm.$set(row, 'soHoaDon', '125')
+  expect(await fields()).toEqual(['ngayHoaDon', 'maSoThue'])
+  const date = (await vm.validateForSubmit()).find(i => i.fieldKey === 'ngayHoaDon')
+  expect(date.message).toContain(pending ? 'để trống cả hai' : 'Cần thông tin hóa đơn')
+})
