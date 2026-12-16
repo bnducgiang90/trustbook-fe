@@ -115,9 +115,12 @@
           </div>
         </details>
         <div v-if="issues.length" class="tb-notice" role="alert">
-          <button v-for="(issue,n) in issues" :key="n" type="button" class="tb-link" @click="focusIssue(issue)">
-            {{ issue.tab==='header' ? 'Đầu phiếu' : sections[issue.tab][0]+' · Dòng '+(issue.rowIndex+1) }} · {{ issue.fieldLabel }} — {{ issue.message }}
-          </button>
+          <template v-for="(issue,n) in issues">
+            <button :key="'issue-' + n" type="button" class="tb-link" @click="focusIssue(issue)">
+              {{ issue.server ? issue.message : (issue.tab==='header' ? 'Đầu phiếu' : sections[issue.tab][0]+' · Dòng '+(issue.rowIndex+1)) + ' · ' + issue.fieldLabel + ': ' + issue.message }}
+            </button>
+            <router-link v-if="issue.link" :key="'link-' + n" class="tb-link issue-link" :to="issue.link">Mở màn khai báo</router-link>
+          </template>
           <button type="button" @click="submitReview">Thử lại</button>
         </div>
         <div v-if="conflicts.length" class="tb-notice">
@@ -391,7 +394,7 @@ import {
   moneyText,
   fold
 } from './voucher-fields'
-import { newDraft, editDraft, storedDraft, signature, sameWrite } from './voucher-draft'
+import { newDraft, editDraft, storedDraft, signature, sameWrite, resendOnce, noAnswer } from './voucher-draft'
 import { profile, loadProfile, displayName } from '@/utils/profile'
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
 
@@ -1176,7 +1179,19 @@ export default {
       }
       this.switchTab(tab)
       if (ledgerDetails.some(([k]) => k === fieldKey)) this.expanded = true
-      this.focusCell(rowIndex, this.fields.findIndex(f => f[0] === fieldKey))
+      this.focusCell(rowIndex || 0, this.fields.findIndex(f => f[0] === fieldKey))
+    },
+    // The server counts lines from 1 over the lines that were sent, so blank lines are skipped here too.
+    serverIssue({ tab, line, field, link }, message) {
+      if (tab !== 'header' && !sections[tab]) return null
+      let rowIndex = null
+      if (tab !== 'header' && line) {
+        const sent = this.data[tab].map((row, i) => (populated(row) ? i : null)).filter(i => i !== null)
+        rowIndex = sent[line - 1]
+      }
+      const fieldKey = field === 'thueKhongKhauTru' ? (tab === 'stockIn' ? 'thanhTien' : 'amount') : field
+      const elementRef = tab === 'header' ? fieldKey : [tab, rowIndex, fieldKey].join('-')
+      return { server: true, tab, rowIndex, fieldKey, message, link, elementRef }
     },
     awaitingIssue(row) {
       return this.pendingInvoice && !String(row.soHoaDon || '').trim() && !String(row.ngayHoaDon || '').trim()
@@ -1295,6 +1310,7 @@ export default {
       if (!kind || !(await this.save())) return
       const snapshot = storedDraft(this.draft, this.context.year)
       this.busy = true
+      let sending = false
       try {
         const payload = snapshot.details
         const numberFields = ['voucherNumber', 'voucher_number', 'bookNumber', 'stt_gs', 'header_id']
@@ -1329,15 +1345,34 @@ export default {
         if (this.foreign) payload.rate = this.rateValue
         else delete payload.rate
         if (!this.sameContext()) return
-        const result = await request.post('/portal/voucher-reviews', {
-          id: snapshot.id, kind: kind[1].split('/').pop(), day: snapshot.date, title: snapshot.title, payload
-        }, { localErrors: true })
+        const body = { id: snapshot.id, kind: kind[1].split('/').pop(), day: snapshot.date, title: snapshot.title, payload }
+        // H2: a returned voucher is sent again against the version that was returned.
+        if (this.reviewMeta && this.reviewMeta.id === snapshot.id && this.reviewMeta.state === 'returned') body.version = this.reviewMeta.version
+        sending = true
+        const result = await resendOnce(() => request.post('/portal/voucher-reviews', body, { localErrors: true }))
+        sending = false
         this.$store.commit('vouchers/warnings', { id: snapshot.id, list: (result && result.warnings) || [] })
         this.busy = false
         await this.$router.push({ path: '/portal/voucher-reviews', query: { id: snapshot.id }})
       } catch (e) {
-        this.error = (e.response && e.response.data && e.response.data.message) || e.message || 'Chưa gửi được chứng từ.'
+        if (sending) await this.submitFailed(e, snapshot.id)
+        else this.error = e.message || 'Chưa gửi được chứng từ.'
       } finally { this.busy = false }
+    },
+    async submitFailed(e, id) {
+      if (noAnswer(e)) {
+        this.error = 'Chưa nhận được phản hồi từ máy chủ. Bấm Gửi duyệt để gửi lại, phiếu không bị tạo hai lần.'
+        return
+      }
+      const data = e.response.data || {}
+      this.error = data.message || 'Chưa gửi được chứng từ.'
+      if (data.code === 'version_conflict') return this.loadReviewMeta(id)
+      const issues = (data.errors || []).map(error => this.serverIssue(error, this.error)).filter(Boolean)
+      if (!issues.length) return
+      this.error = ''
+      this.issues = issues
+      this.busy = false
+      this.$nextTick(() => this.focusIssue(issues[0]))
     },
     async saveNext() {
       const kind = this.data.kind
@@ -2004,6 +2039,7 @@ export default {
   font-size: 13px;
 }
 .detail-link { display: block; font-size: 12px; }
+.issue-link { display: block; }
 .voucher .deduction label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .voucher .stock-cell small { display: block; }
 .tb-dark .voucher .save-bar {

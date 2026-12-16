@@ -13,9 +13,12 @@ export const TOPICS = {
   'chung-tu': {
     title: 'Lập và sửa chứng từ',
     steps: [
-      'Chọn loại chứng từ ở Sổ chứng từ, điền ngày, nội dung và đối tượng.',
+      'Chọn loại chứng từ trong nhóm Sổ chứng từ ở menu, điền ngày, nội dung và tên đối tác. Khách lẻ thì ghi Khách lẻ.',
       'Ở tab Hạch toán, mỗi dòng có tài khoản Nợ, tài khoản Có và số tiền. Dùng phím mũi tên và Enter để chọn nhanh trong danh sách.',
-      'Bấm Ghi và gửi duyệt. Người duyệt ghi sổ hoặc trả lại kèm lý do.',
+      'Bấm Gửi duyệt. Người duyệt ghi sổ hoặc trả lại kèm lý do. Mạng chậm thì bấm Gửi duyệt lại, phiếu không bị tạo hai lần.',
+      'Số chứng từ được cấp khi duyệt hoặc khi lưu nháp lần đầu, tùy Thiết lập chứng từ. Số đã cấp không dùng lại.',
+      'Phiếu xuất kho có cột Tồn. Thuế mua vào không được khấu trừ thì đánh dấu Không khấu trừ trên dòng hóa đơn.',
+      'Đơn vị bật Chờ phát hành thì hóa đơn bán ra được để trống cả số và ngày, điền sau khi ghi sổ ở màn Duyệt chứng từ.',
       'Chứng từ đã ghi vẫn sửa được khi kỳ còn mở. Mỗi lần sửa được lưu, xem ở tab Lịch sử của chứng từ.',
       'Tháng đã khóa sổ không nhận chứng từ mới hay sửa chứng từ cũ.'
     ]
@@ -75,7 +78,7 @@ export const TOPICS = {
 // Which help page a screen points to.
 export function topicFor(path) {
   const p = String(path || '')
-  if (p.startsWith('/nhap/') || p.startsWith('/portal/documents') || p.startsWith('/portal/voucher-reviews') || p.startsWith('/portal/drafts')) return 'chung-tu'
+  if (p.startsWith('/nhap/') || p.startsWith('/portal/documents') || p.startsWith('/portal/voucher-') || p.startsWith('/portal/drafts')) return 'chung-tu'
   if (p.startsWith('/portal/opening')) return 'so-du-dau-ky'
   if (p.startsWith('/portal/periods')) return 'khoa-so'
   if (p.startsWith('/dm-') || p === '/portal/partners' || p === '/portal/items' || p === '/portal/assets') return 'danh-muc'

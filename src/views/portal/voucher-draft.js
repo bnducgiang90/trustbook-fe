@@ -99,3 +99,15 @@ export function sameWrite(a, b) {
     signature(a.details) === signature(b.details)
   )
 }
+
+// SPEC 4.3: after a timeout or a 5xx the same request goes out once more, which the server answers with the
+// earlier result. A refusal (400, 403, 404, 409) is never sent again by itself.
+export async function resendOnce(send) {
+  try {
+    return await send()
+  } catch (e) {
+    if (e.response && e.response.status < 500) throw e
+    return send()
+  }
+}
+export const noAnswer = e => !e.response || e.response.status >= 500

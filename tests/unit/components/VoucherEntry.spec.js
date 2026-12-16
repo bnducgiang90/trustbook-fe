@@ -255,3 +255,53 @@ test.each([[false], [true]])('chờ phát hành %s: hóa đơn bán ra để tr�
   const date = (await vm.validateForSubmit()).find(i => i.fieldKey === 'ngayHoaDon')
   expect(date.message).toContain(pending ? 'để trống cả hai' : 'Cần thông tin hóa đơn')
 })
+
+describe('gửi duyệt: lỗi theo code và gửi lại', () => {
+  async function ready(path) {
+    const vm = await drafts(path)
+    vm.validateForSubmit = async() => []
+    return vm
+  }
+  const refused = (status, data) => ({ response: { status, data }})
+
+  test('hết giờ hoặc 5xx thì tự gửi lại một lần đúng nội dung', async() => {
+    const vm = await ready()
+    request.post.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({ warnings: [] })
+    await vm.submitReview()
+    expect(request.post).toHaveBeenCalledTimes(2)
+    expect(request.post.mock.calls[1][1]).toBe(request.post.mock.calls[0][1])
+    expect(request.post.mock.calls[0][1]).not.toHaveProperty('version')
+    expect(vm.$router.push).toHaveBeenCalled()
+  })
+
+  test('mất phản hồi hai lần thì mời người dùng gửi lại', async() => {
+    const vm = await ready()
+    request.post.mockRejectedValue(refused(503, {}))
+    await vm.submitReview()
+    expect(request.post).toHaveBeenCalledTimes(2)
+    expect(vm.error).toContain('không bị tạo hai lần')
+  })
+
+  test('phiếu bị trả lại gửi kèm phiên bản, version_conflict không tự gửi lại', async() => {
+    const vm = await ready()
+    vm.reviewMeta = { id: vm.draft.id, state: 'returned', version: 3 }
+    request.post.mockRejectedValueOnce(refused(409, { code: 'version_conflict', message: 'Chứng từ đã bị trả lại.' }))
+    await vm.submitReview()
+    expect(request.post).toHaveBeenCalledTimes(1)
+    expect(request.post.mock.calls[0][1].version).toBe(3)
+    expect(vm.error).toBe('Chứng từ đã bị trả lại.')
+  })
+
+  test('lỗi có vị trí được đưa vào đúng dòng, kèm đường tới màn khai báo', async() => {
+    const vm = await ready('/nhap/phieuthutienmat')
+    vm.$set(vm.data.entries[0], 'amount', '5')
+    vm.data.entries.unshift({ key: 'blank' })
+    const message = 'Dòng 1 · TK 1388 chưa khai tài khoản chi tiết.'
+    request.post.mockRejectedValueOnce(refused(400, { code: 'validation_failed', message, errors: [{ tab: 'entries', line: 1, field: 'chiTietNo', link: '/dm-tai-khoan/quan-ly' }] }))
+    await vm.submitReview()
+    await vm.$nextTick()
+    expect(vm.error).toBe('')
+    expect(vm.issues).toEqual([expect.objectContaining({ tab: 'entries', rowIndex: 1, fieldKey: 'chiTietNo', message, link: '/dm-tai-khoan/quan-ly' })])
+    expect(wrapper.find('.issue-link').exists()).toBe(true)
+  })
+})

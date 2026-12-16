@@ -49,6 +49,7 @@
 import request from '@/utils/request'
 import { voucherContext } from './voucher-session'
 import StatusText from '@/components/StatusText'
+import { resendOnce, noAnswer } from './voucher-draft'
 export default {
   name: 'VoucherReviews',
   components: { StatusText },
@@ -116,8 +117,9 @@ export default {
       this.busy = true; this.error = ''
       const body = { version: this.detail.version, line: form.line, reason: form.correcting ? form.reason : '' }
       for (const { key } of this.invoiceFields) body[key] = form[key]
+      const url = '/portal/voucher-reviews/' + this.selected + '/invoice'
       try {
-        await request.post('/portal/voucher-reviews/' + this.selected + '/invoice', body, { localErrors: true })
+        await resendOnce(() => request.post(url, body, { localErrors: true }))
         this.invoice = null
         this.$store.dispatch('vouchers/loadCounts')
         await this.load()
@@ -131,7 +133,7 @@ export default {
           this.error = data.message
         } else {
           const field = data.errors && data.errors[0] && data.errors[0].field
-          this.invoiceProblem(field || '', data.message || 'Chưa lưu được hóa đơn. Bấm Lưu hóa đơn để gửi lại.')
+          this.invoiceProblem(field || '', (!noAnswer(e) && data.message) || 'Chưa lưu được hóa đơn. Bấm Lưu hóa đơn để gửi lại.')
         }
       } finally { this.busy = false }
     },
@@ -159,8 +161,10 @@ export default {
     },
     async decide(action) {
       this.busy = true; this.error = ''
+      const url = '/portal/voucher-reviews/' + this.selected
+      const body = { action, version: this.detail.version, reason: this.reason }
       try {
-        const res = await request.post('/portal/voucher-reviews/' + this.selected, { action, version: this.detail.version, reason: this.reason }, { localErrors: true })
+        const res = await resendOnce(() => request.post(url, body, { localErrors: true }))
         this.reason = ''
         this.$store.dispatch('vouchers/loadCounts')
         this.$store.commit('vouchers/warnings', { id: this.selected, list: (res && res.warnings) || [] })
@@ -171,7 +175,11 @@ export default {
           if (res.stt_gs != null) issued.push('STT ghi sổ: ' + res.stt_gs)
           if (issued.length) this.$message.success(issued.join(' · '))
         }
-      } catch (e) { this.error = (e.response && e.response.data && e.response.data.message) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.' } finally { this.busy = false }
+      } catch (e) {
+        const data = (e.response && e.response.data) || {}
+        if (data.code === 'version_conflict') await this.load()
+        this.error = (!noAnswer(e) && data.message) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.'
+      } finally { this.busy = false }
     }
   }
 }
