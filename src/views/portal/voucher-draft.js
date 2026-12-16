@@ -59,6 +59,9 @@ export function storedDraft(editor, year) {
     delete data.header[key]
   }
   if (data.header.email) data.header.email = data.header.email.trim()
+  // Without a yes, a typed bank account stays on the voucher only (SPEC D4).
+  if (data.header.soTaiKhoan) data.header.luuTaiKhoan = data.header.luuTaiKhoan === 'true' ? 'true' : 'false'
+  else delete data.header.luuTaiKhoan
   data.partner = data.header.tenDonVi || ''
   data.schemaVersion = 3
   // The server numbers a draft at save time only when the client names the kind (SPEC 4.2).

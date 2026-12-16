@@ -4,7 +4,7 @@ import request from '@/utils/request'
 import { KINDS } from '@/views/portal/voucher-fields'
 import { voucherContext } from '@/views/portal/voucher-session'
 
-const empty = () => ({ scope: '', kinds: [], kindsFailed: false, counts: {}, filter: null, setting: null })
+const empty = () => ({ scope: '', kinds: [], kindsFailed: false, counts: {}, filter: null, setting: null, warnings: null })
 // Background reads never show the global error message and never take over an editor's expired session.
 const quiet = { localErrors: true, background: true, preserveEditor: true }
 let countRequest = 0
@@ -27,7 +27,9 @@ export default {
     kindsFailed(state) { state.kindsFailed = true },
     counts(state, rows) { state.counts = rows.reduce((all, row) => ({ ...all, [row.kind]: row }), {}) },
     filter(state, filter) { state.filter = filter },
-    setting(state, setting) { state.setting = setting }
+    setting(state, setting) { state.setting = setting },
+    // Warnings of the last submit or posting, shown on the review screen.
+    warnings(state, value) { state.warnings = value }
   },
   actions: {
     async loadKinds({ state, commit }, force) {

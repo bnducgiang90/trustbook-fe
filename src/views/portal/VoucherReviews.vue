@@ -9,6 +9,7 @@
     <section v-if="detail" class="tb-panel"><h2>{{ detail.title }}</h2><p>{{ detail.day }} · {{ labels[detail.state] }}</p>
       <p>Số chứng từ: {{ detail.voucher_number || (detail.signing_required && detail.state === 'approved' && !detail.signed_by ? 'Chờ ký cấp hai' : 'Chưa cấp (cấp khi duyệt)') }}</p>
       <p>STT ghi sổ: {{ detail.stt_gs != null ? detail.stt_gs : 'Chưa cấp (cấp khi ghi sổ)' }}</p>
+      <ul v-if="warnings.length" class="tb-notice review-warnings" role="status"><li v-for="(warning,i) in warnings" :key="i">{{ warning.message }}</li></ul>
       <table class="tb-grid"><thead><tr><th>Nợ</th><th>Có</th><th>Số tiền (VND)</th><th>Diễn giải</th></tr></thead><tbody>
         <tr v-for="(line,index) in detail.body.entries" :key="index"><td>{{ line.debit }}</td><td>{{ line.credit }}</td><td>{{ money(line.amount) }}</td><td>{{ line.memo }}</td></tr></tbody></table>
       <details><summary>Thông tin chứng từ gửi duyệt</summary><pre>{{ JSON.stringify(detail.body,null,2) }}</pre></details>
@@ -36,7 +37,15 @@ export default {
     return { filter: '', rows: [], selected: this.$route.query.id, busy: false, error: '', reason: '', context: voucherContext(),
       labels: { pending: 'Chờ duyệt', approved: 'Đã duyệt', posted: 'Đã ghi sổ', returned: 'Đã trả lại', submit: 'Gửi duyệt', resubmit: 'Gửi lại', approve: 'Duyệt', sign: 'Ký cấp hai', post: 'Ghi sổ', return: 'Trả lại' }}
   },
-  computed: { visibleRows() { return this.rows.filter(r => !this.filter || r.state === this.filter) }, detail() { return this.rows.find(r => r.id === this.selected) } },
+  computed: {
+    visibleRows() { return this.rows.filter(r => !this.filter || r.state === this.filter) },
+    detail() { return this.rows.find(r => r.id === this.selected) },
+    // Stock warnings of the last submit or posting of the selected voucher.
+    warnings() {
+      const stored = (this.$store.state.vouchers || {}).warnings
+      return stored && stored.id === this.selected ? stored.list : []
+    }
+  },
   created() { this.load() },
   methods: {
     money(value) { return Number(value).toLocaleString('vi-VN') },
@@ -60,6 +69,7 @@ export default {
         const res = await request.post('/portal/voucher-reviews/' + this.selected, { action, version: this.detail.version, reason: this.reason }, { localErrors: true })
         this.reason = ''
         this.$store.dispatch('vouchers/loadCounts')
+        this.$store.commit('vouchers/warnings', { id: this.selected, list: (res && res.warnings) || [] })
         await this.load()
         if (res && this.$message && this.$message.success) {
           const issued = []
@@ -72,4 +82,5 @@ export default {
   }
 }
 </script>
-<style scoped>pre { white-space:pre-wrap; overflow-wrap:anywhere }</style>
+<style scoped>pre { white-space:pre-wrap; overflow-wrap:anywhere }
+.review-warnings { list-style: none; margin: 0; }</style>

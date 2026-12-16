@@ -7,6 +7,7 @@ import { voucherContext } from '@/views/portal/voucher-session'
 import request from '@/utils/request'
 import { saveWork, removeWork } from '@/views/portal/work'
 import { voucherStore } from '../voucher-store'
+import { clearProfile } from '@/utils/profile'
 
 jest.mock('@/utils/request', () => ({ get: jest.fn(), post: jest.fn(), put: jest.fn() }))
 jest.mock('@/views/portal/work', () => ({ dateToday: () => '2026-01-01', readWork: async() => [], saveWork: jest.fn(), removeWork: jest.fn() }))
@@ -19,6 +20,7 @@ let wrapper
 
 beforeEach(() => {
   jest.clearAllMocks()
+  clearProfile()
   global.crypto = { randomUUID: () => 'id-' + ++id }
   voucherContext.mockReturnValue({ owner: 'u', mst: 'm', year: '2026' })
   request.get.mockImplementation(async path => {
@@ -117,6 +119,88 @@ test('TAB ngoài loại chứng từ vẫn hiện và gửi đi khi nháp cũ đ
   expect(vm.data.stockIn[0].maVatTu).toBe('VT1')
   vm.fresh(vm.routeKind)
   expect(vm.tabs).toEqual(['entries', 'invoiceIn'])
+})
+
+const catalog = (extra = {}) => async(path, options) => {
+  if (path === '/portal/voucher_kinds') return { rows: KINDS }
+  if (path === '/portal/settings/vouchers') return settings
+  if (path === '/dm/accounts') return { items: ['111', '1388', '141', '331'].map(sohieutk => ({ sohieutk, trang_thai: 1, requires_detail: /^1[34]/.test(sohieutk), detail_source: /^1[34]/.test(sohieutk) ? 'account_detail' : null })) }
+  if (path === '/dm/accounts/details') return { items: [] }
+  if (path === '/account/profile') return { fullName: 'Nguyễn Văn A' }
+  if (path === '/portal/partner_banks') return { rows: [{ partner: 'M', code: '01', active: 'true' }, { partner: 'M', code: '09', active: 'false' }], total: 2 }
+  if (path === '/portal/payment_methods') return { rows: [] }
+  return extra[path] || []
+}
+
+test('gửi duyệt cần tên đối tác hoặc người giao dịch', async() => {
+  const vm = await drafts()
+  const missing = () => vm.validateForSubmit().then(list => list.some(issue => issue.fieldKey === 'tenDonVi'))
+  expect(await missing()).toBe(true)
+  vm.$set(vm.data.header, 'tenNguoiGiaoDich', 'Khách lẻ')
+  expect(await missing()).toBe(false)
+  vm.$set(vm.data.header, 'tenNguoiGiaoDich', '')
+  vm.$set(vm.data.header, 'tenDonVi', 'Công ty B')
+  expect(await missing()).toBe(false)
+})
+
+test('phiếu không có đối tác điền sẵn người lập, đổi loại thì bỏ tên đã điền', async() => {
+  request.get.mockImplementation(catalog())
+  const vm = await drafts('/portal/drafts', { kind: 'khauhaotaisan' })
+  await flush()
+  expect(vm.data.header.tenNguoiGiaoDich).toBe('Nguyễn Văn A')
+  expect(vm.visibleHeader.map(f => f[0])).not.toContain('khachHang')
+  expect(vm.dirty).toBe(false)
+  vm.data.kind = vouchers[1][0]
+  vm.changeKind()
+  expect(vm.data.header.tenNguoiGiaoDich).toBe('')
+})
+
+test('tài khoản mới được hỏi trước khi lưu, không trả lời thì không lưu vào danh mục', async() => {
+  request.get.mockImplementation(catalog())
+  const vm = await drafts()
+  const type = async account => {
+    vm.$set(vm.data.header, 'maSoThue', 'M')
+    vm.$set(vm.data.header, 'soTaiKhoan', account)
+    vm.headerInput('soTaiKhoan')
+    await flush()
+  }
+  await type('09')
+  expect(wrapper.find('.bank-ask').exists()).toBe(false)
+  expect(vm.lookupItems).toEqual([])
+  await type('02')
+  expect(wrapper.find('.bank-ask').text()).toContain('Lưu tài khoản này cho lần sau?')
+  await vm.save()
+  expect(saveWork.mock.calls[0][1].details.header.luuTaiKhoan).toBe('false')
+  await type('03')
+  wrapper.find('.bank-ask__yes').trigger('click')
+  await vm.save()
+  expect(saveWork.mock.calls[1][1].details.header.luuTaiKhoan).toBe('true')
+  await type('04')
+  expect(vm.data.header.luuTaiKhoan).toBeUndefined()
+})
+
+test.each([
+  ['141', 'Chọn nhân viên cho TK 141', '/dm-nhan-vien'],
+  ['1388', 'Bổ sung chi tiết TK 1388', '/dm-tai-khoan/quan-ly']
+])('TK %s bắt buộc chi tiết và chỉ đường khi chưa khai', async(code, message, to) => {
+  request.get.mockImplementation(catalog())
+  const vm = await drafts()
+  await vm.fetchCatalog('accounts', true)
+  const row = vm.data.entries[0]
+  vm.$set(row, 'debit', code)
+  vm.$set(row, 'amount', '10')
+  const issues = await vm.validateForSubmit()
+  expect(issues.map(i => i.message)).toContain(message)
+  expect(vm.detailLink(row, ['chiTietNo', 'Chi tiết Nợ', 'details']).to).toBe(to)
+})
+
+test('cảnh báo trả về khi gửi duyệt được giữ cho màn duyệt', async() => {
+  const vm = await drafts()
+  const warnings = [{ code: 'stock_detail_missing', message: 'Dòng 1 · TK 1561 chưa có dòng vật tư.' }]
+  request.post.mockResolvedValueOnce({ warnings })
+  vm.validateForSubmit = async() => []
+  await vm.submitReview()
+  expect(vm.$store.state.vouchers.warnings).toEqual({ id: vm.draft.id, list: warnings })
 })
 
 describe('màn thiết lập chứng từ', () => {

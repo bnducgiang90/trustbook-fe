@@ -240,6 +240,12 @@ export const asyncRoutes = [
         }
       },
       {
+        path: '/dm-nhan-vien',
+        component: () => import('@/views/danhmucchung/dm-nhan-vien/index'),
+        name: 'tbldmcanbo141',
+        meta: { title: 'Danh mục nhân viên', icon: 'documentation', noCache: true }
+      },
+      {
         path: '/dm-khach-hang',
         component: () => import('@/views/danhmucchung/dm-khachhang/index'),
         name: 'tbldmkhachhang',

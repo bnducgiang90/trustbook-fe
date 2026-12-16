@@ -147,23 +147,33 @@
       <el-form-item label="Email" prop="email">
         <el-input v-model.trim="form.email" maxlength="254" type="email" />
       </el-form-item>
-      <div v-if="!isEdit || bankAccountsLoaded">
-        <h4>Tài khoản ngân hàng bổ sung</h4>
-        <el-row v-for="(bank, index) in additionalBanks" :key="index" :gutter="12">
-          <el-col :span="10">
-            <el-form-item label="Số tài khoản">
-              <el-input v-model.trim="bank.code" maxlength="50" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="11">
-            <el-form-item label="Ngân hàng">
-              <el-input v-model.trim="bank.name" maxlength="150" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="3">
-            <el-button @click="additionalBanks.splice(index, 1)">Xóa</el-button>
-          </el-col>
-        </el-row>
+      <div v-if="!isEdit || bankAccountsLoaded" class="partner-banks">
+        <h4>Tài khoản ngân hàng khác của đối tác</h4>
+        <p v-if="isEdit && primaryCode" class="bank-primary">
+          <span>Tài khoản {{ primaryCode }} trên thẻ: <strong :class="{ 'bank-off': !inUse(primaryBank) }">{{ inUse(primaryBank) ? 'đang dùng' : 'ngừng dùng' }}</strong></span>
+          <label><input type="radio" name="bank-default" :checked="isDefault(primaryBank)" :disabled="!inUse(primaryBank)" @change="chooseDefault(cardBank())"> Mặc định</label>
+          <el-button size="mini" class="bank-primary__toggle" @click="toggleBank(cardBank())">{{ inUse(primaryBank) ? 'Ngừng dùng' : 'Dùng lại' }}</el-button>
+        </p>
+        <div v-for="(bank, index) in otherBanks" :key="index" class="bank-row">
+          <el-row :gutter="12">
+            <el-col :xs="24" :sm="12">
+              <el-form-item label="Số tài khoản">
+                <el-input v-model.trim="bank.code" maxlength="50" :disabled="bank.saved" />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="12">
+              <el-form-item label="Ngân hàng">
+                <el-input v-model.trim="bank.name" maxlength="150" :disabled="!inUse(bank)" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <p class="bank-actions">
+            <strong v-if="!inUse(bank)" class="bank-off">Ngừng dùng</strong>
+            <label><input type="radio" name="bank-default" :checked="isDefault(bank)" :disabled="!inUse(bank)" @change="chooseDefault(bank)"> Mặc định</label>
+            <el-button v-if="bank.saved" size="mini" @click="toggleBank(bank)">{{ inUse(bank) ? 'Ngừng dùng' : 'Dùng lại' }}</el-button>
+            <el-button v-else size="mini" @click="additionalBanks.splice(additionalBanks.indexOf(bank), 1)">Bỏ dòng</el-button>
+          </p>
+        </div>
         <el-form-item>
           <el-button :disabled="additionalBanks.length >= 50" @click="additionalBanks.push({ code: '', name: '' })">Thêm tài khoản</el-button>
         </el-form-item>
@@ -256,6 +266,9 @@ export default {
     }
   },
   computed: {
+    primaryCode() { return (this.form.tai_khoan || '').trim() },
+    primaryBank() { return this.primaryCode ? this.additionalBanks.find(b => b.code.trim() === this.primaryCode) : undefined },
+    otherBanks() { return this.additionalBanks.filter(b => b !== this.primaryBank) },
     dialogVisible: {
       get() {
         return this.visible
@@ -274,6 +287,27 @@ export default {
     }
   },
   methods: {
+    inUse(bank) { return !bank || bank.active !== false },
+    isDefault(bank) { return !!bank && (bank.is_default === true || bank.is_default === 'true') },
+    // The account on the partner card gets its own row only once its state is changed here.
+    cardBank() {
+      if (this.primaryBank) return this.primaryBank
+      const bank = { code: this.primaryCode, name: this.form.ngan_hang || '', is_default: false, active: true, saved: true }
+      this.additionalBanks.push(bank)
+      return bank
+    },
+    chooseDefault(bank) {
+      for (const other of this.additionalBanks) this.$set(other, 'is_default', false)
+      this.$set(bank, 'is_default', true)
+      this.$set(bank, 'changed', true)
+    },
+    // Accounts are never removed: they stop being offered and can be used again (SPEC D3).
+    toggleBank(bank) {
+      const active = !this.inUse(bank)
+      this.$set(bank, 'active', active)
+      if (!active) this.$set(bank, 'is_default', false)
+      this.$set(bank, 'changed', true)
+    },
     async initForm() {
       this.additionalBanks = []
       this.bankAccountsLoaded = false
@@ -292,14 +326,13 @@ export default {
         if (!ref) return
         try {
           const result = await service.get(baseUrl + '/portal/partner_banks', {
-            params: { ref, size: 500 }, localErrors: true
+            params: { ref, size: 500, status: 'all' }, localErrors: true
           })
           if (this.form !== form || !this.visible) return
           if (!Array.isArray(result.rows) || result.total > result.rows.length) throw new Error('Incomplete bank list')
-          const primary = (this.supplierData.tai_khoan || '').trim()
           this.additionalBanks = result.rows
-            .filter(b => (!b.partner || b.partner === ref) && b.code.trim() !== primary)
-            .map(b => ({ code: b.code.trim(), name: b.name || '', is_default: b.is_default === 'true' }))
+            .filter(b => !b.partner || b.partner === ref)
+            .map(b => ({ code: b.code.trim(), name: b.name || '', is_default: b.is_default === 'true', active: b.active !== 'false', saved: true }))
           this.bankAccountsLoaded = true
         } catch (error) {
           if (this.form !== form || !this.visible) return
@@ -349,7 +382,14 @@ export default {
         delete payload.bank_accounts
         if (this.isEdit) payload.id = this.supplierData.id
         const primary = (payload.tai_khoan || '').trim()
-        const banks = this.additionalBanks.filter(b => b.code.trim() !== primary || !primary)
+        const banks = this.additionalBanks
+          .filter(b => !primary || b.code.trim() !== primary || b.changed)
+          .map(b => ({
+            code: b.code.trim(),
+            name: (primary && b.code.trim() === primary ? payload.ngan_hang : b.name) || '',
+            is_default: this.isDefault(b) && this.inUse(b),
+            active: this.inUse(b)
+          }))
         if (this.bankAccountsLoaded || (!this.isEdit && banks.length)) payload.bank_accounts = banks
         await service.post(baseUrl + '/dm/upsert', payload, { localErrors: true })
 
@@ -378,5 +418,23 @@ export default {
 
 .el-form-item {
   margin-bottom: 18px;
+}
+
+.bank-primary,
+.bank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 14px;
+}
+
+.bank-row {
+  border-bottom: 1px solid var(--tb-line);
+  margin-bottom: 14px;
+}
+
+.bank-off {
+  color: #B42318;
 }
 </style>

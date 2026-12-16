@@ -57,6 +57,7 @@ test('đầu phiếu và chi tiết giữ mã sửa tay', async() => {
 test('đợi chi tiết, khử trùng, lỗi mạng và focus', async() => {
   const row = vm.data.entries[0]
   fill(row, { debit: '111', credit: '111', amount: '0' })
+  fill(vm.data.header, { tenNguoiGiaoDich: 'Khách lẻ' })
   request.get.mockRejectedValueOnce(new Error('offline'))
   const errors = await vm.validateForSubmit()
   expect(errors.map(e => e.fieldKey)).toEqual(['chiTietNo', 'chiTietCo', 'amount'])
@@ -73,6 +74,7 @@ test('đợi chi tiết, khử trùng, lỗi mạng và focus', async() => {
   expect(request.post).not.toHaveBeenCalled()
 })
 test('gửi thuế thuần, giữ nháp và chặn sai tenant', async() => {
+  fill(vm.data.header, { tenNguoiGiaoDich: 'Khách lẻ' })
   fill(vm.data.entries[0], { debit: '111', credit: '331', chiTietCo: 'NCC', amount: '116' })
   fill(vm.data.invoiceIn[0], { tienHang: '105', thueSuat: '10%', tienThue: '11', soHoaDon: '1', ngayHoaDon: '01012026', maSoThue: 'M' })
   await vm.submitReview()
@@ -116,6 +118,7 @@ test.each(['Lưu chuyển nội bộ', 'Nhập vật tư - công cụ', 'Phiếu
   vm.fresh(kind)
   vm.$set(vm.catalogs, 'items', [{ code: 'VT', warehouse: 'K', category: 'G' }])
   fill(vm.data.entries[0], { debit: '111', credit: '331', chiTietCo: 'NCC', amount: '100' })
+  fill(vm.data.header, { tenNguoiGiaoDich: 'Khách lẻ' })
   fill(vm.data.stockIn[0], { maKhoNhap: 'K', maNhom: 'G', maVatTu: 'VT', soLuong: '1', thanhTien: '100' })
   vm.refreshAmounts()
   expect(vm.populated(vm.data.invoiceIn[0])).toBe(false)
@@ -141,7 +144,7 @@ const reviews = '/portal/voucher-reviews'
 test('ẩn số chỉ thay đổi hiển thị, loại số ở cả ba cấp khi gửi duyệt', async() => {
   const fields = { voucherNumber: 'X', voucher_number: 'Y', bookNumber: 4, stt_gs: 5, header_id: 'Z' }
   fill(vm.data, fields)
-  fill(vm.data.header, { ...fields, hienSoChungTu: false })
+  fill(vm.data.header, { ...fields, hienSoChungTu: false, tenNguoiGiaoDich: 'Khách lẻ' })
   fill(vm.data.entries[0], { ...fields, debit: '111', credit: '331', chiTietCo: 'NCC', amount: '116' })
   await vm.submitReview()
   const { payload } = request.post.mock.calls[0][1]

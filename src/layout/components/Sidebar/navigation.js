@@ -20,7 +20,7 @@ const english = {
   'Khấu hao & phân bổ': 'Depreciation & allocations', 'Đối chiếu sổ và chứng từ': 'Reconciliation', 'Lịch sử đối chiếu': 'Reconciliation history',
   'Lịch báo cáo': 'Report schedule', 'Kết nối & quản trị': 'Integrations & administration', 'Hộp thư hóa đơn': 'Invoice inbox',
   'Nhận hóa đơn XML': 'Import invoice XML', 'Lịch sử nhận hóa đơn': 'Import history', 'Hồ sơ kết nối': 'Connections',
-  'Nguyên tắc hạch toán': 'Accounting policies', 'Người dùng & quyền truy cập': 'Users & access', 'Chứng từ nháp': 'Draft vouchers', 'Thông tin kết nối': 'Connections', 'Gói dịch vụ': 'Plans & billing', 'Thiết lập chứng từ': 'Voucher settings'
+  'Nguyên tắc hạch toán': 'Accounting policies', 'Người dùng & quyền truy cập': 'Users & access', 'Chứng từ nháp': 'Draft vouchers', 'Thông tin kết nối': 'Connections', 'Gói dịch vụ': 'Plans & billing', 'Thiết lập chứng từ': 'Voucher settings', 'Danh mục nhân viên': 'Employees'
 }
 export function navTitle(title) { return preferences.english ? english[title] || title : title }
 
@@ -38,7 +38,7 @@ export function navigation(delegated, unassigned = false) {
     table('trial', 'el-icon-data-board'), link('/portal/share', 'Xuất báo cáo & chia sẻ', 'el-icon-share'), link('/portal/connections', 'Thông tin kết nối', 'el-icon-connection'),
     link('/portal/service', 'Gói dịch vụ', 'el-icon-shopping-cart-2'),
     group('/dm', 'Quản lý danh mục', 'el-icon-collection', [
-      link('/dm-tai-khoan', 'Danh mục tài khoản'), ...['partners', 'assets', 'items', 'warehouses', 'rates', 'banks'].map(key => table(key)),
+      link('/dm-tai-khoan', 'Danh mục tài khoản'), link('/dm-nhan-vien', 'Danh mục nhân viên'), ...['partners', 'assets', 'items', 'warehouses', 'rates', 'banks'].map(key => table(key)),
       ...(delegated ? [] : [link('/dm-others', 'Danh mục khác')])
     ]),
     group('/sach', 'Sổ và đối chiếu', 'el-icon-reading', [

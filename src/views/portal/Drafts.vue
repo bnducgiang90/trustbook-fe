@@ -100,6 +100,17 @@
               </div>
               <label v-else-if="f[0]==='email'" :key="f[0]">Email<input v-model="data.header.email" data-header="email" maxlength="254" inputmode="email" @blur="trimEmail"></label>
               <label v-else :key="f[0]">{{ f[1] }}<input v-model="data.header[f[0]]"></label>
+              <div v-if="f[0] === 'soTaiKhoan' && bankQuestion" :key="f[0] + '-ask'" class="bank-ask" role="status">
+                <template v-if="data.header.luuTaiKhoan === 'true'">
+                  <span>Tài khoản này sẽ được lưu vào danh mục khi lưu phiếu.</span>
+                  <button type="button" class="tb-link" @click="answerBank(false)">Không lưu nữa</button>
+                </template>
+                <template v-else>
+                  <span>Lưu tài khoản này cho lần sau?</span>
+                  <button type="button" class="tb-link bank-ask__yes" @click="answerBank(true)">Lưu</button>
+                  <button type="button" class="tb-link bank-ask__no" @click="answerBank(false)">Không</button>
+                </template>
+              </div>
             </template>
           </div>
         </details>
@@ -215,6 +226,7 @@
                   >
                     Dòng {{ i + 1 }} · {{ cellError(row, f) }}
                   </button>
+                  <router-link v-if="detailLink(row, f)" class="tb-link detail-link" :to="detailLink(row, f).to">{{ detailLink(row, f).text }}</router-link>
                 </td>
                 <td class="row-action">
                   <button type="button" class="row-drop" :aria-label="'Bỏ dòng ' + (i + 1)" :title="'Bỏ dòng ' + (i + 1)" @click="drop(i)">
@@ -313,7 +325,7 @@
     </el-dialog>
     <voucher-lookup
       v-if="lookup"
-      :label="lookupLabels[lookup.source]"
+      :label="lookupTitle"
       :items="lookupItems"
       :busy="lookupBusy"
       :error="lookupError"
@@ -353,6 +365,7 @@ import {
   fold
 } from './voucher-fields'
 import { newDraft, editDraft, storedDraft, signature, sameWrite } from './voucher-draft'
+import { profile, loadProfile, displayName } from '@/utils/profile'
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
 
 export default {
@@ -373,6 +386,10 @@ export default {
       reviewChecked: false,
       // Sections an older draft already filled although its kind has no such tab (SPEC B4).
       keptTabs: [],
+      // The name filled in as the person on a voucher without a partner, so it can be taken back.
+      authorFilled: '',
+      // Account and partner the person declined to save.
+      bankDeclined: '',
       baseline: '',
       loading: false,
       busy: false,
@@ -438,6 +455,23 @@ export default {
       return headerFields.filter(([key]) => this.data.header[key] || !hidden.includes(key))
     },
     paymentCode() { return this.data.header.hinhThucTT || '' },
+    bankKey() {
+      if (!this.data) return ''
+      const account = String(this.data.header.soTaiKhoan || '').trim()
+      const mst = String(this.data.header.maSoThue || '').trim()
+      return account && mst ? mst + '|' + account : ''
+    },
+    // Asked only for an account the partner does not have yet (SPEC D4).
+    bankQuestion() {
+      const list = this.catalogs.partner_banks
+      if (!this.bankKey || !list || this.bankDeclined === this.bankKey) return false
+      return !list.some(bank => bank.partner + '|' + bank.code === this.bankKey)
+    },
+    lookupTitle() {
+      if (!this.lookup) return ''
+      if (this.lookup.source === 'accountDetails' && /^141/.test(this.lookup.code)) return 'nhân viên'
+      return this.lookupLabels[this.lookup.source]
+    },
     transactionSummary() {
       const payment = this.paymentChoices.find(m => m[0] === this.paymentCode)
       return [this.data.partner, this.data.header.maSoThue, payment && payment[1]].filter(Boolean).join(' · ')
@@ -487,7 +521,8 @@ export default {
       const all = this.catalogs[this.catalogKey(source)] || []
       if (source === 'partnerBanks') {
         const mst = (this.data.header.maSoThue || '').trim()
-        return mst ? all.filter(i => i.partner === mst) : all
+        const active = all.filter(i => i.active !== 'false')
+        return mst ? active.filter(i => i.partner === mst) : active
       }
       const { row } = this.lookup
       if (source === 'accountDetails') return this.detailSpec(this.lookup.code).items || []
@@ -579,6 +614,11 @@ export default {
       return new Set((this.catalogs.accounts || []).map((row) => row.code))
     }
   },
+  watch: {
+    bankKey(key) {
+      if (key && !this.catalogs.partner_banks) this.fetchCatalog('partnerBanks', true)
+    }
+  },
   async created() {
     // Values the helper filled, per line key and column; the user's own input is never overwritten.
     this.inFlight = new Map()
@@ -623,6 +663,41 @@ export default {
         const code = defaultPayment(this.data.kind, this.kinds)
         this.$set(this.data.header, 'hinhThucTT', code && resolvePaymentCode(code, this.catalogs.payment_methods))
       }
+      this.fillAuthor()
+    },
+    // Vouchers without a partner start with the person who makes them as the person on the voucher (SPEC D2).
+    async fillAuthor() {
+      const header = this.data.header
+      if (this.role !== 'none') {
+        if (this.authorFilled && header.tenNguoiGiaoDich === this.authorFilled) this.$set(header, 'tenNguoiGiaoDich', '')
+        this.authorFilled = ''
+        return
+      }
+      const editor = this.draft
+      if (editor.version || header.tenNguoiGiaoDich) return
+      try { if (!profile.data) await loadProfile() } catch { return }
+      const name = displayName(profile.data)
+      if (editor !== this.draft || !name || header.tenNguoiGiaoDich || this.role !== 'none') return
+      const clean = !this.dirty
+      this.authorFilled = name
+      this.$set(header, 'tenNguoiGiaoDich', name)
+      if (clean) this.baseline = signature(this.draft)
+    },
+    answerBank(save) {
+      this.$set(this.data.header, 'luuTaiKhoan', save ? 'true' : 'false')
+      this.bankDeclined = save ? '' : this.bankKey
+    },
+    // A changed account or partner needs a new answer.
+    forgetBankAnswer() {
+      this.$delete(this.data.header, 'luuTaiKhoan')
+      this.bankDeclined = ''
+    },
+    detailLink(row, field) {
+      if (field[2] !== 'details') return null
+      const code = row[field[0] === 'chiTietNo' ? 'debit' : 'credit']
+      const spec = this.detailSpec(code)
+      if (spec.source !== 'accountDetails' || !spec.required || spec.pending || spec.error || (spec.items || []).length) return null
+      return /^141/.test(code) ? { to: '/dm-nhan-vien', text: 'Thêm nhân viên' } : { to: '/dm-tai-khoan/quan-ly', text: 'Khai tài khoản chi tiết' }
     },
     setPayment(code) {
       this.paymentManual = true
@@ -633,6 +708,7 @@ export default {
     },
     headerInput(key) {
       const h = this.data.header
+      if (key === 'soTaiKhoan' || key === 'maSoThue') this.forgetBankAnswer()
       if (key === 'tenNguoiGiaoDich') this.$set(h, 'maNguoiGiaoDich', '')
       if (key === 'tenDonVi') this.data.partner = h.tenDonVi
       if (['tenDonVi', 'maSoThue', 'khachHang', 'nhaCungCap'].includes(key)) this.syncPartner()
@@ -841,6 +917,8 @@ export default {
     install(draft) {
       this.reviewMeta = null
       this.reviewChecked = !draft.version
+      this.authorFilled = ''
+      this.bankDeclined = ''
       this.draft = draft
       this.loadReviewMeta(draft.id)
       this.baseline = signature(draft)
@@ -950,13 +1028,16 @@ export default {
       const errors = []
       const add = (tab, rowIndex, fieldKey, message) => {
         const field = tab === 'header' ? null : sections[tab][1].concat(ledgerDetails).find(f => f[0] === fieldKey)
-        const fieldLabel = field ? field[1] : { date: 'Ngày chứng từ', rateInput: 'Tỷ giá', email: 'Email', soTaiKhoan: 'Số tài khoản', nganHang: 'Ngân hàng' }[fieldKey]
+        const fieldLabel = field ? field[1] : { tenDonVi: 'Tên đối tác', date: 'Ngày chứng từ', rateInput: 'Tỷ giá', email: 'Email', soTaiKhoan: 'Số tài khoản', nganHang: 'Ngân hàng' }[fieldKey]
         errors.push({ tab, rowIndex, fieldKey, fieldLabel, message, elementRef: tab === 'header' ? fieldKey : [tab, rowIndex, fieldKey].join('-') })
       }
       if (!this.validDate || this.validDate.slice(0, 4) !== this.context.year) add('header', 0, 'date', 'Nhập ngày hợp lệ trong năm làm việc')
       if (this.foreign && !this.rateValue) add('header', 0, 'rateInput', 'Tỷ giá phải lớn hơn 0')
       const email = (this.data.header.email || '').trim()
       if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) add('header', 0, 'email', 'Email không hợp lệ')
+      if (!['tenDonVi', 'tenNguoiGiaoDich'].some(key => String(this.data.header[key] || '').trim())) {
+        add('header', 0, 'tenDonVi', 'Nhập tên đối tác hoặc người giao dịch, khách lẻ thì ghi Khách lẻ')
+      }
       for (const [key, max] of [['soTaiKhoan', 50], ['nganHang', 150]]) {
         if ((this.data.header[key] || '').length > max) add('header', 0, key, 'Tối đa ' + max + ' ký tự')
       }
@@ -976,7 +1057,7 @@ export default {
           if (!accounts.get(code)) issue(side, 'Chọn tài khoản đang hoạt động')
           const spec = this.detailSpec(code)
           if (spec.pending || spec.error) issue(key, 'Không xác minh được chi tiết TK ' + code)
-          else if (spec.required && !String(row[key] || '').trim()) issue(key, 'Bổ sung chi tiết TK ' + code)
+          else if (spec.required && !String(row[key] || '').trim()) issue(key, (/^141/.test(code) ? 'Chọn nhân viên cho TK ' : 'Bổ sung chi tiết TK ') + code)
         }
         const value = lineAmount(row, this.scale)
         if (value === null || !Big(value).gt(0)) issue('amount', 'Số tiền phải lớn hơn 0')
@@ -1078,9 +1159,10 @@ export default {
         if (this.foreign) payload.rate = this.rateValue
         else delete payload.rate
         if (!this.sameContext()) return
-        await request.post('/portal/voucher-reviews', {
+        const result = await request.post('/portal/voucher-reviews', {
           id: snapshot.id, kind: kind[1].split('/').pop(), day: snapshot.date, title: snapshot.title, payload
         }, { localErrors: true })
+        this.$store.commit('vouchers/warnings', { id: snapshot.id, list: (result && result.warnings) || [] })
         this.busy = false
         await this.$router.push({ path: '/portal/voucher-reviews', query: { id: snapshot.id }})
       } catch (e) {
@@ -1473,7 +1555,8 @@ export default {
           let total
           do {
             const r = await request.get('/portal/' + source, {
-              params: { page, size: 500 },
+              // Deactivated accounts are needed too, so that typing one again is not offered as new.
+              params: source === 'partner_banks' ? { page, size: 500, status: 'all' } : { page, size: 500 },
               localErrors: true,
               preserveEditor: true
             })
@@ -1520,6 +1603,7 @@ export default {
         email: item.email, soTaiKhoan: item.bank_account, nganHang: item.bank,
         khachHang: role === 'supplier' ? '' : item.customer_id, nhaCungCap: role === 'customer' ? '' : item.supplier_id }
       for (const [key, value] of Object.entries(values)) this.$set(h, key, value || '')
+      this.forgetBankAnswer()
       this.data.partner = h.tenDonVi
       this.syncPartner()
       if (this.$refs.transaction) this.$refs.transaction.open = true
@@ -1533,6 +1617,7 @@ export default {
           if (row === this.data) this.$set(row, key, item.name || item.code)
           this.fillPartner(item, { customers: 'customer', suppliers: 'supplier' }[source])
         } else if (source === 'partnerBanks') {
+          this.forgetBankAnswer()
           this.$set(row, 'soTaiKhoan', item.code)
           this.$set(row, 'nganHang', item.name || '')
         } else if (source === 'contacts') {
@@ -1735,6 +1820,15 @@ export default {
 .lookup-field button {
   flex: none;
 }
+.bank-ask {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.detail-link { display: block; font-size: 12px; }
 .tb-dark .voucher .save-bar {
   background: var(--tb-tint);
 }

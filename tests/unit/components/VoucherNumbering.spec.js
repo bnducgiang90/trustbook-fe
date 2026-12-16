@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
-const store = { dispatch: jest.fn() }
+const store = { dispatch: jest.fn(), commit: jest.fn(), state: { vouchers: {}}}
 const review = { id: 'r', title: 'Phiếu chi', body: '{"entries":[]}', history: '[]', version: 1, state: 'pending', may_review: true }
 async function openReview(row, mocks = {}) {
   request.get.mockResolvedValueOnce([row])
