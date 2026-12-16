@@ -355,6 +355,7 @@
     </el-dialog>
     <voucher-lookup
       v-if="lookup"
+      ref="lookup"
       :label="lookupTitle"
       :items="lookupItems"
       :busy="lookupBusy"
@@ -362,7 +363,8 @@
       :initial-term="lookup.term"
       :filter-note="filterNote"
       :can-show-all="!!filterNote"
-      @show-all="lookup.all=true"
+      :show-all-label="lookup.source === 'items' ? undefined : 'Xem tất cả đối tác'"
+      @show-all="showAll"
       @retry="loadLookup"
       @cancel="closeLookup()"
       @choose="closeLookup"
@@ -527,6 +529,7 @@ export default {
     lookupTitle() {
       if (!this.lookup) return ''
       if (this.lookup.source === 'accountDetails' && /^141/.test(this.lookup.code)) return 'nhân viên'
+      if (this.lookup.all && ['customers', 'suppliers', 'customerDetails', 'supplierDetails'].includes(this.lookup.source)) return 'đối tác'
       return this.lookupLabels[this.lookup.source]
     },
     transactionSummary() {
@@ -568,9 +571,21 @@ export default {
       if (current && !base.some(m => m[0] === current)) base.push([current, legacyPayments[current] || legacyPayments[current.toUpperCase()] || current])
       return base
     },
+    // The role a partner lookup lists by default, '' when it lists every partner (SPEC B1, B2). The header
+    // follows the voucher kind, an invoice line follows its tab, and accounts 131 and 331 follow the account.
+    lookupSide() {
+      if (!this.lookup) return ''
+      const { source, row } = this.lookup
+      if (source === 'customers' || source === 'customerDetails') return 'customer'
+      if (source === 'suppliers' || source === 'supplierDetails') return 'supplier'
+      if (source !== 'partners') return ''
+      if (row === this.data.header) return ['customer', 'supplier'].includes(this.role) ? this.role : ''
+      return { invoiceIn: 'supplier', invoiceOut: 'customer' }[this.tab] || ''
+    },
     filterNote() {
-      if (!this.lookup || this.lookup.source !== 'items' || this.lookup.all) return ''
-      return this.itemFilters(this.lookup.row).filter(Boolean).join(' · ')
+      if (!this.lookup || this.lookup.all) return ''
+      if (this.lookup.source === 'items') return this.itemFilters(this.lookup.row).filter(Boolean).join(' · ')
+      return { customer: 'Đang hiện khách hàng', supplier: 'Đang hiện nhà cung cấp' }[this.lookupSide] || ''
     },
     lookupItems() {
       if (!this.lookup) return []
@@ -583,9 +598,13 @@ export default {
       }
       const { row } = this.lookup
       if (source === 'accountDetails') return this.detailSpec(this.lookup.code).items || []
+      const side = this.lookup.all ? '' : this.lookupSide
+      const ofSide = side ? all.filter(p => p[side + '_id']) : all
       if (source === 'customerDetails' || source === 'supplierDetails') {
-        const id = source === 'customerDetails' ? 'customer_id' : 'supplier_id'
-        return all.filter(i => i[id]).map(i => this.option(i[id] || i.code, i.name, 'MST ' + i.code))
+        return ofSide.map(p => {
+          const code = this.partnerCode(p)
+          return { ...this.option(code, p.name, p.code ? 'MST ' + p.code : ''), match: fold([code, p.name, p.code, ...(p.old_codes || [])].join(' ')) }
+        })
       }
       if (source === 'itemGroups') {
         const warehouse = row.maKhoNhap || row.maKhoXuat
@@ -593,9 +612,7 @@ export default {
         return Array.from(new Set(groups), code => this.option(code, code))
       }
       if (source === 'items' && !this.lookup.all) return all.filter(i => this.matchesItem(row, i))
-      if (source === 'partners' && row === this.data.header && ['customer', 'supplier'].includes(this.role)) return all.filter(i => i[this.role + '_id'])
-      if (source === 'customers') return all.filter(p => p.customer_id)
-      if (source === 'suppliers') return all.filter(p => p.supplier_id)
+      if (['partners', 'customers', 'suppliers'].includes(source)) return ofSide
       if (source === 'contacts') {
         // People of the partner on this voucher first; everyone when the partner has none on file.
         const mst = (this.data.header.maSoThue || '').trim()
@@ -1765,7 +1782,8 @@ export default {
           do {
             const r = await request.get('/portal/' + (source === 'taxableGoods' ? 'taxable_goods' : source), {
               // Deactivated accounts are needed too, so that typing one again is not offered as new.
-              params: source === 'partner_banks' ? { page, size: 500, status: 'all' } : { page, size: 500 },
+              // Deactivated partners are not offered on vouchers (SPEC A5).
+              params: { page, size: 500, ...{ partner_banks: { status: 'all' }, partners: { status: 'active' }}[source] },
               localErrors: true,
               preserveEditor: true
             })
@@ -1777,6 +1795,7 @@ export default {
         }
         if (cache !== this.catalogs || !this.sameContext()) return
         if (source === 'partner_banks') items = items.map(a => ({ ...a, hint: (a.is_default === 'true' ? 'Mặc định · ' : '') + 'MST ' + a.partner }))
+        if (source === 'partners') items = items.map(p => ({ ...p, hint: [p.partner_code, p.kind].filter(Boolean).join(', ') }))
         if (source === 'items') items = yearItems(items, this.context.year)
         if (source === 'taxableGoods') items = items.map(item => ({ ...item, hint: this.goodsRate(item) }))
         this.$set(
@@ -1787,7 +1806,7 @@ export default {
               ...a,
               hint: source === 'items' ? [a.warehouse, a.category, a.account, a.unit].filter(Boolean).join(' · ') : a.hint || a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
               matchCode: fold(a.code),
-              match: fold([a.code, a.name, a.unit, a.kind, a.partner, a.warehouse, a.category, a.account].join(' '))
+              match: fold([a.code, a.name, a.unit, a.kind, a.partner, a.warehouse, a.category, a.account, a.partner_code, ...(a.old_codes || [])].join(' '))
             }))
           )
         )
@@ -1803,20 +1822,33 @@ export default {
         if (!quiet && (!this.lookup || this.catalogKey(this.lookup.source) === source)) this.lookupBusy = false
       }
     },
+    // One partner has one code for both sides (SPEC 4). Vouchers hold that code, never the tax code.
+    partnerCode(p) {
+      return p.partner_code || p.customer_id || p.supplier_id || ''
+    },
     // Choosing a partner for the voucher (recipient, customer, supplier, MST or name) fills the transaction
     // details from the partner record. It is an explicit choice, so the previous partner's details are replaced.
     // side is 'customer' or 'supplier' when the person chose from that field; otherwise it follows the partner and the voucher.
+    // The side of a one-sided voucher or of the chosen field gets the code even when the partner does not have
+    // that role yet: posting adds the role (SPEC B3).
     fillPartner(item, side) {
       const h = this.data.header
-      const role = ['customer', 'supplier'].includes(this.role) ? side || this.role : 'both'
+      const only = ['customer', 'supplier'].includes(this.role) ? side || this.role : ''
+      const code = this.partnerCode(item)
       const values = { maSoThue: item.code, tenDonVi: item.name || item.code, diaChi: item.address, dienThoai: item.phone,
         email: item.email, soTaiKhoan: item.bank_account, nganHang: item.bank,
-        khachHang: role === 'supplier' ? '' : item.customer_id, nhaCungCap: role === 'customer' ? '' : item.supplier_id }
+        khachHang: only === 'supplier' ? '' : only === 'customer' || side === 'customer' ? code : item.customer_id,
+        nhaCungCap: only === 'customer' ? '' : only === 'supplier' || side === 'supplier' ? code : item.supplier_id }
       for (const [key, value] of Object.entries(values)) this.$set(h, key, value || '')
       this.forgetBankAnswer()
       this.data.partner = h.tenDonVi
       this.syncPartner()
       if (this.$refs.transaction) this.$refs.transaction.open = true
+    },
+    showAll() {
+      this.lookup.all = true
+      // The button goes away, so the keyboard goes back to the search box.
+      this.$nextTick(() => this.$refs.lookup && this.$refs.lookup.focusSearch && this.$refs.lookup.focusSearch())
     },
     closeLookup(item) {
       if (!this.lookup) return
