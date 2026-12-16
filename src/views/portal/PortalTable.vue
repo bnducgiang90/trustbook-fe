@@ -203,7 +203,7 @@ export default {
         let result
         do {
           result = await request.get('/portal/' + view, { params: { ...params, page }, localErrors: true })
-          for (const row of result.rows) lines.push(fields.map(field => csvCell(row[field])).join(','))
+          for (const row of result.rows) lines.push(fields.map(field => csvCell(field === 'deductible' && row[field] ? displayValue(field, row[field]) : row[field])).join(','))
           page++
         } while ((page - 1) * params.size < result.total)
         const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }))

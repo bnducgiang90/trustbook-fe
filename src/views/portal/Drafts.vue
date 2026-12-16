@@ -127,7 +127,16 @@
         </div>
         <div v-for="action in taxActions" :key="action.side+action.code" class="tb-notice">
           <span v-if="action.type==='warn'">Tổng hạch toán {{ action.code }} khác tiền thuế {{ action.value }}</span>
+          <button v-else-if="action.type==='drop'" type="button" @click="applyTax(action)">Bỏ dòng thuế {{ action.code }} vì hóa đơn không khấu trừ</button>
           <button v-else type="button" @click="applyTax(action)">{{ action.type==='add' ? 'Thêm' : 'Cập nhật' }} dòng thuế {{ action.code }} = {{ action.value }}</button>
+        </div>
+        <div v-if="deduction" class="tb-notice deduction" role="status">
+          <span v-if="deduction.stock">Thuế không khấu trừ {{ deduction.text }} được cộng vào giá trị hàng nhập theo thành tiền khi ghi sổ. Số tiền hạch toán đang nhập chưa gồm phần này.</span>
+          <label v-else>Cộng thuế không khấu trừ {{ deduction.text }} khi ghi sổ vào
+            <select :value="deduction.chosen" @change="chooseDeduction($event.target.value)">
+              <option value="">Chọn dòng Nợ chi phí</option>
+              <option v-for="line in deduction.lines" :key="line.row.key" :value="line.row.key">Dòng {{ line.n }} · Nợ {{ line.row.debit }} · {{ line.row.amount }}</option>
+            </select></label>
         </div>
         <div class="section-tabs tb-tabbar" aria-label="Phần chứng từ">
           <button v-for="s in tabs" :key="s" type="button" :aria-pressed="tab === s" @click="switchTab(s)">
@@ -168,66 +177,81 @@
             <thead>
               <tr>
                 <th>Dòng</th>
-                <th v-for="f in fields" :key="f[0]" :class="{ numeric: isRightAligned(f) }">{{ f[1] }}</th>
+                <template v-for="f in fields">
+                  <th :key="f[0]" :class="{ numeric: isRightAligned(f) }">{{ f[1] }}</th>
+                  <th v-if="tab === 'stockOut' && f[0] === 'soLuong'" :key="f[0] + '-ton'" class="numeric">Tồn</th>
+                </template>
                 <th class="row-action"><span class="sr-only">Bỏ dòng</span></th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(row, i) in lines" :key="row.key" :class="{ 'mobile-selected': i === mobileIndex }">
                 <th scope="row">{{ i + 1 }}</th>
-                <td v-for="(f, col) in fields" :key="f[0]" :data-label="f[1]">
-                  <div class="cell">
-                    <input
-                      v-if="f[2] === 'flag'"
-                      v-model="row[f[0]]"
-                      type="checkbox"
-                      :aria-label="f[1]"
-                      :data-cell="col"
-                      :data-row="i"
-                    >
-                    <input
-                      v-else
-                      v-model="row[f[0]]"
-                      :aria-label="f[1]"
-                      :data-cell="col"
-                      :data-row="i"
-                      :class="{ numeric: isRightAligned(f), invalid: cellError(row, f), 'auto-cell': isAuto(row, f[0]) }"
-                      :title="isAuto(row, f[0]) ? 'Tự tính. Gõ đè để nhập số khác' : null"
-                      :aria-invalid="!!cellError(row, f)"
-                      :inputmode="isNumeric(f) ? 'decimal' : 'text'"
-                      :placeholder="suggestion(row, f) || (f[2] === 'date' ? 'dd/mm/yyyy' : null)"
-                      @focus="rememberCell(row,f)"
-                      @blur="formatCell(row, f,$event.target)"
-                      @keydown="lookupKey($event, row, f[0], f[2])"
-                    >
+                <template v-for="(f, col) in fields">
+                  <td :key="f[0]" :data-label="f[1]">
+                    <div class="cell">
+                      <input
+                        v-if="f[2] === 'flag'"
+                        v-model="row[f[0]]"
+                        type="checkbox"
+                        :aria-label="f[1]"
+                        :data-cell="col"
+                        :data-row="i"
+                        @change="deriveRow(row)"
+                      >
+                      <input
+                        v-else
+                        v-model="row[f[0]]"
+                        :aria-label="f[1]"
+                        :data-cell="col"
+                        :data-row="i"
+                        :class="{ numeric: isRightAligned(f), invalid: cellError(row, f), 'auto-cell': isAuto(row, f[0]) }"
+                        :title="isAuto(row, f[0]) ? 'Tự tính. Gõ đè để nhập số khác' : null"
+                        :aria-invalid="!!cellError(row, f)"
+                        :inputmode="isNumeric(f) ? 'decimal' : 'text'"
+                        :placeholder="suggestion(row, f) || (f[2] === 'date' ? 'dd/mm/yyyy' : null)"
+                        @focus="rememberCell(row,f)"
+                        @blur="formatCell(row, f,$event.target)"
+                        @keydown="lookupKey($event, row, f[0], f[2])"
+                      >
+                      <button
+                        v-if="isLookup(f[2])"
+                        type="button"
+                        tabindex="-1"
+                        :aria-label="'Tra cứu ' + f[1]"
+                        :title="'Tra cứu ' + f[1] + ' (F2)'"
+                        @click="showLookup(row, f[0], f[2], $event.currentTarget.previousElementSibling)"
+                      >
+                        <i class="el-icon-search" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <small v-if="f[0]==='tienThue' && taxDiff(row,scale)" class="issue">Chênh lệch thuế {{ taxDiff(row,scale) }}</small>
+                    <small v-if="f[0]==='hangHoaChiuThue' && goodsName(row)">{{ goodsName(row) }}</small>
+                    <small v-if="row.thueKhongKhauTru && (tab==='entries' && f[0]==='amount' || tab==='stockIn' && f[0]==='thanhTien')">+ {{ money(row.thueKhongKhauTru) }} thuế không khấu trừ</small>
+                    <small v-if="tab==='invoiceOut' && f[0]==='soHoaDon' && populated(row) && !row.soHoaDon">Chưa có số HĐĐT — nháp chờ phát hành</small>
+                    <template v-if="detailConflict(row,f[0])">
+                      <button type="button" @click="acceptChanges(row,f[0])">Cập nhật</button>
+                      <button type="button" @click="acceptChanges(row,f[0],true)">Xóa</button>
+                    </template>
                     <button
-                      v-if="isLookup(f[2])"
+                      v-if="cellError(row, f)"
                       type="button"
                       tabindex="-1"
-                      :aria-label="'Tra cứu ' + f[1]"
-                      :title="'Tra cứu ' + f[1] + ' (F2)'"
-                      @click="showLookup(row, f[0], f[2], $event.currentTarget.previousElementSibling)"
+                      class="issue inline-issue"
+                      @click="focusCell(i, col)"
                     >
-                      <i class="el-icon-search" aria-hidden="true" />
+                      Dòng {{ i + 1 }} · {{ cellError(row, f) }}
                     </button>
-                  </div>
-                  <small v-if="f[0]==='tienThue' && taxDiff(row,scale)" class="issue">Chênh lệch thuế {{ taxDiff(row,scale) }}</small>
-                  <small v-if="tab==='invoiceOut' && f[0]==='soHoaDon' && populated(row) && !row.soHoaDon">Chưa có số HĐĐT — nháp chờ phát hành</small>
-                  <template v-if="detailConflict(row,f[0])">
-                    <button type="button" @click="acceptChanges(row,f[0])">Cập nhật</button>
-                    <button type="button" @click="acceptChanges(row,f[0],true)">Xóa</button>
-                  </template>
-                  <button
-                    v-if="cellError(row, f)"
-                    type="button"
-                    tabindex="-1"
-                    class="issue inline-issue"
-                    @click="focusCell(i, col)"
-                  >
-                    Dòng {{ i + 1 }} · {{ cellError(row, f) }}
-                  </button>
-                  <router-link v-if="detailLink(row, f)" class="tb-link detail-link" :to="detailLink(row, f).to">{{ detailLink(row, f).text }}</router-link>
-                </td>
+                    <router-link v-if="detailLink(row, f)" class="tb-link detail-link" :to="detailLink(row, f).to">{{ detailLink(row, f).text }}</router-link>
+                  </td>
+                  <td v-if="tab === 'stockOut' && f[0] === 'soLuong'" :key="f[0] + '-ton'" data-label="Tồn" class="numeric stock-cell">
+                    <template v-if="stockFor(row)">
+                      <span>{{ stockFor(row).text }}</span>
+                      <small v-if="stockFor(row).undeclared">chưa khai tồn đầu năm</small>
+                      <small v-if="stockFor(row).short" class="issue">Xuất quá tồn {{ stockFor(row).short }}</small>
+                    </template>
+                  </td>
+                </template>
                 <td class="row-action">
                   <button type="button" class="row-drop" :aria-label="'Bỏ dòng ' + (i + 1)" :title="'Bỏ dòng ' + (i + 1)" @click="drop(i)">
                     <i class="el-icon-delete" aria-hidden="true" />
@@ -238,9 +262,12 @@
             <tfoot v-if="hasTotals">
               <tr>
                 <th scope="row">Cộng</th>
-                <td v-for="f in fields" :key="f[0]" :class="{ numeric: isRightAligned(f) }">
-                  <template v-if="f[2] === 'money'">{{ columnSums[f[0]] === null ? 'Có ô sai' : columnSums[f[0]] }}</template>
-                </td>
+                <template v-for="f in fields">
+                  <td :key="f[0]" :class="{ numeric: isRightAligned(f) }">
+                    <template v-if="f[2] === 'money'">{{ columnSums[f[0]] === null ? 'Có ô sai' : columnSums[f[0]] }}</template>
+                  </td>
+                  <td v-if="tab === 'stockOut' && f[0] === 'soLuong'" :key="f[0] + '-ton'" />
+                </template>
                 <td class="row-action" />
               </tr>
             </tfoot>
@@ -341,12 +368,12 @@
 </template>
 <script>
 import Big from 'big.js'
-import { vouchers } from './catalog'
+import { vouchers, displayValue } from './catalog'
 import { banks } from './banks'
 import { readWork, saveWork, removeWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
-import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry } from './voucher-assist'
+import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
 import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
 import {
   blankLine,
@@ -390,6 +417,8 @@ export default {
       authorFilled: '',
       // Account and partner the person declined to save.
       bankDeclined: '',
+      // Stock on hand on the voucher date, for the issue lines.
+      stock: { date: '', rows: null },
       baseline: '',
       loading: false,
       busy: false,
@@ -466,6 +495,27 @@ export default {
       const list = this.catalogs.partner_banks
       if (!this.bankKey || !list || this.bankDeclined === this.bankKey) return false
       return !list.some(bank => bank.partner + '|' + bank.code === this.bankKey)
+    },
+    // Tax of invoices marked as not deductible and where it goes; null when nothing is marked.
+    deduction() {
+      if (!this.tabs.includes('invoiceIn')) return null
+      const total = nonDeductibleTax(this.data, this.scale)
+      if (!total.gt(0)) return null
+      const lines = expenseLines(this.data)
+      const chosen = lines.find(line => line.row.thueKhongKhauTru)
+      return { total, text: moneyText(total.toFixed()), stock: goodsLines(this.data, this.scale).length > 0, lines, chosen: chosen ? chosen.row.key : '' }
+    },
+    stockDate() { return this.draft && this.tab === 'stockOut' ? this.validDate || '' : '' },
+    // Lines of the same warehouse and item are added up before comparing (SPEC F4).
+    issued() {
+      const total = new Map()
+      for (const row of this.data.stockOut || []) {
+        const quantity = parseAmount(row.soLuong, 8)
+        if (!row.maVatTu || !row.maKhoXuat || quantity === null) continue
+        const key = JSON.stringify([row.maKhoXuat, row.maVatTu])
+        total.set(key, (total.get(key) || Big(0)).plus(quantity))
+      }
+      return total
     },
     lookupTitle() {
       if (!this.lookup) return ''
@@ -617,11 +667,15 @@ export default {
   watch: {
     bankKey(key) {
       if (key && !this.catalogs.partner_banks) this.fetchCatalog('partnerBanks', true)
+    },
+    stockDate(date) {
+      if (date && date !== this.stock.date) this.loadStock(date)
     }
   },
   async created() {
     // Values the helper filled, per line key and column; the user's own input is never overwritten.
     this.inFlight = new Map()
+    this.droppedTax = new Map()
     this.auto = new Map()
     this.suggestions = new Map()
     registerWorkGuard(this.mayLeave)
@@ -692,6 +746,94 @@ export default {
       this.$delete(this.data.header, 'luuTaiKhoan')
       this.bankDeclined = ''
     },
+    money(value) { return moneyText(value) },
+    async loadStock(date) {
+      if (!this.sameContext()) return
+      this.stock = { date, rows: null }
+      const wanted = this.stock
+      const rows = []
+      try {
+        let page = 1
+        let total
+        do {
+          const result = await request.get('/portal/inventory', { params: { from: date, to: date, page, size: 500 }, localErrors: true, preserveEditor: true })
+          rows.push(...result.rows)
+          total = result.total
+          if (!result.rows.length) break
+          page++
+        } while (rows.length < total)
+      } catch {
+        // Without the figures the column stays empty; posting still checks the stock.
+        if (this.stock === wanted) this.stock = { date: '', rows: null }
+        return
+      }
+      if (this.stock === wanted) this.stock = { date, rows }
+    },
+    stockFor(row) {
+      if (!this.stock.rows || !row.maVatTu || !row.maKhoXuat) return null
+      const found = this.stock.rows.find(item => item.code === row.maVatTu && item.warehouse === row.maKhoXuat)
+      const onHand = Big((found && found.on_hand) || 0)
+      const issued = this.issued.get(JSON.stringify([row.maKhoXuat, row.maVatTu]))
+      return {
+        text: displayValue('quantity', onHand.toFixed()),
+        undeclared: !found || found.opening_qty === null || found.opening_qty === undefined,
+        short: issued && issued.gt(onHand) ? displayValue('quantity', issued.minus(onHand).toFixed()) : ''
+      }
+    },
+    goodsRate(item) {
+      if (item.rate !== null && item.rate !== undefined) return item.rate + '%'
+      return item.code === '26' ? 'KCT' : 'KKKNT'
+    },
+    goodsItem(code) {
+      return code ? (this.catalogs.taxableGoods || []).find(item => item.matchCode === fold(code)) : undefined
+    },
+    goodsName(row) {
+      const item = this.goodsItem(row.hangHoaChiuThue)
+      return item ? item.name : ''
+    },
+    chooseDeduction(key) {
+      const value = this.deduction.total.toFixed()
+      for (const row of this.data.entries) {
+        const next = row.key === key ? value : ''
+        if ((row.thueKhongKhauTru || '') !== next) this.$set(row, 'thueKhongKhauTru', next)
+      }
+    },
+    // Recomputed from the invoices after every change.
+    allocateDeduction() {
+      for (const [row, value] of allocateTax(this.data, this.scale)) this.$set(row, 'thueKhongKhauTru', value)
+      const lines = expenseLines(this.data)
+      if (lines.length !== 1) return
+      for (const row of this.data.stockIn) if (row.thueKhongKhauTru && !row.dongHachToan) this.$set(row, 'dongHachToan', String(lines[0].n))
+    },
+    // Stock and asset lines point at ledger lines by number.
+    shiftLineLinks(position, step) {
+      for (const [tab, key] of [['stockIn', 'dongHachToan'], ['stockOut', 'dongHachToan'], ['assets', 'entry']]) {
+        for (const row of this.data[tab]) {
+          const link = Number(row[key])
+          if (link && (step < 0 ? link > position : link >= position)) this.$set(row, key, String(link + step))
+        }
+      }
+    },
+    dropTaxLine(action) {
+      const row = action.rows[0]
+      const index = this.data.entries.indexOf(row)
+      const position = this.data.entries.filter(populated).indexOf(row) + 1
+      this.droppedTax.set(action.code, { row: { ...row }, index })
+      this.data.entries.splice(index, 1)
+      if (!this.data.entries.length) this.data.entries.push(blankLine())
+      this.shiftLineLinks(position, -1)
+    },
+    // Unmarking the invoice brings back the line that marking it removed.
+    restoreTaxLine(action) {
+      const kept = this.droppedTax.get(action.code)
+      this.droppedTax.delete(action.code)
+      const row = { ...kept.row }
+      const index = Math.min(kept.index, this.data.entries.length)
+      const position = this.data.entries.slice(0, index).filter(populated).length + 1
+      this.shiftLineLinks(position, 1)
+      this.data.entries.splice(index, 0, row)
+      this.putAuto(row, 'amount', action.value)
+    },
     detailLink(row, field) {
       if (field[2] !== 'details') return null
       const code = row[field[0] === 'chiTietNo' ? 'debit' : 'credit']
@@ -719,6 +861,7 @@ export default {
       this.catalogs = {}
       this.detailsCache = {}
       this.inFlight.clear()
+      this.stock = { date: '', rows: null }
       this.lookup = null
     },
     sameContext() {
@@ -813,6 +956,8 @@ export default {
       return this.invoiceTabs.reduce((all, tab) => all.concat(syncTaxEntry(this.data, tab, this.scale, this.auto)), [])
     },
     applyTax(action) {
+      if (action.type === 'drop') return this.dropTaxLine(action)
+      if (action.type === 'add' && this.droppedTax.has(action.code)) return this.restoreTaxLine(action)
       let row = action.row
       if (action.type === 'add') {
         row = this.data.entries.find(r => !populated(r))
@@ -832,7 +977,10 @@ export default {
         const sold = this.data.stockOut.filter(r => populated(r) && r.thanhTienBan != null && String(r.thanhTienBan).trim())
         this.fillInvoice('invoiceOut', sold.map(r => r.thanhTienBan))
       }
-      for (const action of this.invoiceActions()) if (action.type === 'auto') this.applyTax(action)
+      for (const action of this.invoiceActions()) {
+        if (action.type === 'auto' || action.type === 'drop' || action.type === 'add' && this.droppedTax.has(action.code)) this.applyTax(action)
+      }
+      this.allocateDeduction()
     },
     fillInvoice(tab, amounts) {
       const invoice = this.data[tab][0]
@@ -919,6 +1067,8 @@ export default {
       this.reviewChecked = !draft.version
       this.authorFilled = ''
       this.bankDeclined = ''
+      this.droppedTax.clear()
+      this.stock = { date: '', rows: null }
       this.draft = draft
       this.loadReviewMeta(draft.id)
       this.baseline = signature(draft)
@@ -1063,6 +1213,14 @@ export default {
         if (value === null || !Big(value).gt(0)) issue('amount', 'Số tiền phải lớn hơn 0')
         for (const [key,, type] of ledgerDetails) if (type === 'date' && row[key] && !isoDate(row[key])) issue(key, 'Ngày không hợp lệ')
       })
+      if (this.deduction) {
+        const allocated = this.data.entries.concat(this.data.stockIn).reduce((sum, row) => sum.plus(row.thueKhongKhauTru || 0), Big(0))
+        const marked = this.data.invoiceIn.findIndex(row => row.khongKhauTru === true)
+        if (!allocated.eq(this.deduction.total)) add('invoiceIn', marked, 'khongKhauTru', 'Chọn dòng Nợ chi phí để cộng thuế không khấu trừ')
+        this.data.stockIn.forEach((row, i) => {
+          if (row.thueKhongKhauTru && !String(row.dongHachToan || '').trim()) add('stockIn', i, 'dongHachToan', 'Chọn dòng hạch toán để cộng thuế không khấu trừ')
+        })
+      }
       for (const tab of this.tabs) {
         if (tab === 'entries') continue
         this.data[tab].forEach((row, i) => {
@@ -1295,6 +1453,7 @@ export default {
     switchTab(tab) {
       this.tab = tab
       this.mobileIndex = 0
+      if (tab.startsWith('invoice')) this.fetchCatalog('taxableGoods', true)
     },
     isRightAligned(f) { return this.isNumeric(f) || f[0] === 'thueSuat' },
     isNumeric(f) {
@@ -1342,6 +1501,10 @@ export default {
         if (parsed !== null) this.$set(row, f[0], moneyText(parsed))
       }
       if (f[2] === 'date' && isoDate(val)) this.$set(row, f[0], localDate(isoDate(val)))
+      if (f[0] === 'hangHoaChiuThue' && val !== this.previousValue) {
+        const item = this.goodsItem(val)
+        if (item) this.$set(row, 'thueSuat', this.goodsRate(item))
+      }
       this.deriveRow(row)
     },
     // Ctrl+D: the value of the same column one line above.
@@ -1543,9 +1706,7 @@ export default {
       }
       try {
         let items = []
-        if (source === 'taxableGoods') {
-          items = ['0%', '5%', '8%', '10%', 'KCT', 'KKKNT'].map(code => ({ code, name: code }))
-        } else if (source === 'bankNames') {
+        if (source === 'bankNames') {
           items = banks.map(([code, name]) => ({ code, name }))
         } else if (source === 'accounts') {
           const r = await request.get('/dm/accounts', { localErrors: true, preserveEditor: true })
@@ -1554,7 +1715,7 @@ export default {
           let page = 1
           let total
           do {
-            const r = await request.get('/portal/' + source, {
+            const r = await request.get('/portal/' + (source === 'taxableGoods' ? 'taxable_goods' : source), {
               // Deactivated accounts are needed too, so that typing one again is not offered as new.
               params: source === 'partner_banks' ? { page, size: 500, status: 'all' } : { page, size: 500 },
               localErrors: true,
@@ -1569,6 +1730,7 @@ export default {
         if (cache !== this.catalogs || !this.sameContext()) return
         if (source === 'partner_banks') items = items.map(a => ({ ...a, hint: (a.is_default === 'true' ? 'Mặc định · ' : '') + 'MST ' + a.partner }))
         if (source === 'items') items = yearItems(items, this.context.year)
+        if (source === 'taxableGoods') items = items.map(item => ({ ...item, hint: this.goodsRate(item) }))
         this.$set(
           this.catalogs,
           source,
@@ -1632,7 +1794,7 @@ export default {
         if (source === 'items') {
           this.fillItem(row, item)
         } else if (source === 'taxableGoods') {
-          this.$set(row, 'thueSuat', item.code)
+          this.$set(row, 'thueSuat', this.goodsRate(item))
           this.deriveRow(row)
         } else if (source === 'accounts' && this.tab === 'entries') {
           this.syncAccount(row, key, true)
@@ -1829,6 +1991,8 @@ export default {
   font-size: 13px;
 }
 .detail-link { display: block; font-size: 12px; }
+.voucher .deduction label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.voucher .stock-cell small { display: block; }
 .tb-dark .voucher .save-bar {
   background: var(--tb-tint);
 }

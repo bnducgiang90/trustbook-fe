@@ -7,7 +7,7 @@ export const labels = {
   debit_account: 'TK Nợ', credit_account: 'TK Có', debit_object: 'Đối tượng Nợ', credit_object: 'Đối tượng Có',
   currency: 'Ngoại tệ', series: 'Ký hiệu', net: 'Tiền hàng', tax: 'Thuế GTGT', gross: 'Tổng tiền',
   tax_code: 'MST đối tác', opposite: 'TK đối ứng', object: 'Đối tượng', difference: 'Nợ trừ Có',
-  invoices: 'Số hóa đơn', rate: 'Tỷ giá', entry_debit: 'Nợ theo chứng từ', entry_credit: 'Có theo chứng từ',
+  invoices: 'Số hóa đơn', deductible: 'Khấu trừ', rate: 'Tỷ giá', entry_debit: 'Nợ theo chứng từ', entry_credit: 'Có theo chứng từ',
   status: 'Kết quả', warehouse_debit: 'Kho bên Nợ', warehouse_credit: 'Kho bên Có', opening: 'Đầu kỳ · Nợ − Có', closing: 'Cuối kỳ · Nợ − Có',
   opening_qty: 'Tồn đầu', incoming: 'Nhập', outgoing: 'Xuất', closing_qty: 'Tồn cuối', supplier_name: 'Tên hồ sơ NCC',
   customer_debit: 'Nợ theo KH', customer_credit: 'Có theo KH', supplier_debit: 'Nợ theo NCC', supplier_credit: 'Có theo NCC'
@@ -34,7 +34,7 @@ export const views = {
   allocations: { title: 'Khấu hao & phân bổ', period: true, columns: 'date code name account opposite cost accumulated residual amount' },
   documents: { title: 'Sổ chứng từ', period: true, columns: 'date code book_number description kind partner', actions: [...vouchers, ['Mua hàng chưa thanh toán', '/mua-hang/nhap-kho']] },
   entries: { title: 'Chi tiết hạch toán', period: true, columns: 'date code book_number line debit_account debit_object credit_account credit_object amount currency' },
-  invoices: { title: 'Hóa đơn', period: true, columns: 'date kind series code partner tax_code net tax gross' },
+  invoices: { title: 'Hóa đơn', period: true, columns: 'date kind series code partner tax_code net tax deductible gross' },
   inbox: { title: 'Hộp thư hóa đơn', period: true, columns: 'date kind form series code partner seller buyer currency net tax gross check_result imported', actions: [['Nhận hóa đơn XML', '/portal/receive'], ['Lịch sử nhận', '/portal/imports']] },
   ledger: { title: 'Sổ tài khoản', period: true, columns: 'date account opposite object description debit credit book_number' },
   balance: { title: 'Bảng tổng hợp phát sinh', period: true, columns: 'account debit credit difference' },
@@ -77,6 +77,7 @@ export function isNumericColumn(field) {
 
 export function displayValue(field, value) {
   if (value === null || value === undefined || value === '') return '-'
+  if (field === 'deductible') return String(value) === 'false' ? 'Không' : 'Có'
   if (isNumericColumn(field)) {
     const [integer, decimal = ''] = String(value).split('.')
     const fraction = decimal.replace(/0+$/, '')

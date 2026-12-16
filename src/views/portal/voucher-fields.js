@@ -44,6 +44,11 @@ const invoice = role => [
   ['tongTien', 'Tổng tiền', 'money'],
   ['ghiChu', 'Ghi chú']
 ]
+// Purchase invoices can mark their tax as not deductible (SPEC G3).
+function withDeduction(fields) {
+  const at = fields.findIndex(f => f[0] === 'tienThue') + 1
+  return [...fields.slice(0, at), ['khongKhauTru', 'Không khấu trừ', 'flag'], ...fields.slice(at)]
+}
 export const sections = {
   assets: ['Thẻ tài sản', [['code', 'Mã tài sản'], ['account', 'TK tài sản', 'accounts'], ['warehouse', 'Kho', 'warehouses'],
     ['group', 'Nhóm tài sản'], ['quantity', 'Số lượng', 'quantity'], ['value', 'Giá trị biến động', 'money'], ['entry', 'Dòng hạch toán']]],
@@ -59,7 +64,7 @@ export const sections = {
       ['donGiaVon', 'Đơn giá vốn', 'quantity'], ['thanhTien', 'Thành tiền vốn', 'money'],
       ['donGiaBan', 'Đơn giá bán', 'quantity'], ['thanhTienBan', 'Thành tiền bán', 'money'], ...stockTotals]
   ],
-  invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice('bán')]],
+  invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...withDeduction(invoice('bán'))]],
   invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice('mua')]]
 }
 // The voucher kinds of SPEC section B, the same rows as GET /portal/voucher_kinds. Used until that
