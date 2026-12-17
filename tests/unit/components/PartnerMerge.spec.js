@@ -121,6 +121,24 @@ test('đổi bên giữ lại thì xem trước lại, gửi ghép đúng mã, g
   expect(wrapper.find('.merge-done').text()).toContain('Đã ghép vào DT1')
 })
 
+test('đổi bên giữ lại: bảng ở nguyên chỗ khi tải lại, nút ghép chờ xong, tiêu điểm không rơi', async() => {
+  await open()
+  await compare()
+  const input = wrapper.find('th[data-partner="DT2"] input').element
+  let finish
+  previewAnswer = body => new Promise(resolve => { finish = () => resolve(preview(body.keep)) })
+  wrapper.find('th[data-partner="DT2"] input').trigger('change')
+  await flush()
+  expect(wrapper.find('th[data-partner="DT2"] input').element).toBe(input)
+  expect(wrapper.find('.merge-refresh').exists()).toBe(true)
+  expect(wrapper.find('.merge-submit').attributes('disabled')).toBe('disabled')
+  finish()
+  await flush()
+  expect(wrapper.find('th[data-partner="DT2"] input').element).toBe(input)
+  expect(wrapper.find('.merge-refresh').exists()).toBe(false)
+  expect(wrapper.find('.merge-submit').attributes('disabled')).toBeUndefined()
+})
+
 test.each([['hết giờ', new Error('timeout')], ['lỗi máy chủ', refused(502, '')]])('%s: khóa lựa chọn và gửi lại đúng id, đúng nội dung', async(_, failure) => {
   await open()
   await compare()

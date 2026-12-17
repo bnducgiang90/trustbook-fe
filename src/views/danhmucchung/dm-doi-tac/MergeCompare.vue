@@ -11,9 +11,11 @@
       <button v-if="problem.leave" type="button" class="tb-secondary merge-leave" @click="$emit('stale')">Về danh sách</button>
     </div>
 
-    <p v-if="loading" role="status" class="tb-help">Đang tải bảng so sánh</p>
-    <template v-else-if="preview">
+    <p v-if="loading && !preview" role="status" class="tb-help">Đang tải bảng so sánh</p>
+    <!-- The table stays while it is read again, so the key that changed the kept side keeps its focus. -->
+    <template v-if="preview">
       <p class="tb-help">Chọn đối tác giữ lại. Dư đầu được cộng gộp, TK 131 và TK 331 vẫn tách riêng. Sổ đã ghi không bị sửa.</p>
+      <p v-if="loading" role="status" class="tb-help merge-refresh">Đang cập nhật bảng so sánh</p>
       <div class="merge-scroll" tabindex="0" role="region" aria-label="Bảng so sánh, cuộn ngang để xem hết">
         <table class="tb-grid merge-table">
           <thead>
@@ -78,7 +80,7 @@
         <button type="button" class="tb-secondary merge-discard" @click="discard">Bỏ, xem lại từ đầu</button>
       </div>
       <div v-else class="merge-actions">
-        <button type="button" class="tb-primary merge-submit" :disabled="busy" @click="submit">{{ busy ? 'Đang ghép' : 'Ghép vào ' + keep }}</button>
+        <button type="button" class="tb-primary merge-submit" :disabled="busy || loading" @click="submit">{{ busy ? 'Đang ghép' : 'Ghép vào ' + keep }}</button>
         <span class="tb-help">Mã còn lại sẽ trỏ về {{ keep }}.</span>
       </div>
     </template>
@@ -249,6 +251,8 @@ export default {
 .merge-table th small { display: block; color: var(--tb-seal-text); font-weight: 600; }
 .merge-code { display: block; font-variant-numeric: tabular-nums; }
 .merge-keep { display: flex; align-items: center; gap: 6px; font-weight: 400; margin-top: 4px; }
+/* The page accent is ink blue like the header and the dark surface, so it would hide which one is chosen. */
+.merge-keep input, .merge-choice input { accent-color: var(--tb-seal); }
 .merge-after { background: var(--tb-tint); font-weight: 600; }
 .merge-differs td { border-bottom-color: var(--tb-seal); }
 .merge-choice { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }

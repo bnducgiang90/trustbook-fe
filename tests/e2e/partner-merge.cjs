@@ -16,8 +16,9 @@ const local = url => ['localhost', '127.0.0.1'].includes(url.hostname) || ['data
 for (const url of [base, api]) assert.ok(local(new URL(url)), 'Only localhost is allowed: ' + url)
 
 const results = []
+const pages = []
 const errors = []
-const short = e => String(e && e.message || e).split('\n').find(line => line.trim()) || String(e)
+const short = e => String(e && e.message || e).split('\n').filter(line => line.trim()).slice(0, 6).join(' ').slice(0, 500)
 const digits = text => Number(String(text).replace(/[^\d-]/g, '') || 0)
 
 async function check(id, label, run) {
@@ -26,6 +27,13 @@ async function check(id, label, run) {
     results.push([id, 'đạt', label])
   } catch (e) {
     results.push([id, 'KHÔNG ĐẠT', label + ' | ' + short(e)])
+    for (const [i, page] of pages.entries()) {
+      if (page.isClosed()) continue
+      const where = page.url().split('#')[1]
+      const alerts = await page.locator('[role=alert], .el-message').allInnerTexts().catch(() => [])
+      console.log('  trang ' + i + ': ' + where + (alerts.length ? ' | ' + alerts.join(' / ').replace(/\s+/g, ' ').slice(0, 300) : ''))
+      await shot(page, 'loi-' + id + '-' + i)
+    }
   }
   console.log(results[results.length - 1].join(' | '))
 }
@@ -76,6 +84,7 @@ async function open(browser, username, extra = {}) {
   await context.route(() => true, route => local(new URL(route.request().url())) ? route.continue() : route.abort())
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
+  pages.push(page)
   page.on('pageerror', e => errors.push(username + ': ' + e.message))
   await page.goto(base + '/#/login')
   const tax = page.locator('input[name=mst]')
@@ -95,6 +104,9 @@ async function open(browser, username, extra = {}) {
 
 const go = async(page, route, heading) => {
   await page.goto(base + '/#' + route)
+  // A voucher left half typed asks before the page is left; a scenario that moves on drops it.
+  const leave = page.getByRole('button', { name: 'Bỏ thay đổi', exact: true })
+  if (await leave.waitFor({ timeout: 800 }).then(() => true, () => false)) await leave.click()
   if (heading) await page.getByRole('heading', { level: 1, name: heading, exact: true }).waitFor()
 }
 
@@ -128,11 +140,15 @@ async function partnerCode(page, name) {
 }
 
 // Voucher entry the way a person does it: type the cells, then send for approval.
+const focused = page => page.evaluate(() => [document.activeElement.getAttribute('aria-label'), document.activeElement.getAttribute('data-row')])
 async function enterVoucher(page, line) {
+  await go(page, '/dashboard')
   await page.goto(base + '/#/nhap/chungtughiso')
   await page.locator('[data-editor-path="/nhap/chungtughiso"]').waitFor()
+  // The head of the voucher asks for a name (customers without one are written as Khách lẻ).
+  await page.getByLabel('Tên đối tác', { exact: true }).first().fill('Khách lẻ')
   const cell = label => page.locator('input[aria-label="' + label + '"][data-row="0"]')
-  for (const [label, value] of [['TK Nợ', line.debit], ['Chi tiết Nợ', line.debitDetail], ['TK Có', line.credit], ['Chi tiết Có', line.creditDetail], ['Số tiền', line.amount], ['Diễn giải', line.memo]]) {
+  for (const [label, value] of [['TK Nợ', line.debit], ['Chi tiết Nợ', line.debitDetail], ['TK Có', line.credit], ['Chi tiết Có', line.creditDetail], ['Số tiền (VND)', line.amount], ['Diễn giải', line.memo]]) {
     if (value === undefined) continue
     await cell(label).fill(String(value))
     await cell(label).press('Tab')
@@ -197,8 +213,9 @@ async function main() {
       assert.equal(digits(unknown[4]), 50000)
       const sum = rows.filter(r => r[0] === '131').reduce((total, r) => total + digits(r[4]), 0)
       assert.equal(sum, 2000000 + 50000 + 120000 + 80000, 'unresolved line is inside the total')
-      const byTax = rows.filter(r => r[0] === '131' && ['9829000010', '9829000011'].includes(r[1]))
-      assert.deepEqual(byTax.map(r => r[2]).sort(), ['Công ty Lưu Mã Thuế', 'Công ty Lưu Mã Thuế Hai'])
+      // The line that holds a tax code is shown on the card with that tax code.
+      const byTax = rows.filter(r => r[0] === '131' && ['E1', 'F1'].includes(r[1]))
+      assert.deepEqual(byTax.map(r => [r[1], r[2], digits(r[4])]), [['E1', 'Công ty Lưu Mã Thuế', 120000], ['F1', 'Công ty Lưu Mã Thuế Hai', 80000]])
       await shot(manager, 'ac14-cong-no-chua-xac-dinh')
     })
 
@@ -224,6 +241,7 @@ async function main() {
       await again.getByRole('button', { name: 'Lưu', exact: true }).click()
       await manager.getByText('Đã thêm đối tác Hộ kinh doanh không MST').waitFor()
       assert.equal(await manager.locator('[data-problem]').count(), 0, 'no question without a tax code')
+      await shot(manager, 'danh-muc-doi-tac')
     })
 
     // AC-10: things made before the move carry old codes and still post on the common partner.
@@ -285,7 +303,7 @@ async function main() {
       await manager.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
       const row = manager.locator('.partner-page .el-table__body-wrapper tbody tr').filter({ hasText: 'Công ty Khách Cũ' }).first()
       await row.waitFor()
-      assert.ok((await row.innerText()).includes('Khách hàng và nhà cung cấp'), 'role text: ' + (await row.innerText()).replace(/\s+/g, ' '))
+      assert.ok((await row.innerText()).includes('Khách hàng, Nhà cung cấp'), 'role text: ' + (await row.innerText()).replace(/\s+/g, ' '))
     })
 
     // The submit step of BE def55d5 refuses a tax code that several partners hold, at the cell that holds it.
@@ -294,15 +312,16 @@ async function main() {
       const first = await send(accountant)
       assert.equal(first.status, 400)
       assert.deepEqual(first.body.errors, [{ tab: 'entries', line: 1, field: 'chiTietNo' }])
-      const noCell = accountant.locator('input[aria-label="Chi tiết Nợ"][data-row="0"]')
-      await accountant.locator('.inline-issue').first().waitFor()
-      assert.equal(await noCell.getAttribute('aria-invalid'), 'true', 'Chi tiết Nợ is marked')
+      // The release 1 way: the message names line and field, and the cursor goes to that cell.
+      await accountant.getByRole('alert').getByRole('button', { name: /Chi tiết Nợ TK 131: mã số thuế 9829000009 có nhiều đối tác/ }).waitFor()
+      assert.deepEqual(await focused(accountant), ['Chi tiết Nợ', '0'])
       await shot(accountant, 'loi-mst-trung-o-chi-tiet-no')
       await enterVoucher(accountant, { debit: '642', credit: '331', amount: '1000', creditDetail: '9829000009' })
       const second = await send(accountant)
       assert.equal(second.status, 400)
       assert.deepEqual(second.body.errors, [{ tab: 'entries', line: 1, field: 'chiTietCo' }])
-      assert.equal(await accountant.locator('input[aria-label="Chi tiết Có"][data-row="0"]').getAttribute('aria-invalid'), 'true')
+      await accountant.getByRole('alert').getByRole('button', { name: /Chi tiết Có TK 331: mã số thuế 9829000009 có nhiều đối tác/ }).waitFor()
+      assert.deepEqual(await focused(accountant), ['Chi tiết Có', '0'])
       // Choosing the partner fixes it: the code that is sent is the partner code, not the tax code.
       await chooseFromLookup(accountant, 'Chi tiết Có', 'Trùng Thuế Hai', { showAll: true })
       const third = await send(accountant)
@@ -327,7 +346,8 @@ async function main() {
       assert.equal(await table.locator('[data-row="331-credit"] .merge-after').innerText(), '700.000')
       assert.equal(await manager.getByText(/bù trừ/i).count(), 0, 'no netted figure')
       assert.equal(await table.locator('th[data-partner="A1"] input[type=radio]').isChecked(), true, 'A1 kept by default')
-      await manager.locator('input[name="merge-dia_chi"]').first().check()
+      await table.locator('thead').screenshot({ path: path.join(shots || '.', 'ghep-so-sanh-dau-bang.png') })
+      await manager.locator('.merge-choice input[type=radio]').first().check()
       await shot(manager, 'ghep-so-sanh-xem-truoc')
       // A voucher posted on the merged code after the merge belongs to the kept partner.
       await manager.getByRole('button', { name: 'Ghép vào A1' }).click()
@@ -418,9 +438,8 @@ async function main() {
       await manager.getByRole('button', { name: 'Ghép', exact: true }).click()
       await manager.getByText(/Đã ghép vào E1/).waitFor()
       const rows = await debts(manager)
-      const lines = rows.filter(r => r[0] === '131' && ['9829000010', '9829000011'].includes(r[1]))
-      assert.equal(lines.length, 2)
-      assert.deepEqual(lines.map(r => r[2]), ['Công ty Lưu Mã Thuế', 'Công ty Lưu Mã Thuế'])
+      const lines = rows.filter(r => r[0] === '131' && r[2].startsWith('Công ty Lưu Mã Thuế'))
+      assert.deepEqual(lines.map(r => [r[1], r[2], digits(r[4])]), [['E1', 'Công ty Lưu Mã Thuế', 200000]], 'both tax code lines read as the kept card')
     })
 
     // AC-20: keyboard, 390 px and dark mode on the partner screen and the merge screens.
@@ -435,11 +454,23 @@ async function main() {
       assert.ok(reached, 'the compare button is reachable by Tab')
       await accountant.keyboard.press('Enter')
       await accountant.locator('.merge-table').waitFor()
-      const other = accountant.locator('.merge-table th[data-partner] input[type=radio]').nth(1)
-      await other.focus()
-      assert.equal(await accountant.evaluate(() => document.activeElement.type), 'radio')
       await accountant.keyboard.press('Escape')
       await accountant.locator('.merge-compare').waitFor({ state: 'detached' })
+      // The person who may merge chooses the kept side with the keyboard alone.
+      await go(manager, '/dm-doi-tac/ghep', 'Ghép đối tác trùng')
+      await manager.locator('.merge-group').first().getByRole('button', { name: /So sánh/ }).focus()
+      await manager.keyboard.press('Enter')
+      await manager.locator('.merge-table').waitFor()
+      const radios = manager.locator('.merge-table th[data-partner] input[type=radio]')
+      await radios.first().focus()
+      assert.equal(await radios.first().isChecked(), true)
+      await manager.keyboard.press('ArrowDown')
+      await manager.waitForFunction(() => document.querySelector('.merge-table input[name="merge-keep"][value="B1"]').checked)
+      await manager.locator('.merge-refresh').waitFor({ state: 'detached' })
+      const onB1 = await manager.evaluate(() => { const a = document.activeElement; return a.name === 'merge-keep' && a.value === 'B1' })
+      assert.equal(onB1, true, 'the cursor stays on the radio that was chosen')
+      await manager.keyboard.press('Escape')
+      await manager.locator('.merge-compare').waitFor({ state: 'detached' })
     })
     await check('AC-20b', 'bề rộng 390 px: không tràn ngang trang, bảng so sánh cuộn riêng và vào được bằng bàn phím', async() => {
       await manager.setViewportSize({ width: 390, height: 844 })
