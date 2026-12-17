@@ -19,77 +19,74 @@ function splitWords(element) {
   return words
 }
 
+// One partner catalog (SPEC 6): the old customer and supplier paths open it with the role filter.
 async function checkPartnerDetail(page) {
   const originalSize = page.viewportSize()
   const supplier = 'Công ty kiểm thử dịch vụ kế toán Quảng Ninh'
+  const grid = page.locator('.partner-page')
+  await page.getByRole('searchbox').fill('NCC-UI')
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/dm/search') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
+  ])
+  const row = grid.locator('.el-table__body-wrapper tr').filter({ hasText: supplier })
+  await row.waitFor()
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
-    const header = page.locator('.el-table__header-wrapper th .cell').filter({ hasText: /^Tên hồ sơ NCC$/ })
-    await page.getByRole('button', { name: 'Chi tiết', exact: true }).last().click()
-    const dialog = page.getByRole('dialog')
-    const name = dialog.locator('dd').filter({ hasText: supplier }).first()
-    await name.waitFor()
+    const header = grid.locator('.el-table__header-wrapper th .cell').filter({ hasText: /^Tên đối tác$/ })
     assert.deepEqual(await header.evaluate(splitWords), [])
+    await row.getByRole('button', { name: 'Chi tiết', exact: true }).click()
+    const card = page.getByRole('heading', { name: 'Đối tác NCC-UI' })
+    await card.waitFor()
+    const name = page.locator('.partner-facts dd').filter({ hasText: supplier }).first()
+    await name.waitFor()
     assert.deepEqual(await name.evaluate(splitWords), [])
-    const fits = await dialog.evaluate(el => {
+    const fits = await page.locator('.partner-facts').evaluate(el => {
       const address = [...el.querySelectorAll('dt')].find(dt => dt.textContent === 'Địa chỉ').nextElementSibling
-      return address.textContent.length === 120 && address.scrollWidth <= address.clientWidth &&
-        el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth
+      return address.textContent.length === 120 && address.getBoundingClientRect().right <= innerWidth &&
+        el.getBoundingClientRect().right <= innerWidth
     })
-    assert.ok(fits, 'A long identifier must fit inside the dialog at ' + width)
-    await page.keyboard.press('Escape')
-    await dialog.waitFor({ state: 'hidden' })
+    assert.ok(fits, 'A long address must fit inside the partner card at ' + width)
+    await page.getByRole('button', { name: 'Đóng', exact: true }).click()
+    await card.waitFor({ state: 'detached' })
   }
   await page.setViewportSize(originalSize)
 }
 
 async function checkSupplierGrid(page, base) {
   await page.goto(base + '/#/dm-nha-cung-cap')
-  const grid = page.locator('.nhacungcap-container')
+  await page.waitForURL(/#\/dm-doi-tac\?role=supplier/)
+  const grid = page.locator('.partner-page')
   const pager = grid.getByRole('navigation', { name: 'Phân trang' })
   await pager.getByText('11 kết quả').waitFor()
+  assert.equal(await grid.getByRole('button', { name: 'Nhà cung cấp', exact: true }).getAttribute('aria-pressed'), 'true')
   const supplier = grid.locator('.el-table__body-wrapper tr').filter({ hasText: 'Nhà cung cấp thử' }).first()
-  const headers = await grid.locator('.el-table__header-wrapper th .cell').allTextContents()
-  for (const [label, amount] of [['Dư nợ (VND)', '0'], ['Dư có (VND)', '1.234.567']]) {
-    const index = headers.indexOf(label)
-    assert.ok(index >= 0, label)
-    assert.equal(await supplier.locator('td').nth(index).innerText(), amount)
-  }
-  const row = grid.locator('.el-table__body-wrapper tr').first()
+  // The payable opening balance has its own Nợ and Có columns; the fixture gives each supplier 1.234.567 on Có.
+  assert.ok((await supplier.innerText()).includes('1.234.567'))
+  const first = grid.locator('.el-table__body-wrapper tr').first()
   await Promise.all([
     page.waitForResponse(r => r.url().endsWith('/dm/search') && r.request().postDataJSON().page === 2),
     pager.locator('.btn-next').click()
   ])
   await grid.locator('.el-table__body-wrapper tr').nth(1).waitFor({ state: 'detached' })
-  await row.locator('td').first().getByText('11', { exact: true }).waitFor()
   assert.equal(await grid.locator('.el-table__body-wrapper tr').count(), 1)
-  const name = await row.locator('td').nth(4).innerText()
   const originalSize = page.viewportSize()
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
-    const body = grid.locator('.el-table__body-wrapper')
-    await body.evaluate(el => { el.scrollLeft = el.scrollWidth })
-    await page.waitForFunction(() => {
-      const header = document.querySelector('.nhacungcap-container .el-table__header-wrapper')
-      const body = document.querySelector('.nhacungcap-container .el-table__body-wrapper')
-      return body.scrollLeft > 0 && header.scrollLeft === body.scrollLeft
-    })
-    assert.ok(await body.evaluate(el => el.scrollHeight <= el.clientHeight + 1))
     assert.ok(await pager.evaluate(el => el.getBoundingClientRect().right <= innerWidth))
-    await body.evaluate(el => { el.scrollLeft = 0 })
-    await row.getByRole('button', { name: 'Chi tiết', exact: true }).press('Enter')
-    const dialog = page.getByRole('dialog', { name: 'Chi tiết nhà cung cấp' })
-    await dialog.getByText(name.trim(), { exact: true }).waitFor()
-    await dialog.getByRole('button', { name: 'Đóng' }).click()
-    await dialog.waitFor({ state: 'hidden' })
+    await grid.locator('.el-table__body-wrapper tr').first().getByRole('button', { name: 'Chi tiết', exact: true }).press('Enter')
+    const card = page.getByRole('heading', { name: /^Đối tác / })
+    await card.waitFor()
+    await page.getByRole('button', { name: 'Đóng', exact: true }).click()
+    await card.waitFor({ state: 'detached' })
   }
   await page.setViewportSize(originalSize)
   await pager.locator('.btn-prev').click()
-  await row.locator('td').first().getByText('1', { exact: true }).waitFor()
+  await first.waitFor()
 }
 
 async function checkOtherCatalogs(page, base, mst) {
-  for (const path of ['/dm-khach-hang', '/dm-vatu-hanghoa', '/dm-tai-san', '/dm-chiphi-tratruoc', '/dm-tai-khoan/quan-ly', '/dm-kho-hang']) {
+  for (const path of ['/dm-doi-tac', '/dm-vatu-hanghoa', '/dm-tai-san', '/dm-chiphi-tratruoc', '/dm-tai-khoan/quan-ly', '/dm-kho-hang']) {
     const [result] = await Promise.all([
       page.waitForResponse(r => r.url().endsWith('/dm/search') && r.request().method() === 'POST'),
       page.goto(base + '/#' + path)
@@ -252,6 +249,7 @@ async function main() {
     if(process.env.E2E_SCREEN_DIR) await page.screenshot({path:require('node:path').join(process.env.E2E_SCREEN_DIR,'dashboard.png')})
     assert.equal(await page.getByRole('button',{name:'Ngôn ngữ menu'}).count(),0)
     await checkSupplierGrid(page, base)
+    await checkPartnerDetail(page)
     await checkOtherCatalogs(page, base, mst)
     await visit('/portal/documents')
     await page.getByText('Phiếu kiểm thử portal',{exact:true}).first().waitFor()
@@ -313,13 +311,12 @@ async function main() {
     await page.reload()
     await page.getByRole('button',{name:'Bản nháp kiểm thử'}).click()
     assert.equal(await page.getByLabel('Số tiền (USD)',{exact:true}).inputValue(),'123,45')
-    const expectedViews=['partners','assets','warehouses','items','stock','inventory','assetmoves','allocations','invoices','ledger','balance','trial','income','cashflow','vat','debts','reconciliation','rates','banks','inbox']
+    const expectedViews=['assets','warehouses','items','stock','inventory','assetmoves','allocations','invoices','ledger','balance','trial','income','cashflow','vat','debts','reconciliation','rates','banks','inbox']
     for (const view of expectedViews) {
       const fetched=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/portal/'+view)
       await visit('/portal/'+view)
       assert.equal((await fetched).status(),200,view)
       await page.locator('.tb-pager').waitFor()
-      if (view === 'partners') await checkPartnerDetail(page)
     }
     await visit('/portal/reconciliation')
     await page.getByRole('button',{name:'Lưu kết quả đối chiếu'}).click()

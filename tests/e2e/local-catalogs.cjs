@@ -1,5 +1,5 @@
-// Catalog management screens on the persistent local environment: shared page frame, unit MST filled in forms,
-// account chosen from the chart of accounts, warehouse add button. Creates one synthetic customer.
+// Catalog management screens on the persistent local environment: shared page frame, the one partner catalog with the old
+// customer and supplier paths, account chosen from the chart of accounts, warehouse add button. Creates one synthetic partner.
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const fs = require('node:fs')
@@ -33,8 +33,7 @@ const shots = process.env.SHOTS || ''
     await page.waitForURL(u => !u.hash.startsWith('#/login'))
 
     for (const [route, title, add, back] of [
-      ['dm-khach-hang', 'Khách hàng', 'Thêm khách hàng', 'Danh sách đối tác'],
-      ['dm-nha-cung-cap', 'Nhà cung cấp', 'Thêm nhà cung cấp', 'Danh sách đối tác'],
+      ['dm-doi-tac', 'Đối tác', 'Thêm đối tác', null],
       ['dm-tai-san', 'Tài sản cố định', 'Thêm tài sản', 'Danh sách tài sản và chi phí trả trước'],
       ['dm-chiphi-tratruoc', 'Chi phí trả trước', 'Thêm chi phí trả trước', 'Danh sách tài sản và chi phí trả trước'],
       ['dm-vatu-hanghoa', 'Vật tư hàng hóa', 'Thêm vật tư', 'Danh sách vật tư hàng hóa']
@@ -42,28 +41,34 @@ const shots = process.env.SHOTS || ''
       await page.goto(base + '/#/' + route)
       await page.getByRole('heading', { level: 1, name: title, exact: true }).waitFor()
       await page.getByText('MST ' + mst).first().waitFor()
-      await page.getByRole('link', { name: back }).waitFor()
+      if (back) await page.getByRole('link', { name: back }).waitFor()
       await page.getByRole('button', { name: add }).waitFor()
       await page.getByText(/^\d+ kết quả$/).first().waitFor()
       assert.equal(await page.locator('.el-tag').count(), 0, route + ' has no tinted status chips')
       if (shots) await page.screenshot({ path: path.join(shots, route + '.png') })
     }
 
-    // Customer: the unit MST is filled and locked, labels speak plainly, amounts have no spinners.
-    const name = 'Khách thử danh mục ' + randomUUID().slice(0, 6)
-    await page.goto(base + '/#/dm-khach-hang')
-    await page.getByRole('button', { name: 'Thêm khách hàng' }).click()
-    const form = page.getByRole('dialog', { name: 'Thêm mới khách hàng' })
-    const unitMst = form.locator('.el-form-item').filter({ hasText: 'MST đơn vị' }).locator('input')
-    assert.equal(await unitMst.inputValue(), mst)
-    assert.equal(await unitMst.isDisabled(), true)
+    // The old customer and supplier paths open the partner catalog with their role filter.
+    for (const [route, role, label] of [['dm-khach-hang', 'customer', 'Khách hàng'], ['dm-nha-cung-cap', 'supplier', 'Nhà cung cấp']]) {
+      await page.goto(base + '/#/' + route)
+      await page.waitForURL(u => u.hash.startsWith('#/dm-doi-tac') && u.hash.includes('role=' + role))
+      await page.getByRole('heading', { level: 1, name: 'Đối tác', exact: true }).waitFor()
+      assert.equal(await page.getByRole('button', { name: label, exact: true }).getAttribute('aria-pressed'), 'true', route)
+    }
+
+    // Partner: the form is on the page, not in a dialog; labels speak plainly, amounts have no spinners.
+    const name = 'Đối tác thử danh mục ' + randomUUID().slice(0, 6)
+    await page.goto(base + '/#/dm-doi-tac')
+    await page.getByRole('button', { name: 'Thêm đối tác' }).click()
+    const form = page.getByRole('form', { name: 'Thêm đối tác' })
+    assert.equal(await page.getByRole('dialog').count(), 0)
     assert.equal(await form.locator('.el-input-number__increase').count(), 0)
-    await form.locator('.el-form-item').filter({ hasText: 'MST đối tác' }).locator('input').fill('0101234567')
-    await form.locator('.el-form-item').filter({ hasText: 'Tên đối tác' }).locator('input').fill(name)
-    await form.locator('.el-form-item').filter({ hasText: 'Địa chỉ' }).first().locator('input').fill('Phố thử')
-    if (shots) await form.screenshot({ path: path.join(shots, 'form-khach-hang.png') })
-    await form.getByRole('button', { name: 'Thêm mới' }).click()
-    await page.getByText('Thêm mới thành công').waitFor()
+    await form.getByLabel('Mã số thuế').fill('0101234567')
+    await form.getByLabel('Tên đối tác').fill(name)
+    await form.getByLabel('Địa chỉ', { exact: true }).fill('Phố thử')
+    if (shots) await form.screenshot({ path: path.join(shots, 'form-doi-tac.png') })
+    await form.getByRole('button', { name: 'Lưu', exact: true }).click()
+    await page.getByText('Đã thêm đối tác ' + name).waitFor()
     await page.getByRole('searchbox').fill(name)
     await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
     await page.getByRole('cell', { name }).waitFor()
@@ -88,6 +93,6 @@ const shots = process.env.SHOTS || ''
     await page.locator('.khohang-list-container .account-select:visible').first().waitFor()
     if (shots) await page.screenshot({ path: path.join(shots, 'dm-kho-hang.png') })
     assert.deepEqual(errors, [])
-    console.log('PASS catalogs: five screens share the frame, unit MST locked in the form, customer saved and found, account chosen from the chart, warehouse add button', name)
+    console.log('PASS catalogs: four screens share the frame, old customer and supplier paths open the partner catalog, partner saved on the page and found, account chosen from the chart, warehouse add button', name)
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exit(1) })
