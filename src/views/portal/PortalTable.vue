@@ -36,8 +36,8 @@
           <button v-if="applied.search || reference" type="button" @click="clearFilters">Xóa lọc</button>
           <button v-else-if="spec.period" type="button" @click="$refs.from.focus()">Đổi kỳ</button></p>
         <el-table v-loading="loading" :border="fields.length >= 5 || fields.some(isNumericColumn)" :data="rows" :empty-text="loading ? 'Đang tải…' : '-'">
-          <el-table-column v-for="field in fields" :key="field" :label="columnLabel(view, field)" :align="isNumericColumn(field) ? 'right' : 'left'" :min-width="['description','name','supplier_name','partner','address'].includes(field) ? 210 : 120">
-            <template slot-scope="{ row, $index }"><a v-if="amountLink(row,field)" class="tb-link" :href="$router.resolve(amountLink(row,field)).href" @click.left.exact.prevent="followAmount(row,field,$index)">{{ display(field,row[field]) }}</a><status-text v-else-if="field==='status'" :text="display(field,row[field])" /><template v-else>{{ display(field,row[field]) }}</template><span v-if="['inbox','unlisted'].includes(view) && ['net','tax','gross'].includes(field) && row[field] != null && row[field] !== ''"> ({{ row.currency || 'chưa rõ đơn vị' }})</span></template>
+          <el-table-column v-for="field in fields" :key="field" :label="columnLabel(view, field)" :align="isNumericColumn(field) ? 'right' : 'left'" :min-width="['description','name','supplier_name','partner','address','partner_name','object_name','debit_object_name','credit_object_name'].includes(field) ? 210 : 120">
+            <template slot-scope="{ row, $index }"><a v-if="amountLink(row,field)" class="tb-link" :href="$router.resolve(amountLink(row,field)).href" @click.left.exact.prevent="followAmount(row,field,$index)">{{ display(field,row[field]) }}</a><status-text v-else-if="field==='status'" :text="display(field,row[field])" /><template v-else>{{ display(field,rowValue(field,row)) }}</template><span v-if="['inbox','unlisted'].includes(view) && ['net','tax','gross'].includes(field) && row[field] != null && row[field] !== ''"> ({{ row.currency || 'chưa rõ đơn vị' }})</span></template>
           </el-table-column>
           <el-table-column label="Thao tác" width="84" align="center" fixed="right"><template slot-scope="{ row, $index }"><row-action icon="el-icon-view" label="Chi tiết" :data-detail="$index" @click="open(row,$index)" /></template></el-table-column>
         </el-table>
@@ -49,7 +49,7 @@
         <thead><tr><th>Hàng hóa</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>Thuế suất</th></tr></thead>
         <tbody><tr v-for="(line,i) in JSON.parse(detail.invoice_lines)" :key="i"><td>{{ line.code }} {{ line.name }}</td><td>{{ line.unit }}</td><td>{{ line.quantity }}</td><td>{{ line.price }}</td><td>{{ line.net }}</td><td>{{ line.taxRate }}</td></tr></tbody>
       </table>
-      <dl v-if="detail" class="tb-dl"><template v-for="field in fields"><dt :key="field">{{ columnLabel(view, field, detail) }}</dt><dd :key="field+'-v'">{{ display(field,detail[field]) }}</dd></template></dl>
+      <dl v-if="detail" class="tb-dl"><template v-for="field in fields"><dt :key="field">{{ columnLabel(view, field, detail) }}</dt><dd :key="field+'-v'">{{ display(field,rowValue(field,detail)) }}</dd></template></dl>
       <div class="tb-actions">
         <router-link v-if="detail && detail.document_id && view==='entries'" class="tb-secondary" :to="sourceDocument(detail.document_id)">Xem chứng từ gốc</router-link>
         <router-link v-else-if="detail && detail.document_id" class="tb-secondary" :to="{ path: '/portal/entries', query: { ref: detail.document_id, ...period } }">Xem hạch toán của chứng từ</router-link>
@@ -65,7 +65,7 @@
 import { dayRange } from '@/utils/day-range'
 import TablePager from '@/components/TablePager'
 import request from '@/utils/request'
-import { views, columnLabel, isNumericColumn, displayValue, csvCell } from './catalog'
+import { views, columnLabel, isNumericColumn, displayValue, rowValue, csvCell } from './catalog'
 import { dateToday, saveWork } from './work'
 import { delegatedUnit } from '@/utils/work-unit'
 import { voucherContext } from './voucher-session'
@@ -102,7 +102,7 @@ export default {
   beforeDestroy() { this.activeRequest++ },
   methods: {
     display: displayValue,
-    columnLabel, isNumericColumn,
+    columnLabel, isNumericColumn, rowValue,
     navigate(path) { this.$router.push(path) },
     open(row, index) {
       this.detail = row; this.showDetail = true
@@ -203,7 +203,7 @@ export default {
         let result
         do {
           result = await request.get('/portal/' + view, { params: { ...params, page }, localErrors: true })
-          for (const row of result.rows) lines.push(fields.map(field => csvCell(field === 'deductible' && row[field] ? displayValue(field, row[field]) : row[field])).join(','))
+          for (const row of result.rows) lines.push(fields.map(field => csvCell(field === 'deductible' && row[field] ? displayValue(field, row[field]) : rowValue(field, row))).join(','))
           page++
         } while ((page - 1) * params.size < result.total)
         const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }))

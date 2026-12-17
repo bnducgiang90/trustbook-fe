@@ -39,7 +39,7 @@ export default {
   data() {
     return { scope: {}, metrics: {}, recent: [], monthly: [], upcoming: [], recentReports: [], mode: '', error: false, errorMessage: '', loading: true,
       cards: [['documents', 'Chứng từ trong kỳ', '/portal/documents'], ['linked_documents', 'Chứng từ có phát sinh sổ', '/portal/ledger'],
-        ['supplier_credit', 'Dư Có NCC theo danh mục (VND)', '/portal/partners?search=Nhà cung cấp'], ['stock_opening', 'Giá trị tồn đầu năm (VND)', '/portal/items']] }
+        ['supplier_credit', 'Dư Có NCC theo danh mục (VND)', '/dm-doi-tac?role=supplier'], ['stock_opening', 'Giá trị tồn đầu năm (VND)', '/portal/items']] }
   },
   computed: {
     shortcuts() {

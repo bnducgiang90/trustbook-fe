@@ -7,6 +7,7 @@ export const labels = {
   debit_account: 'TK Nợ', credit_account: 'TK Có', debit_object: 'Đối tượng Nợ', credit_object: 'Đối tượng Có',
   currency: 'Ngoại tệ', series: 'Ký hiệu', net: 'Tiền hàng', tax: 'Thuế GTGT', gross: 'Tổng tiền',
   tax_code: 'MST đối tác', opposite: 'TK đối ứng', object: 'Đối tượng', difference: 'Nợ trừ Có',
+  object_name: 'Tên đối tượng', debit_object_name: 'Tên đối tượng Nợ', credit_object_name: 'Tên đối tượng Có', partner_name: 'Tên đối tác', partner_tax_code: 'MST đối tác',
   invoices: 'Số hóa đơn', deductible: 'Khấu trừ', rate: 'Tỷ giá', entry_debit: 'Nợ theo chứng từ', entry_credit: 'Có theo chứng từ',
   status: 'Kết quả', warehouse_debit: 'Kho bên Nợ', warehouse_credit: 'Kho bên Có', opening: 'Đầu kỳ · Nợ − Có', closing: 'Cuối kỳ · Nợ − Có',
   opening_qty: 'Tồn đầu', incoming: 'Nhập', outgoing: 'Xuất', closing_qty: 'Tồn cuối', supplier_name: 'Tên hồ sơ NCC',
@@ -24,7 +25,8 @@ export const vouchers = [
 
 export const views = {
   units: { title: 'Đơn vị kế toán', columns: 'code name address phone email' },
-  partners: { title: 'Đối tác', columns: 'code name kind customer_debit customer_credit supplier_debit supplier_credit supplier_name phone address', actions: [['Quản lý khách hàng', '/dm-khach-hang'], ['Quản lý nhà cung cấp', '/dm-nha-cung-cap']] },
+  // The menu title; the screen itself is the partner catalog (/dm-doi-tac).
+  partners: { title: 'Đối tác' },
   assets: { title: 'Tài sản & chi phí trả trước', columns: 'code name kind account warehouse cost accumulated residual', actions: [['Quản lý tài sản', '/dm-tai-san'], ['Quản lý chi phí trả trước', '/dm-chiphi-tratruoc']] },
   warehouses: { title: 'Danh mục kho', columns: 'code name account', actions: [['Quản lý kho', '/dm-kho-hang']] },
   items: { title: 'Vật tư hàng hóa', columns: 'code name warehouse category account unit year quantity amount', actions: [['Quản lý vật tư', '/dm-vatu-hanghoa']] },
@@ -33,16 +35,16 @@ export const views = {
   assetmoves: { title: 'Tăng giảm tài sản', period: true, columns: 'date kind code name quantity amount' },
   allocations: { title: 'Khấu hao & phân bổ', period: true, columns: 'date code name account opposite cost accumulated residual amount' },
   documents: { title: 'Sổ chứng từ', period: true, columns: 'date code book_number description kind partner', actions: [...vouchers, ['Mua hàng chưa thanh toán', '/mua-hang/nhap-kho']] },
-  entries: { title: 'Chi tiết hạch toán', period: true, columns: 'date code book_number line debit_account debit_object credit_account credit_object amount currency' },
+  entries: { title: 'Chi tiết hạch toán', period: true, columns: 'date code book_number line debit_account debit_object debit_object_name credit_account credit_object credit_object_name amount currency' },
   invoices: { title: 'Hóa đơn', period: true, columns: 'date kind series code partner tax_code net tax deductible gross' },
   inbox: { title: 'Hộp thư hóa đơn', period: true, columns: 'date kind form series code partner seller buyer currency net tax gross check_result imported', actions: [['Nhận hóa đơn XML', '/portal/receive'], ['Lịch sử nhận', '/portal/imports']] },
-  ledger: { title: 'Sổ tài khoản', period: true, columns: 'date account opposite object description debit credit book_number' },
+  ledger: { title: 'Sổ tài khoản', period: true, columns: 'date account opposite object object_name description debit credit book_number' },
   balance: { title: 'Bảng tổng hợp phát sinh', period: true, columns: 'account debit credit difference' },
   vat: { title: 'Tổng hợp thuế GTGT', period: true, columns: 'kind invoices net tax gross' },
   reconciliation: { title: 'Đối chiếu sổ và chứng từ', period: true, columns: 'account debit entry_debit credit entry_credit status' },
   openingcheck: { title: 'Đối chiếu số dư đầu kỳ', columns: 'account name opening detail difference' },
   trial: { actions: [['Đối chiếu đầu kỳ', '/portal/openingcheck']], title: 'Bảng cân đối tài khoản', period: true, columns: 'account name opening debit credit closing' },
-  debts: { title: 'Phát sinh công nợ đối tác', period: true, columns: 'account object debit credit difference' },
+  debts: { title: 'Phát sinh công nợ đối tác', period: true, columns: 'account object partner_name partner_tax_code debit credit difference' },
   income: { title: 'Số liệu kết quả kinh doanh', period: true, columns: 'account debit credit' },
   cashflow: { title: 'Lưu chuyển tiền theo TK đối ứng', period: true, columns: 'opposite debit credit' },
   rates: { title: 'Tỷ giá theo giao dịch', period: true, columns: 'date currency rate account description' },
@@ -84,6 +86,15 @@ export function displayValue(field, value) {
     return integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fraction ? ',' + fraction : '')
   }
   return String(value)
+}
+
+// The name next to an object code. A code the server could not tie to anyone says so (SPEC D2), and stays in the totals.
+const codeOfName = { object_name: 'object', debit_object_name: 'debit_object', credit_object_name: 'credit_object' }
+export function rowValue(field, row) {
+  if (field === 'partner_name' && row.resolved === false) return 'Chưa xác định'
+  const code = codeOfName[field]
+  if (code && row[field] === null && row[code]) return 'Chưa xác định'
+  return row[field]
 }
 
 export function csvCell(value) {

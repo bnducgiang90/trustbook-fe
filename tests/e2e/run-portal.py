@@ -1,6 +1,8 @@
 """Run both browser scenarios against a disposable PostgreSQL 18 cluster."""
 import base64
 import argparse
+import ast
+import re
 import os
 from pathlib import Path
 import secrets
@@ -17,7 +19,8 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 FE = HERE.parents[1]
-BE = FE.parent / 'klktaccouting-v2'
+# E2E_BE_DIR points at a copy of the BE commit under test (git archive); the sibling checkout can be on another commit.
+BE = Path(os.environ.get('E2E_BE_DIR') or FE.parent / 'klktaccouting-v2').resolve()
 PG_BIN = Path(os.environ.get('PG_BIN') or (Path(shutil.which('initdb')).parent if shutil.which('initdb')
               else Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'PostgreSQL/18/bin'))
 
@@ -59,17 +62,24 @@ def wait_ready(url, expected, process):
 
 
 def clone_connection(config):
-    local = BE / 'application-local.properties'
-    props = dict(line.split('=', 1) for line in local.read_text(encoding='utf-8-sig').splitlines()
-                 if '=' in line and not line.lstrip().startswith('#')) if local.exists() else {}
-    def credential(pg_key, app_key, field):
-        raw = str(config[field])
-        default = raw.split(':', 1)[-1][:-1] if raw.startswith('${') else raw
-        return os.environ.get(pg_key) or os.environ.get(app_key) or props.get(app_key) or default
-    return dict(os.environ, PGHOST='127.0.0.1', PGPORT='5433', PGDATABASE='qn_acc', PGCLIENTENCODING='UTF8',
-                PGUSER=credential('PGUSER', 'KLKT_V2_DB_USER', 'username'),
-                PGPASSWORD=credential('PGPASSWORD', 'KLKT_V2_DB_PASSWORD', 'password'),
+    """Connection that only reads the structure of the public tables, from the isolated test database.
+
+    The structure of the old tables is in no Git file, so it is copied from a database that has it. This is never
+    qn_acc, UAT or production: the URL and role are checked, and the session is read only (structure, no rows).
+    """
+    if os.environ.get('KLKT_V2_DB_URL') != 'jdbc:postgresql://localhost:5433/trustbook_agent_test' \
+            or os.environ.get('KLKT_V2_DB_USER', 'trustbook_agent') != 'trustbook_agent' or not os.environ.get('KLKT_V2_DB_PASSWORD'):
+        raise RuntimeError('Set KLKT_V2_DB_URL to jdbc:postgresql://localhost:5433/trustbook_agent_test (role trustbook_agent) and KLKT_V2_DB_PASSWORD.')
+    return dict(os.environ, PGHOST='localhost', PGPORT='5433', PGDATABASE='trustbook_agent_test', PGCLIENTENCODING='UTF8',
+                PGUSER='trustbook_agent', PGPASSWORD=os.environ['KLKT_V2_DB_PASSWORD'],
                 PGOPTIONS='-c default_transaction_read_only=on')
+
+
+def migrations():
+    """The migrations after portal-v2 and commerce, in the order the BE deploys them (deploy/render/apply-migrations.py)."""
+    text = (BE / 'deploy/render/apply-migrations.py').read_text(encoding='utf-8-sig')
+    order = ast.literal_eval(re.search(r'^ORDER = (\[.*?\])$', text, re.M | re.S).group(1))
+    return [name + '.sql' for name in order if name not in ('portal-v2', 'commerce')]
 
 
 def main():
@@ -78,7 +88,7 @@ def main():
     options.add_argument('--export-commerce-fixture', type=Path, metavar='EMPTY_DIRECTORY',
                          help='Save the verified synthetic commerce database for a persistent local review.')
     options.add_argument('--stop-review', action='store_true', help='Close the manual UAT environment after testing.')
-    suites = {'catalog': 'account-lookup.cjs', 'entry': 'voucher-ux.cjs', 'portal': 'portal.cjs', 'commerce': 'commerce.cjs', 'product': 'product.cjs'}
+    suites = {'catalog': 'account-lookup.cjs', 'entry': 'voucher-ux.cjs', 'portal': 'portal.cjs', 'commerce': 'commerce.cjs', 'product': 'product.cjs', 'catalogs': 'local-catalogs.cjs'}
     options.add_argument('--suite', choices=suites, help='Run one regression suite in a fresh PostgreSQL fixture.')
     args = options.parse_args()
     if args.export_commerce_fixture:
@@ -109,7 +119,7 @@ def main():
         dump_args.extend(['-t', 'public.' + table])
     ddl = run(dump_args, clone)
     # Triggers that call migration functions (product-v4 period and opening guards) are created again by their migration.
-    ddl = '\n'.join(line for line in ddl.splitlines() if not (line.startswith('CREATE TRIGGER') and 'portal_v2.' in line))
+    ddl = '\n'.join(line for line in ddl.splitlines() if not (line.startswith(('CREATE TRIGGER', 'CREATE CONSTRAINT TRIGGER')) and 'portal_v2.' in line))
     routines = run(psql, clone, """select pg_get_functiondef(oid)||';' from pg_proc
         where pronamespace='public'::regnamespace and proname in ('sp_cate_search','sp_users_get_by_username')""")
 
@@ -143,8 +153,11 @@ def main():
             invoice_key = secrets.token_urlsafe(32)
             hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
             run(psql + ['-v', 'app_hash=' + hashed], database, (HERE/'portal-fixture.sql').read_text(encoding='utf-8'))
-            for migration in ['purchase-workflow.sql', 'purchase-ledger.sql','uat-workflow.sql','commerce-v2.sql','commerce-v3.sql','product-v1.sql','catalog-template-tt99.sql','product-v2.sql','product-v3.sql','product-v4.sql','product-v5.sql']:
-                run(psql, database, (BE/'src/main/resources/db'/migration).read_text(encoding='utf-8'))
+            for migration in migrations():
+                # Fresh database: entry-v1 has SQL functions that read a column numbering-v1 adds later (BE ORDER).
+                # Body checks are deferred to call time, the migration text is applied unchanged.
+                run(psql, dict(database, PGOPTIONS='-c check_function_bodies=off'),
+                    (BE/'src/main/resources/db'/migration).read_text(encoding='utf-8'))
             run(psql, database, (HERE/'commerce-fixture.sql').read_text(encoding='utf-8'))
             db.update(url=f'jdbc:postgresql://127.0.0.1:{pg}/postgres', username='qn_test', password=db_password)
             app['database']['connections'] = [db]

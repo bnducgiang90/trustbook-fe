@@ -4,7 +4,7 @@ export const TOPICS = {
     title: 'Bắt đầu với sổ mới',
     steps: [
       'Kiểm tra hệ thống tài khoản ở Quản lý danh mục. Sổ mới đã có tài khoản mẫu theo Thông tư 99, thêm tài khoản chi tiết nếu cần.',
-      'Thêm khách hàng, nhà cung cấp, kho và vật tư. Có thể nhập từ Excel bằng tệp mẫu của từng danh mục.',
+      'Thêm đối tác (khách hàng, nhà cung cấp), kho và vật tư. Có thể nhập từ Excel bằng tệp mẫu của từng danh mục.',
       'Nhập số dư đầu kỳ ở Khởi tạo và khóa sổ, Số dư đầu kỳ. Khi tổng Nợ bằng tổng Có và chi tiết khớp, quản trị đơn vị bấm Chốt số dư.',
       'Phân công người lập và người duyệt chứng từ ở Người dùng và quyền truy cập, rồi mở kỳ ghi sổ.',
       'Lập chứng từ đầu tiên ở Sổ chứng từ. Xem đơn vị mẫu nếu muốn thấy một tháng sổ sách hoàn chỉnh trước.'
@@ -45,6 +45,8 @@ export const TOPICS = {
     title: 'Danh mục',
     steps: [
       'Mỗi đơn vị có danh mục riêng. Thêm, sửa ngay trên bảng của từng danh mục.',
+      'Khách hàng và nhà cung cấp dùng chung danh mục Đối tác. Một đối tác có thể có cả hai vai trò, dư đầu phải thu và phải trả ghi riêng.',
+      'Có đối tác trùng thì mở Đối tác, chọn Ghép đối tác trùng và so sánh trước khi ghép. Chỉ quản trị đơn vị ghép và hoàn tác được, sổ đã ghi không bị sửa.',
       'Nhập từ Excel: tải tệp mẫu, điền từ dòng thứ hai, chọn tệp và xem trước. Có dòng lỗi thì chưa dòng nào được ghi.',
       'Chép từ đơn vị khác chỉ thêm các dòng còn thiếu và không chép số dư.'
     ]

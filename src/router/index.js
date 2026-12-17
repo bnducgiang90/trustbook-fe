@@ -147,6 +147,8 @@ export const asyncRoutes = [
   ...portalGroups.map(([title, icon, keys]) => ({
     path: '/portal-' + keys[0], component: Layout, alwaysShow: true, meta: { title, icon },
     children: keys.map(key => {
+      // The partner list lives in the catalog screen now; the old portal address keeps working.
+      if (key === 'partners') return { path: '/portal/partners', hidden: true, redirect: to => ({ path: '/dm-doi-tac', query: to.query }) }
       const own = ownPortalPages[key]
       return { path: own ? own.path : '/portal/' + key, name: 'portal-' + key, component: own ? own.component : portalTable, props: own ? {} : { view: key },
         meta: { title: portalViews[key].title, portal: key, noCache: true }}
@@ -246,25 +248,21 @@ export const asyncRoutes = [
         meta: { title: 'Danh mục nhân viên', icon: 'documentation', noCache: true }
       },
       {
-        path: '/dm-khach-hang',
-        component: () => import('@/views/danhmucchung/dm-khachhang/index'),
-        name: 'tbldmkhachhang',
-        meta: {
-          title: 'Danh mục khách hàng',
-          icon: 'documentation',
-          noCache: true
-        }
+        path: '/dm-doi-tac',
+        component: () => import('@/views/danhmucchung/dm-doi-tac/index'),
+        name: 'tblkhachhang_nhacungcap',
+        meta: { title: 'Đối tác', icon: 'documentation', noCache: true }
       },
       {
-        path: '/dm-nha-cung-cap',
-        component: () => import('@/views/danhmucchung/dm-nha-cungcap/index'),
-        name: 'tbldmnhacungcap',
-        meta: {
-          title: 'Danh mục nhà cung cấp',
-          icon: 'documentation',
-          noCache: true
-        }
+        path: '/dm-doi-tac/ghep',
+        component: () => import('@/views/danhmucchung/dm-doi-tac/ghep'),
+        name: 'partner-merge',
+        hidden: true,
+        meta: { title: 'Ghép đối tác trùng', activeMenu: '/dm-doi-tac', noCache: true }
       },
+      // Saved links of the two former catalogs open the partner catalog with that role (FEAT-PARTNER-MERGE-01).
+      { path: '/dm-khach-hang', name: 'tbldmkhachhang', hidden: true, redirect: to => ({ path: '/dm-doi-tac', query: { ...to.query, role: 'customer' }}) },
+      { path: '/dm-nha-cung-cap', name: 'tbldmnhacungcap', hidden: true, redirect: to => ({ path: '/dm-doi-tac', query: { ...to.query, role: 'supplier' }}) },
       {
         path: '/dm-tai-san',
         component: () => import('@/views/danhmucchung/dm-taisan/index'),
