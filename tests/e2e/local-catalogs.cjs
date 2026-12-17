@@ -7,9 +7,11 @@ const os = require('node:os')
 const path = require('node:path')
 const { chromium } = require('playwright-core')
 
-const base = 'http://127.0.0.1:9538'
-const mst = '9900000001'
-const password = fs.readFileSync(path.join(process.env.LOCALAPPDATA || os.homedir(), 'TrustBook', 'uat-5433', 'tai-khoan-uat.txt'), 'utf8')
+// Run by run-portal.py (--suite catalogs) the address, unit and password come from the environment; by hand they
+// are the persistent local environment's.
+const base = process.env.E2E_BASE_URL || 'http://127.0.0.1:9538'
+const mst = process.env.E2E_MST || '9900000001'
+const password = process.env.E2E_PASSWORD || fs.readFileSync(path.join(process.env.LOCALAPPDATA || os.homedir(), 'TrustBook', 'uat-5433', 'tai-khoan-uat.txt'), 'utf8')
   .split('Mật khẩu thử chung: ')[1].trim()
 const shots = process.env.SHOTS || ''
 
@@ -78,8 +80,8 @@ const shots = process.env.SHOTS || ''
     await page.getByRole('button', { name: 'Thêm vật tư' }).click()
     const item = page.getByRole('dialog', { name: 'Thêm mới vật tư' })
     await item.locator('.account-select input').click()
-    await item.locator('.account-select input').fill('15')
-    const option = page.locator('.el-select-dropdown__item:visible').filter({ hasText: /^15/ }).first()
+    await item.locator('.account-select input').fill('11')
+    const option = page.locator('.el-select-dropdown__item:visible').filter({ hasText: /^11/ }).first()
     await option.waitFor()
     const chosen = (await option.locator('.account-select__code').innerText()).trim()
     await option.click()

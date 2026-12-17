@@ -254,11 +254,10 @@ async function main() {
     await visit('/portal/documents')
     await page.getByText('Phiếu kiểm thử portal',{exact:true}).first().waitFor()
     await page.getByLabel('Tìm kiếm',{exact:true}).fill('Phiếu kiểm thử')
-    await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/portal/documents' && new URL(r.url()).searchParams.get('search')==='Phiếu kiểm thử'),
+    await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/portal/voucher_list' && new URL(r.url()).searchParams.get('search')==='Phiếu kiểm thử'),
       page.getByRole('button',{name:'Tìm kiếm',exact:true}).click()])
     await page.getByText('Phiếu kiểm thử portal',{exact:true}).first().waitFor()
-    await page.getByRole('button',{name:'Chi tiết',exact:true}).last().click()
-    await page.getByRole('link',{name:'Xem hạch toán của chứng từ'}).click()
+    await page.getByRole('link',{name:/^Mở /}).last().click()
     await page.getByRole('heading',{name:'Chi tiết hạch toán'}).waitFor()
     await page.getByText('1.000',{exact:true}).first().waitFor()
     const picker = page.locator('#entry-document')
@@ -283,9 +282,8 @@ async function main() {
     await page.waitForURL(/ref=DOC1/)
     await page.getByText('1.000',{exact:true}).first().waitFor()
     await page.goBack()
-    await page.getByRole('heading',{name:'Sổ chứng từ',exact:true}).waitFor()
+    await page.getByRole('heading',{name:'Tất cả chứng từ',exact:true}).waitFor()
     assert.equal(await page.getByLabel('Tìm kiếm',{exact:true}).inputValue(),'Phiếu kiểm thử')
-    await page.waitForFunction(()=>document.activeElement.hasAttribute('data-detail'))
     await visit('/portal/trial?from=2026-05-01&to=2026-05-31')
     const cashAccount = page.locator('.el-table__body-wrapper tr').filter({has:page.getByText('111',{exact:true})})
     await cashAccount.getByRole('link',{name:'1.000',exact:true}).click()
@@ -538,11 +536,11 @@ async function main() {
       const styles = await invoiceTable.evaluate(el => {
         const headers = [...el.querySelectorAll('.el-table__header-wrapper th')]
         const cells = el.querySelector('.el-table__body-wrapper tbody tr').cells
-        return headers.slice(5, 9).map((th, index) =>
-          [getComputedStyle(th).textAlign, getComputedStyle(cells[index + 5]).textAlign,
-            getComputedStyle(cells[index + 5]).borderRightWidth])
+        return headers.slice(6, 10).map((th, index) =>
+          [getComputedStyle(th).textAlign, getComputedStyle(cells[index + 6]).textAlign,
+            getComputedStyle(cells[index + 6]).borderRightWidth])
       })
-      assert.deepEqual(styles, [['left','left','1px'], ...Array(3).fill(['right','right','1px'])])
+      assert.deepEqual(styles, [['right','right','1px'], ['right','right','1px'], ['left','left','1px'], ['right','right','1px']])
       await themeToggle.click()
     }
     await visit('/dashboard')

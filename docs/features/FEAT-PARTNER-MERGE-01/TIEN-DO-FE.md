@@ -51,6 +51,18 @@
 
 Kịch bản nhập liệu trên màn hình như người dùng. Chỉ trạng thái cũ (nháp và phiếu đã duyệt còn mã cũ, phiếu mua hàng chờ duyệt mã cũ) được dựng bằng BE và SQL, vì màn hình không còn tạo được mã cũ. Chạy: bật BE và FE, đặt `KLKT_V2_DB_URL` về DB test cô lập, chạy runner. Runner dừng nếu đích DB sai và luôn xóa đơn vị thử.
 
+### Bộ kiểm thử chạy qua `run-portal.py` (cụm PostgreSQL tạm, BE `9a61554`)
+
+| Bộ | Kết quả |
+|---|---|
+| `--suite portal` (`portal.cjs`, 20 màn bảng, phiếu nháp, đối chiếu, báo cáo, CSV, đổi đơn vị, di động) | Đạt |
+| `--suite catalogs` (`local-catalogs.cjs`, thêm đối tác trên trang, hai đường dẫn cũ mở danh mục Đối tác) | Đạt |
+| `--suite product` (`product.cjs`, gồm P6 nhập, xuất, sao chép danh mục đối tác = AC-19 với FE) | Đạt |
+
+Runner sửa trong lượt này: lược đồ nay đọc (chỉ cấu trúc, phiên chỉ đọc) từ `trustbook_agent_test`, không còn `qn_acc`; kiểm `KLKT_V2_DB_URL` và role trước khi chạy; migration lấy theo `ORDER` của BE; thư mục BE chọn bằng `E2E_BE_DIR`; thêm bộ `catalogs`. Dữ liệu thử nằm hoàn toàn trong cụm tạm, không ghi vào DB test.
+
+Kịch bản cũ đã lệch từ trước, không do FE Đối tác, nay sửa: `portal.cjs` gọi `/portal/voucher_list` thay `/portal/documents`, mở chứng từ bằng liên kết `Mở …`, tiêu đề `Tất cả chứng từ`, căn lề cột Hóa đơn theo đúng cột số, bỏ kiểm tra tiêu điểm `data-detail` của giao diện cũ; `local-catalogs.cjs` chọn tài khoản `11x` (fixture chỉ có 100 đến 123); `product.cjs` đọc `tblkhachhang_nhacungcap` thay `tbldmkhachhang`.
+
 ## Bảng AC (ghép hai bên)
 
 | AC | Trình duyệt | Ghi chú |
@@ -71,7 +83,7 @@ AC-16 bằng giao diện FE Đợt 1 thật, không còn là giả lập nội d
 ## Chưa kiểm chứng
 
 1. Role ứng dụng bị từ chối ghi vào hai bảng cũ (AC-16): chuyển sang UAT theo `UAT-RUNBOOK.md` của BE.
-2. `tests/e2e/portal.cjs` và `tests/e2e/local-catalogs.cjs` đã sửa theo màn Đối tác nhưng **chưa chạy**. `portal.cjs` chạy qua `run-portal.py`, vốn sao chép lược đồ từ `qn_acc` (không được chạm) và thiếu `portal-partner-v1.sql` trong danh sách migration. `run-portal.py` nằm ngoài phạm vi nên chưa sửa. `local-catalogs.cjs` chạy trên môi trường cục bộ của người dùng.
-3. `tests/e2e/product.cjs` còn gọi `/dm/customers/import` ở BE (AC-19 nhập CSV), chưa kiểm cùng FE.
+2. Các bộ chạy qua `run-portal.py` đã được kiểm, xem mục "Bộ kiểm thử chạy qua run-portal.py" ở trên. Còn lại ngoài phạm vi FE: `commerce.cjs`, `voucher-ux.cjs`, `account-lookup.cjs` không chạm màn Đối tác nên chưa chạy lại.
+3. Lỗi thứ tự migration phía BE (báo cho BE, FE không sửa): trên DB trắng, `portal-voucher-entry-v1.sql` có hàm SQL đọc cột `voucher_review.voucher_number` mà `portal-voucher-numbering-v1.sql` chạy sau mới thêm, nên áp đúng thứ tự `ORDER` của `apply-migrations.py` báo lỗi. Runner thử đặt `check_function_bodies=off` khi áp migration (văn bản migration giữ nguyên).
 4. AC-18 (hiệu năng 5.000 đối tác) và các AC thuần BE: không thuộc việc FE.
 5. Bảng tiến độ chung nằm ở repo BE, worker FE chỉ được đọc. Nội dung cần chép sang là bảng ở đầu file này.
