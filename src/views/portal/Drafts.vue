@@ -264,6 +264,16 @@
                       <small v-else-if="stockFor(row).confirmedZero">đã xác nhận tồn đầu = 0</small>
                       <small v-if="stockFor(row).short" class="issue">Xuất quá tồn {{ stockFor(row).short }}</small>
                     </template>
+                    <small v-if="costRefFor(row)" class="cost-ref" data-testid="stockout-cost-ref">
+                      <template v-if="costRefFor(row).needAccount">Chọn TK xuất để tra giá vốn tham khảo</template>
+                      <template v-else-if="costRefFor(row).loading">Đang tra giá vốn tham khảo…</template>
+                      <template v-else-if="costRefFor(row).data">
+                        Giá vốn tham khảo:
+                        <strong>{{ costRefFor(row).data.unitCost == null ? 'Chưa xác định' : money(costRefFor(row).data.unitCost) }}</strong>
+                        <span v-if="costRefFor(row).data.provisional" class="issue"> · Giá tạm</span>
+                        <span v-if="costRefFor(row).data.sourceVersion"> ({{ costRefFor(row).data.sourceVersion }})</span>
+                      </template>
+                    </small>
                   </td>
                 </template>
                 <td class="row-action">
@@ -462,6 +472,7 @@ import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
 import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
 import { quickCreateItem, normalizeItem, openingStatusText } from './item-warehouse'
+import { fetchCostReference } from './stock-cost'
 import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
 import {
   blankLine,
@@ -507,6 +518,8 @@ export default {
       bankDeclined: '',
       // Stock on hand on the voucher date, for the issue lines.
       stock: { date: '', rows: null },
+      // Reference unit cost by warehouse|item|account|date (never computed on FE).
+      costRefs: {},
       baseline: '',
       loading: false,
       busy: false,
@@ -792,6 +805,7 @@ export default {
     },
     stockDate(date) {
       if (date && date !== this.stock.date) this.loadStock(date)
+      if (date) this.refreshCostReferences()
     }
   },
   async created() {
@@ -1161,6 +1175,42 @@ export default {
       if (key === 'tenDonVi') this.data.partner = h.tenDonVi
       if (['tenDonVi', 'maSoThue', 'khachHang', 'nhaCungCap'].includes(key)) this.syncPartner()
     },
+    costRefKey(row) {
+      const date = this.validDate || ''
+      if (!row || !row.maKhoXuat || !row.maVatTu || !row.tkXuat || !date) return ''
+      return [this.context.mst, this.context.year, String(row.maKhoXuat), String(row.maVatTu), String(row.tkXuat), date].join('|')
+    },
+    costRefFor(row) {
+      if (this.tab !== 'stockOut' || !row || !row.maKhoXuat || !row.maVatTu || !this.validDate) return null
+      if (!row.tkXuat) return { needAccount: true }
+      const key = this.costRefKey(row)
+      return this.costRefs[key] || null
+    },
+    async loadCostReference(row) {
+      const key = this.costRefKey(row)
+      if (!key || this.costRefs[key] || !this.sameContext()) return
+      const ctxSnap = signature(this.context)
+      const cache = this.costRefs
+      this.$set(cache, key, { loading: true, data: null })
+      try {
+        const data = await fetchCostReference({
+          warehouse: row.maKhoXuat,
+          itemId: row.maVatTu,
+          account: row.tkXuat,
+          date: this.validDate
+        })
+        if (this._isDestroyed || cache !== this.costRefs || signature(voucherContext()) !== ctxSnap) return
+        this.$set(cache, key, { loading: false, data })
+      } catch {
+        if (cache === this.costRefs) this.$delete(cache, key)
+      }
+    },
+    refreshCostReferences() {
+      if (!this.data || !Array.isArray(this.data.stockOut) || !this.validDate) return
+      for (const row of this.data.stockOut) {
+        if (row.maKhoXuat && row.maVatTu && row.tkXuat) this.loadCostReference(row)
+      }
+    },
     clearCatalogs() {
       this.reviewMeta = null
       this.reviewChecked = false
@@ -1168,6 +1218,7 @@ export default {
       this.detailsCache = {}
       this.inFlight.clear()
       this.stock = { date: '', rows: null }
+      this.costRefs = {}
       this.lookup = null
     },
     sameContext() {
@@ -1874,6 +1925,7 @@ export default {
     formatCell(row, f, el) {
       if (['debit', 'credit'].includes(f[0])) this.syncAccount(row, f[0], row[f[0]] !== this.previousValue)
       if (f[0] === 'maVatTu' && (this.previousValue !== row.maVatTu || !row.tenVatTu)) this.directItem(row, el)
+      if (this.tab === 'stockOut' && ['maKhoXuat', 'maVatTu', 'tkXuat'].includes(f[0])) this.loadCostReference(row)
       let val = row[f[0]]
       if (!val) return this.deriveRow(row)
       if (this.isNumeric(f)) {

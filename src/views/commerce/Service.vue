@@ -115,6 +115,7 @@ import request from '@/utils/request'
 import { setUnit, unassigned } from '@/utils/work-unit'
 import { money, quote, solutions } from './offers'
 import { usageLevel } from './billing/rules'
+import { parseCostError } from '@/views/portal/stock-cost'
 import ServiceHeader from './service/ServiceHeader'
 import StartSteps from './service/StartSteps'
 import PlanStatus from './service/PlanStatus'
@@ -261,7 +262,12 @@ export default {
     money, date(v) { return clock(v) || day(v) },
     async run(work) {
       if (this.busy) return; this.busy = true; this.error = ''
-      try { await work() } catch (e) { this.error = (e.response && e.response.data.message) || 'Không thể hoàn tất. Kiểm tra quyền, dữ liệu và trạng thái đơn.' } finally { this.busy = false }
+      try { await work() } catch (e) {
+        const parsed = parseCostError(e, 'Không thể hoàn tất. Kiểm tra quyền, dữ liệu và trạng thái đơn.')
+        this.error = parsed.isCostCloseBlocker
+          ? parsed.message + (parsed.blockers.length > 1 ? ' (' + parsed.blockers.map(b => b.message).join('; ') + ')' : '')
+          : (e.response && e.response.data && e.response.data.message) || 'Không thể hoàn tất. Kiểm tra quyền, dữ liệu và trạng thái đơn.'
+      } finally { this.busy = false }
     },
     // spaces is passed when the caller already asked for the list together with its other requests.
     async load(spaces) {

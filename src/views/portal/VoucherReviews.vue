@@ -70,6 +70,7 @@ import request from '@/utils/request'
 import { voucherContext } from './voucher-session'
 import StatusText from '@/components/StatusText'
 import { resendOnce, noAnswer } from './voucher-draft'
+import { parseCostError } from './stock-cost'
 
 // Accounts 131 and 331 hold a partner code.
 const partnerSide = account => ({ 131: 'customer', 331: 'supplier' })[String(account || '').slice(0, 3)] || ''
@@ -297,7 +298,8 @@ export default {
       } catch (e) {
         const data = (e.response && e.response.data) || {}
         if (data.code === 'version_conflict') await this.load()
-        this.error = (!noAnswer(e) && data.message) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.'
+        const parsed = parseCostError(e, 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.')
+        this.error = (!noAnswer(e) && (data.message || (parsed.isCostCloseBlocker ? parsed.message : ''))) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.'
       } finally { this.busy = false }
     }
   }
