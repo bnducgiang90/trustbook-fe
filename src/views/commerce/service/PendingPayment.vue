@@ -1,5 +1,5 @@
 <template>
-  <article class="svc-pay" :data-order-id="order.id" :id="'order-' + order.id" aria-labelledby="svc-pay-title">
+  <article :id="'order-' + order.id" class="svc-pay" :data-order-id="order.id" aria-labelledby="svc-pay-title">
     <header class="svc-pay__head">
       <h2 id="svc-pay-title">{{ pendingActivation ? 'Đã nhận tiền, đang kích hoạt' : confirming ? 'Đang xác nhận thanh toán' : 'Chờ thanh toán' }}</h2>
       <p>Đơn <strong class="mono">{{ order.transfer_code }}</strong>, {{ title }}</p>

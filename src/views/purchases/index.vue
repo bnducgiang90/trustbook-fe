@@ -331,14 +331,14 @@ export default {
     }
   },
   created() {
-    registerWorkGuard(this.mayLeaveWork)
+    if (typeof registerWorkGuard === 'function') registerWorkGuard(this.mayLeaveWork)
     this.init()
   },
   mounted() {
     window.addEventListener('beforeunload', this.beforeUnload)
   },
   beforeDestroy() {
-    releaseWorkGuard(this.mayLeaveWork)
+    if (typeof releaseWorkGuard === 'function') releaseWorkGuard(this.mayLeaveWork)
     window.removeEventListener('beforeunload', this.beforeUnload)
   },
   beforeRouteLeave(to, from, next) {
