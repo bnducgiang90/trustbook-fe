@@ -201,6 +201,33 @@
         >
           Ghi sổ
         </button>
+        <button
+          v-if="canReopenDoc"
+          type="button"
+          class="secondary"
+          data-testid="purchase-reopen-open"
+          @click="openReopen"
+        >
+          Mở lại phiếu đã duyệt
+        </button>
+      </div>
+      <div v-if="reopening && canReopenDoc" class="return-box" data-testid="purchase-reopen-box">
+        <p>
+          <strong>Số chứng từ:</strong> {{ doc.voucher_number || 'Chưa cấp' }} ·
+          <strong>Phiên bản:</strong> v{{ doc.version }} ·
+          Mở lại sẽ xóa hiệu lực duyệt/ký, đưa phiếu về Nháp; bắt buộc duyệt và ký lại đúng phiên bản trước khi ghi sổ.
+        </p>
+        <label>Lý do mở lại (1–500 ký tự)<input v-model.trim="reopenReason" maxlength="500" data-testid="purchase-reopen-reason"></label>
+        <button
+          type="button"
+          class="primary"
+          :disabled="!validReopenReason"
+          data-testid="purchase-reopen-submit"
+          @click="confirmReopen"
+        >
+          Xác nhận mở lại
+        </button>
+        <button type="button" class="secondary" @click="reopening = false">Hủy</button>
       </div>
       <div v-if="returning" class="return-box">
         <label>Lý do trả lại<input v-model.trim="reason" maxlength="500"></label><button
@@ -259,7 +286,9 @@ export default {
         lines: [this.blank()]
       }
     form.lines.forEach((l) => {
-      l.key = l.key || this.key()
+      const id = l.lineId || l.key || this.key()
+      l.key = l.key || id
+      l.lineId = id
     })
     return {
       form,
@@ -267,12 +296,16 @@ export default {
       labels,
       returning: false,
       reason: '',
+      reopening: false,
+      reopenReason: '',
+      reopenRequestId: '',
       events: {
         SAVE: 'Lưu nháp',
         SUBMIT: 'Gửi duyệt',
         APPROVE: 'Duyệt',
         RETURN: 'Trả lại',
-        POST: 'Ghi sổ'
+        POST: 'Ghi sổ',
+        REOPEN: 'Mở lại'
       }
     }
   },
@@ -284,6 +317,13 @@ export default {
       return (
         this.open && this.status === 'DRAFT' && (!this.doc || this.doc.mine)
       )
+    },
+    canReopenDoc() {
+      return Boolean(this.open && this.doc && !this.doc.mine && this.status === 'APPROVED' && (this.doc.may_reopen || this.doc.can_reopen))
+    },
+    validReopenReason() {
+      const text = String(this.reopenReason || '').trim()
+      return text.length >= 1 && text.length <= 500
     },
     dirty() {
       return this.original !== JSON.stringify(this.form)
@@ -319,8 +359,10 @@ export default {
       return crypto.randomUUID()
     },
     blank() {
+      const id = this.key()
       return {
-        key: this.key(),
+        key: id,
+        lineId: id,
         sku: '',
         warehouse: '',
         group: '',
@@ -339,20 +381,37 @@ export default {
       const [sku, warehouse, group, account] = JSON.parse(key)
       Object.assign(line, { sku, warehouse, group, account })
     },
+    openReopen() {
+      this.reopening = !this.reopening
+      this.reopenReason = ''
+      this.reopenRequestId = this.key()
+    },
+    confirmReopen() {
+      const reason = String(this.reopenReason || '').trim()
+      if (!reason || reason.length > 500) return
+      const requestId = this.reopenRequestId || this.key()
+      this.$emit('command', { action: 'REOPEN', reason, requestId })
+      this.reopening = false
+    },
     act(action, reason) {
       this.$emit('command', { action, reason })
     },
     save() {
       const lines = this.form.lines.map(
-        ({ sku, warehouse, group, account, qty, price, vat }) => ({
-          sku,
-          warehouse,
-          group,
-          account,
-          qty,
-          price,
-          vat
-        })
+        ({ lineId, key, allocations, sku, warehouse, group, account, qty, price, vat }) => {
+          const out = {
+            lineId: lineId || key,
+            sku,
+            warehouse,
+            group,
+            account,
+            qty,
+            price,
+            vat
+          }
+          if (Array.isArray(allocations) && allocations.length) out.allocations = allocations
+          return out
+        }
       )
       this.$emit('command', { action: 'SAVE', draft: { ...this.form, lines }})
     }

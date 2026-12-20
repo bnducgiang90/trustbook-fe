@@ -2,6 +2,7 @@
 // between the ledger lines and the stock and invoice tabs. Pure functions, so they are unit tested.
 import Big from 'big.js'
 import { parseAmount, moneyText, populated, lineAmount } from './voucher-fields'
+import { allocateLargestRemainder } from './voucher-allocations'
 
 const UNITS = { k: 1e3, nghin: 1e3, 'nghìn': 1e3, ng: 1e3, tr: 1e6, 'triệu': 1e6, trieu: 1e6, m: 1e6, 'tỷ': 1e9, ty: 1e9, b: 1e9 }
 
@@ -258,8 +259,9 @@ export function expenseLines(data) {
     .filter(line => line.row.debit && !String(line.row.debit).startsWith('133'))
 }
 /**
- * SPEC G4: the tax that cannot be deducted goes to the goods by their amount, the rounding rest to the largest
- * line, or to one chosen expense line. Always computed from the invoices, so marking twice adds nothing twice.
+ * SPEC G4 & F-06 (CT08): the tax that cannot be deducted goes to the goods by their amount using
+ * Largest Remainder (ties broken by basis descending, then stable ID descending), or to one chosen
+ * expense line. Always computed from the invoices, so marking twice adds nothing twice.
  * Returns the [row, value] pairs of `thueKhongKhauTru` that have to change.
  */
 export function allocateTax(data, scale) {
@@ -267,12 +269,15 @@ export function allocateTax(data, scale) {
   const wanted = new Map()
   const goods = total.gt(0) ? goodsLines(data, scale) : []
   if (goods.length) {
-    const values = goods.map(row => amount(row, 'thanhTien', scale))
-    const base = values.reduce((sum, v) => sum.plus(v), Big(0))
-    const shares = values.map(v => round(total.times(v).div(base), scale))
-    const largest = values.reduce((best, v, i) => v.gt(values[best]) ? i : best, 0)
-    shares[largest] = shares[largest].plus(total.minus(shares.reduce((sum, v) => sum.plus(v), Big(0))))
-    goods.forEach((row, i) => wanted.set(row, shares[i].gt(0) ? shares[i].toFixed() : ''))
+    const targets = goods.map((row, i) => ({
+      id: String(row.lineId || row.key || i),
+      base: amount(row, 'thanhTien', scale)
+    }))
+    const shares = allocateLargestRemainder(total, targets, scale)
+    goods.forEach((row, i) => {
+      const share = Big(shares[i].amount)
+      wanted.set(row, share.gt(0) ? share.toFixed() : '')
+    })
   } else if (total.gt(0)) {
     const lines = expenseLines(data)
     const chosen = lines.find(line => line.row.thueKhongKhauTru) || (lines.length === 1 ? lines[0] : null)

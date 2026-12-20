@@ -141,9 +141,18 @@
               <option v-for="line in deduction.lines" :key="line.row.key" :value="line.row.key">Dòng {{ line.n }} · Nợ {{ line.row.debit }} · {{ line.row.amount }}</option>
             </select></label>
         </div>
+        <div v-if="allocationIssues.length" class="tb-notice" role="alert" data-testid="allocation-issues">
+          <strong>Đối chiếu phân bổ (xem trước):</strong>
+          <button v-for="(issue, n) in allocationIssues" :key="'alloc-' + n" type="button" class="tb-link" @click="focusIssue(issue)">
+            {{ issue.message }}
+          </button>
+        </div>
+        <div v-if="isLegacyTab" class="tb-notice" role="status" data-testid="legacy-tab-warning">
+          TAB này chứa dữ liệu cũ không thuộc loại chứng từ hiện tại. Bạn có thể xem hoặc xóa dòng cũ; không thêm dòng mới vào TAB trái loại.
+        </div>
         <div class="section-tabs tb-tabbar" aria-label="Phần chứng từ">
           <button v-for="s in tabs" :key="s" type="button" :aria-pressed="tab === s" @click="switchTab(s)">
-            {{ sections[s][0] }}
+            {{ sections[s][0] }}<template v-if="isLegacySection(s)"> (dữ liệu cũ)</template>
           </button>
         </div>
         <div class="tb-section grid-head">
@@ -153,7 +162,7 @@
           </div>
           <div class="grid-actions">
             <label v-if="tab === 'entries'" class="grid-toggle"><input v-model="expanded" type="checkbox"> Cột mở rộng</label>
-            <button type="button" class="tb-secondary grid-add" @click="addLine"><i class="el-icon-plus" aria-hidden="true" />Thêm dòng</button>
+            <button type="button" class="tb-secondary grid-add" :disabled="isLegacyTab" @click="addLine"><i class="el-icon-plus" aria-hidden="true" />Thêm dòng</button>
           </div>
         </div>
         <details class="keys">
@@ -256,6 +265,22 @@
                   </td>
                 </template>
                 <td class="row-action">
+                  <button
+                    v-if="tab === 'entries' && i > 0"
+                    type="button"
+                    class="row-drop"
+                    :aria-label="'Đưa dòng ' + (i + 1) + ' lên'"
+                    title="Đưa dòng lên"
+                    @click="reorderEntry(i, i - 1)"
+                  >↑</button>
+                  <button
+                    v-if="tab !== 'entries'"
+                    type="button"
+                    class="row-drop"
+                    :aria-label="'Phân bổ dòng ' + (i + 1)"
+                    title="Phân bổ nhiều đích"
+                    @click="openAllocations(tab, row, i)"
+                  >⇄</button>
                   <button type="button" class="row-drop" :aria-label="'Bỏ dòng ' + (i + 1)" :title="'Bỏ dòng ' + (i + 1)" @click="drop(i)">
                     <i class="el-icon-delete" aria-hidden="true" />
                   </button>
@@ -353,6 +378,35 @@
         <button class="tb-primary" :disabled="authBusy">Đăng nhập lại</button>
       </form>
     </el-dialog>
+    <el-dialog
+      :visible="!!allocationEditor"
+      title="Phân bổ dòng sang nhiều dòng hạch toán"
+      width="min(680px, 95vw)"
+      @close="allocationEditor = null"
+    >
+      <div v-if="allocationEditor" class="alloc-editor">
+        <p class="tb-help">Gắn dòng {{ sections[allocationEditor.tab][0] }} #{{ allocationEditor.rowIndex + 1 }} vào một hoặc nhiều dòng hạch toán bằng ID ổn định. Máy chủ sẽ kiểm tra lại trước khi lưu/duyệt.</p>
+        <div v-for="(item, idx) in allocationEditor.list" :key="idx" class="alloc-row">
+          <select v-model="item.entryId" aria-label="Dòng hạch toán đích">
+            <option value="">Chọn dòng hạch toán</option>
+            <option v-for="(entry, eIdx) in populatedEntries" :key="entry.lineId || entry.key" :value="entry.lineId || entry.key">
+              Dòng {{ eIdx + 1 }} · Nợ {{ entry.debit || '-' }} / Có {{ entry.credit || '-' }} · {{ entry.amount || '0' }}
+            </option>
+          </select>
+          <select v-model="item.role" aria-label="Vai trò phân bổ">
+            <option v-for="r in ALLOCATION_ROLES" :key="r.value" :value="r.value">{{ r.label }}</option>
+          </select>
+          <input v-model.trim="item.amount" inputmode="decimal" placeholder="Số tiền gốc" aria-label="Số tiền phân bổ">
+          <input v-if="foreign" v-model.trim="item.baseAmount" inputmode="decimal" placeholder="Quy đổi VND" aria-label="Tiền quy đổi VND">
+          <button type="button" class="tb-secondary" @click="allocationEditor.list.splice(idx, 1)">Xóa</button>
+        </div>
+        <div class="tb-actions">
+          <button type="button" class="tb-secondary" @click="addAllocationRow">+ Thêm đích</button>
+          <button type="button" class="tb-secondary" @click="autoDistributeAllocations">Chia tự động theo phần dư lớn nhất</button>
+          <button type="button" class="tb-primary" @click="saveAllocationEditor">Áp dụng phân bổ</button>
+        </div>
+      </div>
+    </el-dialog>
     <voucher-lookup
       v-if="lookup"
       ref="lookup"
@@ -379,6 +433,7 @@ import { readWork, saveWork, removeWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
+import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
 import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
 import {
   blankLine,
@@ -453,7 +508,9 @@ export default {
       lastAttempt: null,
       // Bumped after the helper fills cells, so the template re-reads which cells were filled automatically.
       autoTick: 0,
-      previousValue: ''
+      previousValue: '',
+      ALLOCATION_ROLES,
+      allocationEditor: null
     }
   },
   computed: {
@@ -539,9 +596,21 @@ export default {
     taxActions() {
       return this.invoiceActions().filter(a => a.type !== 'auto')
     },
+    allowedTabs() {
+      return voucherSections(this.data.kind, this.kinds, this.data.kindKey)
+    },
     tabs() {
-      const tabs = voucherSections(this.data.kind, this.kinds)
+      const tabs = this.allowedTabs
       return tabs.concat(this.keptTabs.filter(tab => !tabs.includes(tab)))
+    },
+    isLegacyTab() {
+      return this.isLegacySection(this.tab)
+    },
+    populatedEntries() {
+      return (this.data && this.data.entries ? this.data.entries : []).filter(populated)
+    },
+    allocationIssues() {
+      return this.data ? reconcileAllocations(this.data, this.scale, this.rateValue) : []
     },
     invoiceTabs() {
       return this.tabs.filter(tab => tab === 'invoiceIn' || tab === 'invoiceOut')
@@ -734,9 +803,91 @@ export default {
   methods: {
     taxDiff,
     populated,
+    isLegacySection(section) {
+      return section !== 'entries' && this.data && !this.allowedTabs.includes(section)
+    },
+    reorderEntry(fromIndex, toIndex) {
+      moveEntryRow(this.data, fromIndex, toIndex)
+      this.refreshAmounts()
+    },
+    openAllocations(tab, row, rowIndex) {
+      ensureLineId(row)
+      this.data.entries.forEach(entry => { if (populated(entry)) ensureLineId(entry) })
+      const current = Array.isArray(row.allocations) && row.allocations.length
+        ? row.allocations.map(item => ({ ...item }))
+        : [{ entryId: '', role: tab === 'invoiceIn' ? 'deductible_tax' : tab === 'assets' ? 'asset' : 'goods', side: '', account: '', subjectId: '', currency: this.currencyCode, amount: '', baseAmount: '' }]
+      this.allocationEditor = { tab, row, rowIndex, list: current }
+    },
+    addAllocationRow() {
+      if (!this.allocationEditor) return
+      const tab = this.allocationEditor.tab
+      this.allocationEditor.list.push({
+        entryId: '',
+        role: tab === 'invoiceIn' ? 'deductible_tax' : tab === 'assets' ? 'asset' : 'goods',
+        side: '',
+        account: '',
+        subjectId: '',
+        currency: this.currencyCode,
+        amount: '',
+        baseAmount: ''
+      })
+    },
+    autoDistributeAllocations() {
+      if (!this.allocationEditor) return
+      const { tab, row, list } = this.allocationEditor
+      const validTargets = list.filter(item => item.entryId)
+      if (!validTargets.length) return
+      const totalKey = tab === 'stockIn' ? (row.thanhToan ? 'thanhToan' : 'thanhTien')
+        : tab === 'stockOut' ? (row.thanhTienBan ? 'thanhTienBan' : 'thanhTien')
+          : tab === 'assets' ? 'value' : 'tienHang'
+      const totalParsed = parseAmount(row[totalKey], this.scale)
+      if (totalParsed === null) return
+      const entriesById = new Map(this.populatedEntries.map(e => [e.lineId || e.key, e]))
+      const targets = validTargets.map(item => {
+        const entry = entriesById.get(item.entryId)
+        const base = entry ? lineAmount(entry, this.scale) : null
+        return { id: item.entryId, base: base && Big(base).gt(0) ? base : '1' }
+      })
+      try {
+        const parts = allocateLargestRemainder(totalParsed, targets, this.scale)
+        const byId = new Map(parts.map(p => [p.id, p.amount]))
+        for (const item of validTargets) {
+          item.amount = byId.get(item.entryId) || '0'
+          item.currency = this.currencyCode
+          if (this.foreign && this.rateValue) {
+            item.baseAmount = Big(item.amount).times(Big(this.rateValue)).round(0, Big.roundHalfUp).toFixed()
+          }
+        }
+      } catch (err) {
+        this.error = err.message || 'Không phân bổ được theo cơ sở hiện tại.'
+      }
+    },
+    saveAllocationEditor() {
+      if (!this.allocationEditor) return
+      const { row, list } = this.allocationEditor
+      const entriesById = new Map(this.populatedEntries.map(e => [e.lineId || e.key, e]))
+      const cleaned = list.filter(item => item.entryId).map(item => {
+        const entry = entriesById.get(item.entryId)
+        return {
+          entryId: item.entryId,
+          role: item.role || 'goods',
+          side: item.side || (entry && entry.debit ? 'debit' : 'credit'),
+          account: item.account || (entry && (entry.debit || entry.credit)) || '',
+          subjectId: item.subjectId || (entry && (entry.chiTietNo || entry.chiTietCo)) || '',
+          currency: item.currency || this.currencyCode,
+          amount: String(item.amount || '').trim(),
+          baseAmount: String(item.baseAmount || '').trim()
+        }
+      })
+      if (cleaned.length) this.$set(row, 'allocations', cleaned)
+      else this.$delete(row, 'allocations')
+      this.allocationEditor = null
+    },
     changeKind() {
       this.tab = 'entries'
       this.keptTabs = []
+      const kind = kindByName(this.data.kind, this.kinds)
+      if (kind) this.$set(this.data, 'kindKey', kind.kind)
       if (!this.paymentManual) {
         const code = defaultPayment(this.data.kind, this.kinds)
         this.$set(this.data.header, 'hinhThucTT', code && resolvePaymentCode(code, this.catalogs.payment_methods))
@@ -1199,16 +1350,29 @@ export default {
       this.focusCell(rowIndex || 0, this.fields.findIndex(f => f[0] === fieldKey))
     },
     // The server counts lines from 1 over the lines that were sent, so blank lines are skipped here too.
-    serverIssue({ tab, line, field, link }, message) {
+    serverIssue(raw, fallbackMessage) {
+      if (!raw) return null
+      const tab = raw.tab
+      const line = raw.row || raw.line
+      const field = raw.field
+      const link = raw.link
       if (tab !== 'header' && !sections[tab]) return null
       let rowIndex = null
-      if (tab !== 'header' && line) {
+      if (tab === 'entries' && raw.entryId) {
+        const found = this.data.entries.findIndex(r => (r.lineId || r.key) === raw.entryId)
+        if (found >= 0) rowIndex = found
+      }
+      if (rowIndex === null && tab !== 'header' && line) {
         const sent = this.data[tab].map((row, i) => (populated(row) ? i : null)).filter(i => i !== null)
         rowIndex = sent[line - 1]
       }
       const fieldKey = field === 'thueKhongKhauTru' ? (tab === 'stockIn' ? 'thanhTien' : 'amount') : field
       const elementRef = tab === 'header' ? fieldKey : [tab, rowIndex, fieldKey].join('-')
-      return { server: true, tab, rowIndex, fieldKey, message, link, elementRef }
+      const sectionLabels = Object.fromEntries(Object.entries(sections).map(([k, [label]]) => [k, label]))
+      const message = (raw.expected != null || raw.actual != null || raw.delta != null || raw.message)
+        ? formatServerIssue(raw, sectionLabels)
+        : fallbackMessage
+      return { server: true, tab, rowIndex, fieldKey, message, link, elementRef, code: raw.code, entryId: raw.entryId }
     },
     awaitingIssue(row) {
       return this.pendingInvoice && !String(row.soHoaDon || '').trim() && !String(row.ngayHoaDon || '').trim()
@@ -1343,6 +1507,7 @@ export default {
           }
           payload[tab] = payload[tab].filter(populated).map(line => {
             const body = { ...line }
+            if (line.lineId || line.key) body.lineId = line.lineId || line.key
             for (const key of ['key', 'inputAmount', 'originalAmount', 'owner', 'mst', ...numberFields]) delete body[key]
             if (tab === 'invoiceIn' || tab === 'invoiceOut') body.thueSuat = serializeTaxRate(body.thueSuat)
             if (tab !== 'entries') {
@@ -1382,9 +1547,14 @@ export default {
         return
       }
       const data = e.response.data || {}
+      if (e.response.status === 409 && data.code === 'client_upgrade_required') {
+        this.error = data.message || 'Phiên bản trình duyệt hiện tại chưa hỗ trợ đủ dữ liệu phân bổ nhiều đích. Tải lại trang để cập nhật, dữ liệu đang nhập vẫn được giữ.'
+        return
+      }
       this.error = data.message || 'Chưa gửi được chứng từ.'
       if (data.code === 'version_conflict') return this.loadReviewMeta(id)
-      const issues = (data.errors || []).map(error => this.serverIssue(error, this.error)).filter(Boolean)
+      const list = Array.isArray(data.issues) && data.issues.length ? data.issues : (data.errors || [])
+      const issues = list.map(error => this.serverIssue(error, this.error)).filter(Boolean)
       if (!issues.length) return
       this.error = ''
       this.issues = issues
@@ -1452,13 +1622,22 @@ export default {
       } catch (e) {
         if (e.response && e.response.status === 401) this.expired = true
         const data = (e.response && e.response.data) || {}
+        const serverIssues = Array.isArray(data.issues) && data.issues.length
+          ? data.issues.map(item => this.serverIssue(item, data.message || '')).filter(Boolean)
+          : []
+        if (serverIssues.length) {
+          this.issues = serverIssues
+          this.$nextTick(() => this.focusIssue(serverIssues[0]))
+        }
         this.error = this.conflict
           ? 'Bản nháp đã được sửa ở tab khác.'
-          : e.response && e.response.status === 401
-            ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
-            : data.code && data.message
-              ? data.message
-              : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
+          : e.response && e.response.status === 409 && data.code === 'client_upgrade_required'
+            ? (data.message || 'Phiên bản trình duyệt hiện tại chưa hỗ trợ đủ dữ liệu phân bổ nhiều đích của chứng từ này. Tải lại trang để cập nhật.')
+            : e.response && e.response.status === 401
+              ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
+              : data.code && data.message
+                ? data.message
+                : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
         return false
       } finally {
         this.busy = false
@@ -1635,6 +1814,7 @@ export default {
       })
     },
     addLine() {
+      if (this.isLegacyTab) return
       const line = blankLine()
       const offered = this.suggest({})
       if (Object.keys(offered).length) this.suggestions.set(line.key, offered)
@@ -2074,6 +2254,9 @@ export default {
 .issue-link { display: block; }
 .voucher .deduction label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .voucher .stock-cell small { display: block; }
+.alloc-editor { display: grid; gap: 10px; }
+.alloc-row { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1fr auto; gap: 8px; align-items: center; }
+.alloc-row input, .alloc-row select { min-height: 36px; padding: 4px 8px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); min-width: 0; }
 .tb-dark .voucher .save-bar {
   background: var(--tb-tint);
 }

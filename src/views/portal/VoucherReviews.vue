@@ -20,6 +20,26 @@
       <p v-if="detail.state==='approved' && detail.signing_required">{{ detail.signed_by ? 'Đã ký cấp hai' : 'Chờ ký cấp hai' }}</p>
       <button v-if="detail.state==='approved' && detail.signing_required && !detail.signed_by && detail.may_sign" class="tb-primary" :disabled="busy" @click="decide('sign')">Ký cấp hai</button>
       <button v-if="detail.may_review && detail.state==='approved' && (!detail.signing_required || detail.signed_by)" class="tb-primary" :disabled="busy" @click="decide('post')">Ghi sổ</button>
+      <button v-if="canReopen" type="button" class="tb-secondary" :disabled="busy" data-testid="reopen-open" @click="openReopen">Mở lại phiếu đã duyệt</button>
+      <form v-if="reopening && canReopen" class="tb-form review-reopen-form" data-testid="reopen-form" novalidate @submit.prevent="submitReopen">
+        <h4>Mở lại phiếu đã duyệt</h4>
+        <p class="review-reopen-meta">
+          Số chứng từ: <strong>{{ detail.voucher_number || 'Chưa cấp' }}</strong> ·
+          Phiên bản: <strong>v{{ detail.version }}</strong> ·
+          Người duyệt: <strong>{{ detail.approved_by_name || detail.approved_by || '-' }}</strong> ·
+          Chữ ký: <strong>{{ detail.signed_by ? 'Đã ký' : 'Chưa ký' }}</strong>
+        </p>
+        <p class="tb-notice" role="alert" data-testid="reopen-warning">
+          Cảnh báo: Mở lại phiếu sẽ xóa hiệu lực duyệt và chữ ký hiện tại, tăng phiên bản và chuyển phiếu về trạng thái trả lại. Sau khi sửa và duyệt lại, bắt buộc phải ký mới đúng phiên bản trước khi ghi sổ.
+        </p>
+        <label>Lý do mở lại (1–500 ký tự)
+          <input v-model.trim="reopenReason" maxlength="500" required data-testid="reopen-reason">
+        </label>
+        <div class="tb-actions">
+          <button type="submit" class="tb-primary" :disabled="busy || !validReopenReason" data-testid="reopen-submit">Xác nhận mở lại</button>
+          <button type="button" class="tb-secondary" :disabled="busy" @click="reopening = false">Hủy</button>
+        </div>
+      </form>
       <router-link v-if="detail.header_id" :to="{path:'/portal/entries',query:{ref:detail.header_id,from:detail.day,to:detail.day}}">Xem hạch toán {{ detail.header_id }}</router-link>
       <router-link v-if="detail.state==='returned' && detail.mine && detail.body.schemaVersion" :to="{path:'/portal/drafts',query:{id:detail.id}}">Sửa bản nháp</router-link>
       <div v-if="invoiceLines.length" class="review-invoices">
@@ -41,7 +61,7 @@
           <div class="tb-actions"><button type="submit" class="tb-primary" :disabled="busy">Lưu hóa đơn</button><button type="button" class="tb-secondary" :disabled="busy" @click="invoice=null">Thôi</button></div>
         </form>
       </div>
-      <h3>Lịch sử</h3><ol><li v-for="(event,i) in detail.history" :key="i">{{ eventLabel(event) }} · {{ new Date(event.at).toLocaleString('vi-VN') }} · {{ event.actor }} {{ event.reason }}<small v-if="event.action === 'invoice'" class="review-line">{{ invoiceChange(event) }}</small></li></ol>
+      <h3>Lịch sử</h3><ol><li v-for="(event,i) in detail.history" :key="i">{{ eventLabel(event) }} · {{ new Date(event.at).toLocaleString('vi-VN') }} · {{ event.actor }} {{ event.reason }}<small v-if="event.action === 'invoice'" class="review-line">{{ invoiceChange(event) }}</small><small v-if="event.action === 'reopen' && (event.previous_version != null || event.previous_signed_by || event.previous_approved_by)" class="review-line">Bản trước: v{{ event.previous_version }}<template v-if="event.previous_approved_by"> · duyệt {{ event.previous_approved_by }}</template><template v-if="event.previous_signed_by"> · ký {{ event.previous_signed_by }}</template></small></li></ol>
     </section>
   </main>
 </template>
@@ -58,9 +78,10 @@ export default {
   components: { StatusText },
   data() {
     return { filter: '', rows: [], selected: this.$route.query.id, busy: false, error: '', reason: '', invoice: null, context: voucherContext(),
+      reopening: false, reopenReason: '', reopenRequestId: '',
       partners: null, ownDetails: [], namesAsked: false,
       invoiceFields: [{ key: 'mauHoaDon', label: 'Mẫu số', max: 20 }, { key: 'kyHieu', label: 'Ký hiệu', max: 20 }, { key: 'soHoaDon', label: 'Số hóa đơn', max: 15 }, { key: 'ngayHoaDon', label: 'Ngày hóa đơn', type: 'date' }, { key: 'maTraCuu', label: 'Mã tra cứu (nếu có)', max: 50 }],
-      labels: { pending: 'Chờ duyệt', approved: 'Đã duyệt', posted: 'Đã ghi sổ', returned: 'Đã trả lại', submit: 'Gửi duyệt', resubmit: 'Gửi lại', approve: 'Duyệt', sign: 'Ký cấp hai', post: 'Ghi sổ', return: 'Trả lại', invoice: 'Điền hóa đơn' }}
+      labels: { pending: 'Chờ duyệt', approved: 'Đã duyệt', posted: 'Đã ghi sổ', returned: 'Đã trả lại', submit: 'Gửi duyệt', resubmit: 'Gửi lại', approve: 'Duyệt', sign: 'Ký cấp hai', post: 'Ghi sổ', return: 'Trả lại', invoice: 'Điền hóa đơn', reopen: 'Mở lại' }}
   },
   computed: {
     visibleRows() { return this.rows.filter(r => !this.filter || r.state === this.filter) },
@@ -84,10 +105,18 @@ export default {
     invoiceLines() {
       const detail = this.detail
       return (detail && detail.state === 'posted' && detail.invoice_lines) || []
+    },
+    canReopen() {
+      const d = this.detail
+      return Boolean(d && d.state === 'approved' && !d.mine && (d.may_reopen || d.can_reopen))
+    },
+    validReopenReason() {
+      const text = String(this.reopenReason || '').trim()
+      return text.length >= 1 && text.length <= 500
     }
   },
   watch: {
-    selected() { this.invoice = null },
+    selected() { this.invoice = null; this.reopening = false; this.reopenReason = ''; this.reopenRequestId = '' },
     needsNames(needed) { if (needed) this.loadNames() }
   },
   created() { this.load() },
@@ -203,6 +232,51 @@ export default {
           else this.error = 'Chứng từ ' + header + ' không qua luồng duyệt trong năm này, hoặc bạn không phải người lập hay người duyệt nên chưa xem được nhật ký.'
         }
       } catch (e) { this.error = 'Chưa tải được danh sách chứng từ.' } finally { this.busy = false }
+    },
+    openReopen() {
+      this.reopening = true
+      this.reopenReason = ''
+      this.reopenRequestId = crypto.randomUUID()
+      this.error = ''
+    },
+    async submitReopen() {
+      if (this.busy || !this.canReopen) return
+      const reason = String(this.reopenReason || '').trim()
+      if (!reason || reason.length > 500) {
+        this.error = 'Nhập lý do mở lại từ 1 đến 500 ký tự.'
+        return
+      }
+      if (!this.reopenRequestId) this.reopenRequestId = crypto.randomUUID()
+      this.busy = true
+      this.error = ''
+      const url = '/portal/voucher-reviews/' + this.selected + '/reopen'
+      const body = { version: this.detail.version, reason, requestId: this.reopenRequestId }
+      try {
+        const res = await resendOnce(() => request.post(url, body, { localErrors: true }))
+        this.reopening = false
+        this.reopenReason = ''
+        this.reopenRequestId = ''
+        this.$store.dispatch('vouchers/loadCounts')
+        await this.load()
+        if (this.$message && this.$message.success) {
+          this.$message.success(res && res.requiresSignature
+            ? 'Đã mở lại phiếu. Bắt buộc ký lại đúng phiên bản mới sau khi duyệt lại.'
+            : 'Đã mở lại phiếu về trạng thái trả lại.')
+        }
+      } catch (e) {
+        const data = (e.response && e.response.data) || {}
+        const fallbackByCode = {
+          period_locked: 'Kỳ kế toán đã khóa, không thể mở lại phiếu.',
+          dependent_payment: 'Phiếu có chứng từ thanh toán liên quan chưa xử lý, không thể mở lại.',
+          already_posted: 'Phiếu đã ghi sổ, không thể mở lại. Hãy lập chứng từ điều chỉnh.',
+          version_conflict: 'Phiếu vừa thay đổi phiên bản. Đã tải lại dữ liệu mới nhất.'
+        }
+        if (data.code === 'version_conflict') {
+          this.reopenRequestId = crypto.randomUUID()
+          await this.load()
+        }
+        this.error = (!noAnswer(e) && (data.message || fallbackByCode[data.code])) || 'Chưa mở lại được phiếu. Kiểm tra trạng thái và thử lại.'
+      } finally { this.busy = false }
     },
     async decide(action) {
       this.busy = true; this.error = ''

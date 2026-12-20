@@ -108,21 +108,28 @@ export const headerFields = [
   ['hienSoChungTu', 'In số chứng từ', 'flag']
 ]
 // Drafts keep the voucher name as their key (SPEC B5); older ones wrote it with an en dash.
+export function kindByKey(key, kinds = KINDS) {
+  if (!key) return undefined
+  return kinds.find(k => k.kind === key)
+}
 export function kindByName(name, kinds = KINDS) {
   const wanted = String(name || '').replace('\u2013', '-')
   return kinds.find(k => k.name === wanted) || kinds.find(k => k.menu_name === wanted)
 }
-export function voucherSections(name, kinds = KINDS) {
-  const kind = kindByName(name, kinds)
+export function voucherSections(name, kinds = KINDS, kindKey = '') {
+  const kind = kindByKey(kindKey, kinds) || kindByName(name, kinds)
   return ['entries', ...(kind ? kind.tabs : [])]
 }
 export function blankLine() {
-  return { key: crypto.randomUUID() }
+  const id = crypto.randomUUID()
+  return { key: id, lineId: id }
 }
 export function populated(row) {
   return Object.keys(row).some(
     (k) =>
       k !== 'key' &&
+      k !== 'lineId' &&
+      k !== 'allocations' &&
       k !== 'inputAmount' &&
       k !== 'originalAmount' &&
       row[k] !== '' &&
