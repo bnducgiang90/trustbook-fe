@@ -7,7 +7,7 @@
         </button>
         <h2>{{ doc ? (doc.voucher_number || 'Phiếu nhập kho (chưa cấp số)') : 'Lập phiếu nhập kho' }}</h2>
         <p>
-          Số chứng từ: {{ doc && doc.voucher_number ? doc.voucher_number : 'Chưa cấp (cấp khi duyệt)' }}
+          Số chứng từ: {{ doc && doc.voucher_number ? doc.voucher_number : numberHint }}
           · STT ghi sổ: {{ doc && doc.stt_gs != null ? doc.stt_gs : 'Chưa cấp (cấp khi ghi sổ)' }}
         </p>
       </div>
@@ -62,6 +62,15 @@
           maxlength="150"
           :disabled="!editable"
         ></label>
+        <label class="purchase-nondeductible">
+          <input
+            v-model="form.nonDeductible"
+            type="checkbox"
+            :disabled="!editable"
+            data-testid="purchase-non-deductible"
+          >
+          Thuế GTGT không khấu trừ (cộng vào giá trị nhập kho, không hạch toán Nợ 1331)
+        </label>
       </div>
       <h3>Hàng nhập kho</h3>
       <div class="scroll">
@@ -165,8 +174,12 @@
       >
         ＋ Thêm dòng hàng
       </button>
-      <div class="totals">
-        <span>Tiền hàng (VND) <b>{{ money(totals.net) }}</b></span><span>Thuế GTGT (VND) <b>{{ money(totals.tax) }}</b></span><strong>Phải trả NCC (VND) <b>{{ money(totals.net + totals.tax) }}</b></strong>
+      <div class="totals" data-testid="purchase-totals">
+        <span>Tiền hàng (VND) <b>{{ money(totals.net) }}</b></span>
+        <span>Thuế GTGT khấu trừ 1331 (VND) <b>{{ money(totals.deductibleTax) }}</b></span>
+        <span v-if="form.nonDeductible">Thuế không khấu trừ vào kho (VND) <b>{{ money(totals.nonDeductibleTax) }}</b></span>
+        <span>Giá trị nhập kho (VND) <b>{{ money(totals.stockValue) }}</b></span>
+        <strong>Phải trả NCC (VND) <b>{{ money(totals.payable) }}</b></strong>
       </div>
       <div v-if="open" class="actions">
         <button v-if="editable" type="submit" class="secondary">
@@ -252,6 +265,7 @@
 </template>
 <script>
 import Big from 'big.js'
+import { allocateLargestRemainder } from '@/views/portal/voucher-allocations'
 const labels = {
   DRAFT: 'Nháp',
   PENDING: 'Chờ duyệt',
@@ -283,8 +297,12 @@ export default {
         series: '',
         invoice: '',
         note: '',
+        nonDeductible: false,
         lines: [this.blank()]
       }
+    if (form.nonDeductible === undefined) {
+      form.nonDeductible = Boolean(form.khongKhauTru)
+    }
     form.lines.forEach((l) => {
       const id = l.lineId || l.key || this.key()
       l.key = l.key || id
@@ -313,6 +331,12 @@ export default {
     status() {
       return this.doc ? this.doc.status : 'DRAFT'
     },
+    numberHint() {
+      const setting = this.$store && this.$store.state && this.$store.state.vouchers && this.$store.state.vouchers.setting
+      return setting && setting.numbering === 'on_create'
+        ? 'Chưa cấp (cấp khi lưu nháp lần đầu)'
+        : 'Chưa cấp (cấp khi duyệt)'
+    },
     editable() {
       return (
         this.open && this.status === 'DRAFT' && (!this.doc || this.doc.mine)
@@ -329,19 +353,42 @@ export default {
       return this.original !== JSON.stringify(this.form)
     },
     totals() {
-      return this.form.lines.reduce(
-        (sum, l) => {
-          const net = this.net(l)
-          const tax = Number(
-            Big(net)
-              .times(l.vat || 0)
-              .div(100)
-              .round(0, 1)
-          )
-          return { net: sum.net + net, tax: sum.tax + tax }
-        },
-        { net: 0, tax: 0 }
-      )
+      let netSum = new Big(0)
+      let taxSum = new Big(0)
+      // Group VAT by rate and round HALF_UP per rate group (SPEC G3-G7).
+      const byRate = new Map()
+      for (const l of this.form.lines) {
+        const lineNet = new Big(this.net(l))
+        netSum = netSum.plus(lineNet)
+        const rateKey = String(l.vat || 0)
+        byRate.set(rateKey, (byRate.get(rateKey) || new Big(0)).plus(lineNet))
+      }
+      for (const [rateKey, groupNet] of byRate.entries()) {
+        const groupTax = groupNet.times(new Big(rateKey || 0)).div(100).round(0, Big.roundHalfUp)
+        taxSum = taxSum.plus(groupTax)
+      }
+      const nonDeductible = Boolean(this.form.nonDeductible)
+      const deductibleTax = nonDeductible ? new Big(0) : taxSum
+      const nonDeductibleTax = nonDeductible ? taxSum : new Big(0)
+      const stockValue = netSum.plus(nonDeductibleTax)
+      const payable = netSum.plus(taxSum)
+      return {
+        net: Number(netSum.toFixed(0)),
+        tax: Number(taxSum.toFixed(0)),
+        deductibleTax: Number(deductibleTax.toFixed(0)),
+        nonDeductibleTax: Number(nonDeductibleTax.toFixed(0)),
+        stockValue: Number(stockValue.toFixed(0)),
+        payable: Number(payable.toFixed(0))
+      }
+    },
+    allocatedNonDeductibleByLine() {
+      if (!this.form.nonDeductible || !this.totals.nonDeductibleTax) return new Map()
+      const targets = this.form.lines
+        .map(l => ({ id: String(l.lineId || l.key), base: String(this.net(l)) }))
+        .filter(t => Number(t.base) > 0)
+      if (!targets.length) return new Map()
+      const parts = allocateLargestRemainder(String(this.totals.nonDeductibleTax), targets, 0)
+      return new Map(parts.map(p => [p.id, p.amount]))
     }
   },
   methods: {
@@ -397,10 +444,12 @@ export default {
       this.$emit('command', { action, reason })
     },
     save() {
+      const allocated = this.allocatedNonDeductibleByLine
       const lines = this.form.lines.map(
         ({ lineId, key, allocations, sku, warehouse, group, account, qty, price, vat }) => {
+          const id = lineId || key
           const out = {
-            lineId: lineId || key,
+            lineId: id,
             sku,
             warehouse,
             group,
@@ -409,11 +458,20 @@ export default {
             price,
             vat
           }
+          if (allocated.has(String(id))) out.nonDeductibleTax = allocated.get(String(id))
           if (Array.isArray(allocations) && allocations.length) out.allocations = allocations
           return out
         }
       )
-      this.$emit('command', { action: 'SAVE', draft: { ...this.form, lines }})
+      this.$emit('command', {
+        action: 'SAVE',
+        draft: {
+          ...this.form,
+          nonDeductible: Boolean(this.form.nonDeductible),
+          khongKhauTru: Boolean(this.form.nonDeductible),
+          lines
+        }
+      })
     }
   }
 }

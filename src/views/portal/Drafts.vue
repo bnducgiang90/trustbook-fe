@@ -162,6 +162,7 @@
           </div>
           <div class="grid-actions">
             <label v-if="tab === 'entries'" class="grid-toggle"><input v-model="expanded" type="checkbox"> Cột mở rộng</label>
+            <button v-if="tab === 'stockIn' || tab === 'stockOut'" type="button" class="tb-secondary" data-testid="quick-create-item-btn" @click="openQuickItem(lines[mobileIndex] || lines[0], mobileIndex)">+ Thêm nhanh vật tư</button>
             <button type="button" class="tb-secondary grid-add" :disabled="isLegacyTab" @click="addLine"><i class="el-icon-plus" aria-hidden="true" />Thêm dòng</button>
           </div>
         </div>
@@ -260,6 +261,7 @@
                     <template v-if="stockFor(row)">
                       <span>{{ stockFor(row).text }}</span>
                       <small v-if="stockFor(row).undeclared">chưa khai tồn đầu năm</small>
+                      <small v-else-if="stockFor(row).confirmedZero">đã xác nhận tồn đầu = 0</small>
                       <small v-if="stockFor(row).short" class="issue">Xuất quá tồn {{ stockFor(row).short }}</small>
                     </template>
                   </td>
@@ -407,6 +409,29 @@
         </div>
       </div>
     </el-dialog>
+    <el-dialog
+      :visible="!!quickItem"
+      title="Thêm nhanh vật tư hàng hóa"
+      width="min(520px, 95vw)"
+      @close="quickItem = null"
+    >
+      <form v-if="quickItem" class="tb-form quick-item-form" data-testid="quick-item-form" @submit.prevent="submitQuickItem">
+        <p class="tb-help">Thẻ vật tư dùng chung nhiều kho trong đơn vị và được lưu độc lập, không làm mất bản nháp đang nhập.</p>
+        <p v-if="quickItem.error" class="tb-notice" role="alert" data-testid="quick-item-error">
+          {{ quickItem.error }}
+          <button v-if="quickItem.existing" type="button" class="tb-link" data-testid="quick-item-use-existing" @click="useExistingQuickItem">Chọn vật tư đã có</button>
+        </p>
+        <label>Mã vật tư (giữ nguyên số 0 đầu)<input v-model.trim="quickItem.code" maxlength="50" required data-testid="quick-item-code"></label>
+        <label>Tên vật tư<input v-model.trim="quickItem.name" maxlength="200" required data-testid="quick-item-name"></label>
+        <label>Nhóm vật tư<input v-model.trim="quickItem.groupId" maxlength="50" data-testid="quick-item-group"></label>
+        <label>Đơn vị tính (ĐVT)<input v-model.trim="quickItem.uom" maxlength="30" required data-testid="quick-item-uom"></label>
+        <label>Tài khoản kho (cách nhau dấu phẩy)<input v-model.trim="quickItem.accountsText" placeholder="Ví dụ: 1561, 152" maxlength="100" data-testid="quick-item-accounts"></label>
+        <div class="tb-actions">
+          <button type="button" class="tb-secondary" :disabled="quickItem.busy" @click="quickItem = null">Hủy</button>
+          <button type="submit" class="tb-primary" :disabled="quickItem.busy" data-testid="quick-item-submit">Lưu và chọn</button>
+        </div>
+      </form>
+    </el-dialog>
     <voucher-lookup
       v-if="lookup"
       ref="lookup"
@@ -417,8 +442,10 @@
       :initial-term="lookup.term"
       :filter-note="filterNote"
       :can-show-all="!!filterNote"
+      :can-quick-create="lookup.source === 'items'"
       :show-all-label="lookup.source === 'items' ? undefined : 'Xem tất cả đối tác'"
       @show-all="showAll"
+      @quick-create="quickCreateFromLookup"
       @retry="loadLookup"
       @cancel="closeLookup()"
       @choose="closeLookup"
@@ -434,6 +461,7 @@ import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
 import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
+import { quickCreateItem, normalizeItem, openingStatusText } from './item-warehouse'
 import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
 import {
   blankLine,
@@ -510,7 +538,8 @@ export default {
       autoTick: 0,
       previousValue: '',
       ALLOCATION_ROLES,
-      allocationEditor: null
+      allocationEditor: null,
+      quickItem: null
     }
   },
   computed: {
@@ -946,13 +975,115 @@ export default {
     },
     stockFor(row) {
       if (!this.stock.rows || !row.maVatTu || !row.maKhoXuat) return null
-      const found = this.stock.rows.find(item => item.code === row.maVatTu && item.warehouse === row.maKhoXuat)
-      const onHand = Big((found && found.on_hand) || 0)
+      const found = this.stock.rows.find(item => item.code === row.maVatTu && String(item.warehouse) === String(row.maKhoXuat))
+      const rawQty = found && (found.available != null ? found.available : found.on_hand)
+      const onHand = Big(rawQty || 0)
       const issued = this.issued.get(JSON.stringify([row.maKhoXuat, row.maVatTu]))
-      return {
+      const openingKnown = found && typeof found.openingKnown === 'boolean'
+        ? found.openingKnown
+        : Boolean(found && found.opening_qty !== null && found.opening_qty !== undefined)
+      const result = {
         text: displayValue('quantity', onHand.toFixed()),
-        undeclared: !found || found.opening_qty === null || found.opening_qty === undefined,
+        undeclared: !openingKnown,
         short: issued && issued.gt(onHand) ? displayValue('quantity', issued.minus(onHand).toFixed()) : ''
+      }
+      if (openingKnown && onHand.eq(0)) result.confirmedZero = true
+      return result
+    },
+    openQuickItem(row, rowIndex = 0, initialTerm = '') {
+      if (!row || (this.tab !== 'stockIn' && this.tab !== 'stockOut')) return
+      const isCode = /^[A-Za-z0-9._-]+$/.test(String(initialTerm || '').trim())
+      const defaultAcc = row.tkNhap || row.tkXuat || '1561'
+      this.quickItem = {
+        row,
+        rowIndex,
+        tab: this.tab,
+        code: isCode ? String(initialTerm).trim() : '',
+        name: isCode ? '' : String(initialTerm || '').trim(),
+        groupId: row.maNhom || '',
+        uom: row.dvt || '',
+        accountsText: defaultAcc,
+        requestId: crypto.randomUUID(),
+        busy: false,
+        error: '',
+        existing: null
+      }
+    },
+    quickCreateFromLookup(term) {
+      if (!this.lookup) return
+      const { row } = this.lookup
+      const rowIndex = Math.max(0, this.lines.indexOf(row))
+      this.lookup = null
+      this.openQuickItem(row, rowIndex, term)
+    },
+    applyQuickItemToRow(item, targetRow, rowIndex, targetTab) {
+      if (!item || !targetRow) return
+      const suffix = targetTab === 'stockIn' ? 'Nhap' : 'Xuat'
+      const accountKey = 'tk' + suffix
+      this.$set(targetRow, 'maVatTu', item.code)
+      this.$set(targetRow, 'tenVatTu', item.name)
+      this.$set(targetRow, 'dvt', item.uom || item.unit || '')
+      if (item.groupId || item.category) this.$set(targetRow, 'maNhom', item.groupId || item.category)
+      if ((!targetRow[accountKey] || this.isAuto(targetRow, accountKey)) && item.account) {
+        this.putAuto(targetRow, accountKey, item.account)
+      }
+      if (this.catalogs.items) {
+        const mapped = {
+          ...item,
+          hint: [item.warehouse, item.category, item.account, item.unit, openingStatusText(item)].filter(Boolean).join(' · '),
+          matchCode: fold(item.code),
+          match: fold([item.code, item.name, item.unit, item.category, item.account, item.warehouse].join(' '))
+        }
+        const exists = this.catalogs.items.some(x => x.code === item.code && x.warehouse === item.warehouse)
+        if (!exists) this.$set(this.catalogs, 'items', Object.freeze([mapped, ...this.catalogs.items]))
+      }
+      this.quickItem = null
+      const qtyCol = this.fields.findIndex(f => f[0] === 'soLuong')
+      if (qtyCol >= 0) this.focusCell(rowIndex, qtyCol)
+    },
+    useExistingQuickItem() {
+      if (!this.quickItem || !this.quickItem.existing) return
+      const { existing, row, rowIndex, tab } = this.quickItem
+      this.applyQuickItemToRow(existing, row, rowIndex, tab)
+    },
+    async submitQuickItem() {
+      const form = this.quickItem
+      if (!form || form.busy) return
+      const contextSnap = signature(this.context)
+      const draftSnap = this.draft
+      form.busy = true
+      form.error = ''
+      form.existing = null
+      try {
+        const created = await quickCreateItem({
+          code: form.code,
+          name: form.name,
+          groupId: form.groupId,
+          uom: form.uom,
+          accounts: form.accountsText,
+          requestId: form.requestId
+        })
+        // WH04: ignore stale response if MST/year/draft changed while request was in flight.
+        if (this._isDestroyed || signature(voucherContext()) !== contextSnap || this.draft !== draftSnap || !this.sameContext()) {
+          this.quickItem = null
+          return
+        }
+        this.applyQuickItemToRow(created, form.row, form.rowIndex, form.tab)
+        if (this.$message && this.$message.success) this.$message.success('Đã thêm vật tư ' + created.code)
+      } catch (e) {
+        if (this._isDestroyed || signature(voucherContext()) !== contextSnap) return
+        const status = e.response && e.response.status
+        const data = (e.response && e.response.data) || {}
+        if (status === 409 && data.code === 'item_exists') {
+          form.error = data.message || 'Mã vật tư đã tồn tại trong đơn vị.'
+          if (data.item || data.existing) form.existing = normalizeItem(data.item || data.existing)
+        } else if (status === 403) {
+          form.error = data.message || 'Bạn không có quyền thêm mới vật tư vào danh mục.'
+        } else {
+          form.error = data.message || e.message || 'Chưa lưu được vật tư mới. Bản nháp vẫn được giữ nguyên.'
+        }
+      } finally {
+        if (form) form.busy = false
       }
     },
     goodsRate(item) {
@@ -1174,8 +1305,16 @@ export default {
     fillItem(row, item) {
       const suffix = this.data.stockIn.includes(row) ? 'Nhap' : 'Xuat'
       const account = 'tk' + suffix
-      if (!row[account] || this.isAuto(row, account)) this.putAuto(row, account, item.account || '')
-      for (const [k, v] of Object.entries({ maVatTu: item.code, tenVatTu: item.name, dvt: item.unit, maNhom: item.category, ['maKho' + suffix]: item.warehouse })) this.$set(row, k, v || '')
+      const cardAccount = item.account || (Array.isArray(item.accounts) && item.accounts[0]) || ''
+      if (!row[account] || this.isAuto(row, account)) this.putAuto(row, account, cardAccount)
+      const values = {
+        maVatTu: item.code,
+        tenVatTu: item.name,
+        dvt: item.unit || item.uom,
+        maNhom: item.category || item.groupId
+      }
+      if (item.warehouse) values['maKho' + suffix] = String(item.warehouse)
+      for (const [k, v] of Object.entries(values)) this.$set(row, k, v || '')
     },
     async directItem(row, el) {
       const code = row.maVatTu
@@ -1921,13 +2060,48 @@ export default {
     },
     async loadLookup() {
       const lookup = this.lookup
-      if (lookup.source !== 'accountDetails') return this.fetchCatalog(lookup.source)
-      this.lookupBusy = true
-      this.lookupError = ''
-      const result = await this.ensureDetails(lookup.code)
-      if (lookup !== this.lookup) return
-      this.lookupBusy = false
-      if (result.error) this.lookupError = 'Chưa tải được chi tiết tài khoản.'
+      if (lookup.source === 'accountDetails') {
+        this.lookupBusy = true
+        this.lookupError = ''
+        const result = await this.ensureDetails(lookup.code)
+        if (lookup !== this.lookup) return
+        this.lookupBusy = false
+        if (result.error) this.lookupError = 'Chưa tải được chi tiết tài khoản.'
+        return
+      }
+      if (lookup.source === 'items' && !lookup.all) {
+        const warehouse = lookup.row && (lookup.row.maKhoNhap || lookup.row.maKhoXuat)
+        if (warehouse) {
+          this.lookupBusy = true
+          this.lookupError = ''
+          try {
+            const params = { warehouse: String(warehouse) }
+            if (this.validDate) params.date = this.validDate
+            if (lookup.term) params.q = String(lookup.term).trim()
+            const r = await request.get('/portal/items', { params, localErrors: true, preserveEditor: true })
+            if (lookup !== this.lookup || !this.sameContext()) return
+            const batch = Array.isArray(r) ? r : (r && (r.items || r.rows)) || []
+            const mapped = batch.map(raw => {
+              const norm = normalizeItem(raw)
+              return {
+                ...raw,
+                ...norm,
+                warehouse: norm.warehouse || String(warehouse),
+                hint: [norm.warehouse || String(warehouse), norm.category, norm.account, norm.unit, openingStatusText(norm)].filter(Boolean).join(' · '),
+                matchCode: fold(norm.code),
+                match: fold([norm.code, norm.name, norm.unit, norm.category, norm.account, norm.warehouse || String(warehouse)].join(' '))
+              }
+            })
+            this.$set(this.catalogs, 'items', Object.freeze(mapped))
+          } catch {
+            if (lookup === this.lookup) this.lookupError = 'Chưa tải được danh mục vật tư theo kho.'
+          } finally {
+            if (lookup === this.lookup) this.lookupBusy = false
+          }
+          return
+        }
+      }
+      return this.fetchCatalog(lookup.source)
     },
     catalogKey(source) {
       if (source === 'partnerBanks') return 'partner_banks'
@@ -1967,16 +2141,17 @@ export default {
               localErrors: true,
               preserveEditor: true
             })
-            items.push(...r.rows)
-            total = r.total
-            if (!r.rows.length) break
+            const batch = Array.isArray(r) ? r : (r && (r.rows || r.items)) || []
+            items.push(...batch)
+            total = r && r.total != null ? r.total : batch.length
+            if (!batch.length) break
             page++
           } while (items.length < total)
         }
         if (cache !== this.catalogs || !this.sameContext()) return
         if (source === 'partner_banks') items = items.map(a => ({ ...a, hint: (a.is_default === 'true' ? 'Mặc định · ' : '') + 'MST ' + a.partner }))
         if (source === 'partners') items = items.map(p => ({ ...p, hint: [p.partner_code, p.kind].filter(Boolean).join(', ') }))
-        if (source === 'items') items = yearItems(items, this.context.year)
+        if (source === 'items') items = yearItems(items, this.context.year).map(raw => ({ ...raw, ...normalizeItem(raw), year: raw.year }))
         if (source === 'taxableGoods') items = items.map(item => ({ ...item, hint: this.goodsRate(item) }))
         this.$set(
           this.catalogs,
@@ -1984,7 +2159,9 @@ export default {
           Object.freeze(
             (source === 'currencies' && !items.some(c => c.code === 'VND') ? [{ code: 'VND', name: 'Đồng Việt Nam' }, ...items] : items).map((a) => ({
               ...a,
-              hint: source === 'items' ? [a.warehouse, a.category, a.account, a.unit].filter(Boolean).join(' · ') : a.hint || a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
+              hint: source === 'items'
+                ? [a.warehouse, a.category, a.account, a.unit, typeof a.openingKnown === 'boolean' ? openingStatusText(a) : ''].filter(Boolean).join(' · ')
+                : a.hint || a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
               matchCode: fold(a.code),
               match: fold([a.code, a.name, a.unit, a.kind, a.partner, a.warehouse, a.category, a.account, a.partner_code, ...(a.old_codes || [])].join(' '))
             }))

@@ -18,7 +18,10 @@
         autocomplete="off"
       ></label>
       <p v-if="filterNote">{{ filterNote }}</p>
-      <button v-if="canShowAll" type="button" @click="$emit('show-all')">{{ showAllLabel }}</button>
+      <div class="lookup-toolbar">
+        <button v-if="canShowAll" type="button" @click="$emit('show-all')">{{ showAllLabel }}</button>
+        <button v-if="canQuickCreate" type="button" data-testid="lookup-quick-create" @click="$emit('quick-create', term)">+ {{ quickCreateLabel }}</button>
+      </div>
       <p aria-live="polite">{{ busy ? 'Đang tải danh mục…' : error || results.length + ' kết quả' }}</p>
       <button v-if="error" type="button" @click="$emit('retry')">Thử lại</button>
       <div class="lookup-results" role="listbox" :aria-label="label">
@@ -52,7 +55,9 @@ import { fold } from './voucher-fields'
 export default {
   props: { label: { type: String, required: true }, items: { type: Array, required: true }, busy: Boolean, error: { type: String, default: '' },
     initialTerm: { type: String, default: '' }, filterNote: { type: String, default: '' }, canShowAll: Boolean,
-    showAllLabel: { type: String, default: 'Xem tất cả vật tư trong đơn vị' }},
+    showAllLabel: { type: String, default: 'Xem tất cả vật tư trong đơn vị' },
+    canQuickCreate: Boolean,
+    quickCreateLabel: { type: String, default: 'Thêm nhanh vật tư' }},
   data() { return { term: this.initialTerm, index: 0 } },
   computed: {
     results() {
@@ -129,6 +134,12 @@ export default {
 .lookup-label input {
   margin-top: 6px;
   padding: 8px;
+}
+.lookup-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
 }
 .lookup-results {
   max-height: 42vh;
