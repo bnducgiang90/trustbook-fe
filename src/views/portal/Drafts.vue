@@ -141,9 +141,18 @@
               <option v-for="line in deduction.lines" :key="line.row.key" :value="line.row.key">Dòng {{ line.n }} · Nợ {{ line.row.debit }} · {{ line.row.amount }}</option>
             </select></label>
         </div>
+        <div v-if="allocationIssues.length" class="tb-notice" role="alert" data-testid="allocation-issues">
+          <strong>Đối chiếu phân bổ (xem trước):</strong>
+          <button v-for="(issue, n) in allocationIssues" :key="'alloc-' + n" type="button" class="tb-link" @click="focusIssue(issue)">
+            {{ issue.message }}
+          </button>
+        </div>
+        <div v-if="isLegacyTab" class="tb-notice" role="status" data-testid="legacy-tab-warning">
+          TAB này chứa dữ liệu cũ không thuộc loại chứng từ hiện tại. Bạn có thể xem hoặc xóa dòng cũ; không thêm dòng mới vào TAB trái loại.
+        </div>
         <div class="section-tabs tb-tabbar" aria-label="Phần chứng từ">
           <button v-for="s in tabs" :key="s" type="button" :aria-pressed="tab === s" @click="switchTab(s)">
-            {{ sections[s][0] }}
+            {{ sections[s][0] }}<template v-if="isLegacySection(s)"> (dữ liệu cũ)</template>
           </button>
         </div>
         <div class="tb-section grid-head">
@@ -153,7 +162,8 @@
           </div>
           <div class="grid-actions">
             <label v-if="tab === 'entries'" class="grid-toggle"><input v-model="expanded" type="checkbox"> Cột mở rộng</label>
-            <button type="button" class="tb-secondary grid-add" @click="addLine"><i class="el-icon-plus" aria-hidden="true" />Thêm dòng</button>
+            <button v-if="tab === 'stockIn' || tab === 'stockOut'" type="button" class="tb-secondary" data-testid="quick-create-item-btn" @click="openQuickItem(lines[mobileIndex] || lines[0], mobileIndex)">+ Thêm nhanh vật tư</button>
+            <button type="button" class="tb-secondary grid-add" :disabled="isLegacyTab" @click="addLine"><i class="el-icon-plus" aria-hidden="true" />Thêm dòng</button>
           </div>
         </div>
         <details class="keys">
@@ -251,11 +261,38 @@
                     <template v-if="stockFor(row)">
                       <span>{{ stockFor(row).text }}</span>
                       <small v-if="stockFor(row).undeclared">chưa khai tồn đầu năm</small>
+                      <small v-else-if="stockFor(row).confirmedZero">đã xác nhận tồn đầu = 0</small>
                       <small v-if="stockFor(row).short" class="issue">Xuất quá tồn {{ stockFor(row).short }}</small>
                     </template>
+                    <small v-if="costRefFor(row)" class="cost-ref" data-testid="stockout-cost-ref">
+                      <template v-if="costRefFor(row).needAccount">Chọn TK xuất để tra giá vốn tham khảo</template>
+                      <template v-else-if="costRefFor(row).loading">Đang tra giá vốn tham khảo…</template>
+                      <template v-else-if="costRefFor(row).data">
+                        Giá vốn tham khảo:
+                        <strong>{{ costRefFor(row).data.unitCost == null ? 'Chưa xác định' : money(costRefFor(row).data.unitCost) }}</strong>
+                        <span v-if="costRefFor(row).data.provisional" class="issue"> · Giá tạm</span>
+                        <span v-if="costRefFor(row).data.sourceVersion"> ({{ costRefFor(row).data.sourceVersion }})</span>
+                      </template>
+                    </small>
                   </td>
                 </template>
                 <td class="row-action">
+                  <button
+                    v-if="tab === 'entries' && i > 0"
+                    type="button"
+                    class="row-drop"
+                    :aria-label="'Đưa dòng ' + (i + 1) + ' lên'"
+                    title="Đưa dòng lên"
+                    @click="reorderEntry(i, i - 1)"
+                  >↑</button>
+                  <button
+                    v-if="tab !== 'entries'"
+                    type="button"
+                    class="row-drop"
+                    :aria-label="'Phân bổ dòng ' + (i + 1)"
+                    title="Phân bổ nhiều đích"
+                    @click="openAllocations(tab, row, i)"
+                  >⇄</button>
                   <button type="button" class="row-drop" :aria-label="'Bỏ dòng ' + (i + 1)" :title="'Bỏ dòng ' + (i + 1)" @click="drop(i)">
                     <i class="el-icon-delete" aria-hidden="true" />
                   </button>
@@ -353,6 +390,70 @@
         <button class="tb-primary" :disabled="authBusy">Đăng nhập lại</button>
       </form>
     </el-dialog>
+    <el-dialog
+      :visible="!!allocationEditor"
+      title="Phân bổ dòng sang nhiều dòng hạch toán"
+      width="min(680px, 95vw)"
+      @close="allocationEditor = null"
+    >
+      <div v-if="allocationEditor" class="alloc-editor">
+        <p class="tb-help">Gắn dòng {{ sections[allocationEditor.tab][0] }} #{{ allocationEditor.rowIndex + 1 }} vào một hoặc nhiều dòng hạch toán bằng ID ổn định. Máy chủ sẽ kiểm tra lại trước khi lưu/duyệt.</p>
+        <div v-for="(item, idx) in allocationEditor.list" :key="idx" class="alloc-row">
+          <select v-model="item.entryId" aria-label="Dòng hạch toán đích">
+            <option value="">Chọn dòng hạch toán</option>
+            <option v-for="(entry, eIdx) in populatedEntries" :key="entry.lineId || entry.key" :value="entry.lineId || entry.key">
+              Dòng {{ eIdx + 1 }} · Nợ {{ entry.debit || '-' }} / Có {{ entry.credit || '-' }} · {{ entry.amount || '0' }}
+            </option>
+          </select>
+          <select v-model="item.role" aria-label="Vai trò phân bổ">
+            <option v-for="r in ALLOCATION_ROLES" :key="r.value" :value="r.value">{{ r.label }}</option>
+          </select>
+          <input v-model.trim="item.amount" inputmode="decimal" placeholder="Số tiền gốc" aria-label="Số tiền phân bổ">
+          <input v-if="foreign" v-model.trim="item.baseAmount" inputmode="decimal" placeholder="Quy đổi VND" aria-label="Tiền quy đổi VND">
+          <button type="button" class="tb-secondary" @click="allocationEditor.list.splice(idx, 1)">Xóa</button>
+        </div>
+        <div class="tb-actions">
+          <button type="button" class="tb-secondary" @click="addAllocationRow">+ Thêm đích</button>
+          <button type="button" class="tb-secondary" @click="autoDistributeAllocations">Chia tự động theo phần dư lớn nhất</button>
+          <button type="button" class="tb-primary" @click="saveAllocationEditor">Áp dụng phân bổ</button>
+        </div>
+      </div>
+    </el-dialog>
+    <el-dialog
+      :visible="!!quickItem"
+      title="Thêm nhanh vật tư hàng hóa"
+      width="min(520px, 95vw)"
+      @close="quickItem = null"
+    >
+      <form v-if="quickItem" class="tb-form quick-item-form" data-testid="quick-item-form" @submit.prevent="submitQuickItem">
+        <p class="tb-help">Thẻ vật tư dùng chung nhiều kho trong đơn vị và được lưu độc lập, không làm mất bản nháp đang nhập.</p>
+        <p v-if="quickItem.error" class="tb-notice" role="alert" data-testid="quick-item-error">
+          {{ quickItem.error }}
+          <button v-if="quickItem.existing" type="button" class="tb-link" data-testid="quick-item-use-existing" @click="useExistingQuickItem">Chọn vật tư đã có</button>
+        </p>
+        <label>Mã vật tư (giữ nguyên số 0 đầu)<input v-model.trim="quickItem.code" maxlength="50" required data-testid="quick-item-code"></label>
+        <label>Tên vật tư<input v-model.trim="quickItem.name" maxlength="200" required data-testid="quick-item-name"></label>
+        <label>Nhóm vật tư
+          <select v-if="itemGroups.length" v-model="quickItem.groupId" required data-testid="quick-item-group">
+            <option value="" disabled>Chọn nhóm vật tư</option>
+            <option v-for="g in itemGroups" :key="g.id || g.code" :value="g.id || g.code">{{ g.code ? g.code + ' - ' + g.name : g.name }}</option>
+          </select>
+          <input v-else v-model.trim="quickItem.groupId" maxlength="50" required data-testid="quick-item-group">
+        </label>
+        <label>Đơn vị tính (ĐVT)<input v-model.trim="quickItem.uom" maxlength="30" required data-testid="quick-item-uom"></label>
+        <label>Tài khoản kho (bắt buộc)
+          <select v-model="quickItem.account" required data-testid="quick-item-account-select" @change="syncQuickAccount">
+            <option value="" disabled>Chọn tài khoản kho chính</option>
+            <option v-for="acc in stockAccountOptions" :key="acc" :value="acc">{{ acc }}</option>
+          </select>
+        </label>
+        <label>Các tài khoản kho được phép (cách nhau dấu phẩy)<input v-model.trim="quickItem.accountsText" placeholder="Ví dụ: 1561, 152" maxlength="100" required data-testid="quick-item-accounts"></label>
+        <div class="tb-actions">
+          <button type="button" class="tb-secondary" :disabled="quickItem.busy" @click="quickItem = null">Hủy</button>
+          <button type="submit" class="tb-primary" :disabled="quickItem.busy" data-testid="quick-item-submit">Lưu và chọn</button>
+        </div>
+      </form>
+    </el-dialog>
     <voucher-lookup
       v-if="lookup"
       ref="lookup"
@@ -363,8 +464,10 @@
       :initial-term="lookup.term"
       :filter-note="filterNote"
       :can-show-all="!!filterNote"
+      :can-quick-create="lookup.source === 'items'"
       :show-all-label="lookup.source === 'items' ? undefined : 'Xem tất cả đối tác'"
       @show-all="showAll"
+      @quick-create="quickCreateFromLookup"
       @retry="loadLookup"
       @cancel="closeLookup()"
       @choose="closeLookup"
@@ -379,6 +482,9 @@ import { readWork, saveWork, removeWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
+import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
+import { quickCreateItem, normalizeItem, openingStatusText, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
+import { fetchCostReference } from './stock-cost'
 import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
 import {
   blankLine,
@@ -424,6 +530,8 @@ export default {
       bankDeclined: '',
       // Stock on hand on the voucher date, for the issue lines.
       stock: { date: '', rows: null },
+      // Reference unit cost by warehouse|item|account|date (never computed on FE).
+      costRefs: {},
       baseline: '',
       loading: false,
       busy: false,
@@ -453,7 +561,11 @@ export default {
       lastAttempt: null,
       // Bumped after the helper fills cells, so the template re-reads which cells were filled automatically.
       autoTick: 0,
-      previousValue: ''
+      previousValue: '',
+      ALLOCATION_ROLES,
+      allocationEditor: null,
+      quickItem: null,
+      itemGroups: []
     }
   },
   computed: {
@@ -539,9 +651,29 @@ export default {
     taxActions() {
       return this.invoiceActions().filter(a => a.type !== 'auto')
     },
+    allowedTabs() {
+      return voucherSections(this.data.kind, this.kinds, this.data.kindKey)
+    },
     tabs() {
-      const tabs = voucherSections(this.data.kind, this.kinds)
+      const tabs = this.allowedTabs
       return tabs.concat(this.keptTabs.filter(tab => !tabs.includes(tab)))
+    },
+    isLegacyTab() {
+      return this.isLegacySection(this.tab)
+    },
+    populatedEntries() {
+      return (this.data && this.data.entries ? this.data.entries : []).filter(populated)
+    },
+    allocationIssues() {
+      return this.data ? reconcileAllocations(this.data, this.scale, this.rateValue) : []
+    },
+    stockAccountOptions() {
+      const fromCatalog = (this.catalogs.accounts || [])
+        .filter(a => a && a.active !== false && /^15/.test(String(a.code || '')))
+        .map(a => String(a.code))
+      const set = new Set([...fromCatalog, ...DEFAULT_STOCK_ACCOUNTS])
+      if (this.quickItem && this.quickItem.account) set.add(String(this.quickItem.account))
+      return Array.from(set)
     },
     invoiceTabs() {
       return this.tabs.filter(tab => tab === 'invoiceIn' || tab === 'invoiceOut')
@@ -694,6 +826,7 @@ export default {
     },
     stockDate(date) {
       if (date && date !== this.stock.date) this.loadStock(date)
+      if (date) this.refreshCostReferences()
     }
   },
   async created() {
@@ -734,9 +867,94 @@ export default {
   methods: {
     taxDiff,
     populated,
+    isLegacySection(section) {
+      return section !== 'entries' && this.data && !this.allowedTabs.includes(section)
+    },
+    reorderEntry(fromIndex, toIndex) {
+      moveEntryRow(this.data, fromIndex, toIndex)
+      this.refreshAmounts()
+    },
+    defaultAllocationRole(tab) {
+      return { invoiceIn: 'tax_deductible', invoiceOut: 'tax_output', assets: 'asset_cost', stockOut: 'cogs' }[tab] || 'goods'
+    },
+    openAllocations(tab, row, rowIndex) {
+      ensureLineId(row)
+      this.data.entries.forEach(entry => { if (populated(entry)) ensureLineId(entry) })
+      const current = Array.isArray(row.allocations) && row.allocations.length
+        ? row.allocations.map(item => ({ ...item }))
+        : [{ entryId: '', role: this.defaultAllocationRole(tab), side: '', account: '', subjectId: '', currency: this.currencyCode, amount: '', baseAmount: '' }]
+      this.allocationEditor = { tab, row, rowIndex, list: current }
+    },
+    addAllocationRow() {
+      if (!this.allocationEditor) return
+      const tab = this.allocationEditor.tab
+      this.allocationEditor.list.push({
+        entryId: '',
+        role: this.defaultAllocationRole(tab),
+        side: '',
+        account: '',
+        subjectId: '',
+        currency: this.currencyCode,
+        amount: '',
+        baseAmount: ''
+      })
+    },
+    autoDistributeAllocations() {
+      if (!this.allocationEditor) return
+      const { tab, row, list } = this.allocationEditor
+      const validTargets = list.filter(item => item.entryId)
+      if (!validTargets.length) return
+      const totalKey = tab === 'stockIn' ? (row.thanhToan ? 'thanhToan' : 'thanhTien')
+        : tab === 'stockOut' ? (row.thanhTienBan ? 'thanhTienBan' : 'thanhTien')
+          : tab === 'assets' ? 'value' : 'tienHang'
+      const totalParsed = parseAmount(row[totalKey], this.scale)
+      if (totalParsed === null) return
+      const entriesById = new Map(this.populatedEntries.map(e => [e.lineId || e.key, e]))
+      const targets = validTargets.map(item => {
+        const entry = entriesById.get(item.entryId)
+        const base = entry ? lineAmount(entry, this.scale) : null
+        return { id: item.entryId, base: base && Big(base).gt(0) ? base : '1' }
+      })
+      try {
+        const parts = allocateLargestRemainder(totalParsed, targets, this.scale)
+        const byId = new Map(parts.map(p => [p.id, p.amount]))
+        for (const item of validTargets) {
+          item.amount = byId.get(item.entryId) || '0'
+          item.currency = this.currencyCode
+          if (this.foreign && this.rateValue) {
+            item.baseAmount = Big(item.amount).times(Big(this.rateValue)).round(0, Big.roundHalfUp).toFixed()
+          }
+        }
+      } catch (err) {
+        this.error = err.message || 'Không phân bổ được theo cơ sở hiện tại.'
+      }
+    },
+    saveAllocationEditor() {
+      if (!this.allocationEditor) return
+      const { row, list } = this.allocationEditor
+      const entriesById = new Map(this.populatedEntries.map(e => [e.lineId || e.key, e]))
+      const cleaned = list.filter(item => item.entryId).map(item => {
+        const entry = entriesById.get(item.entryId)
+        return {
+          entryId: item.entryId,
+          role: item.role || 'goods',
+          side: item.side || (entry && entry.debit ? 'debit' : 'credit'),
+          account: item.account || (entry && (entry.debit || entry.credit)) || '',
+          subjectId: item.subjectId || (entry && (entry.chiTietNo || entry.chiTietCo)) || '',
+          currency: item.currency || this.currencyCode,
+          amount: String(item.amount || '').trim(),
+          baseAmount: String(item.baseAmount || '').trim()
+        }
+      })
+      if (cleaned.length) this.$set(row, 'allocations', cleaned)
+      else this.$delete(row, 'allocations')
+      this.allocationEditor = null
+    },
     changeKind() {
       this.tab = 'entries'
       this.keptTabs = []
+      const kind = kindByName(this.data.kind, this.kinds)
+      if (kind) this.$set(this.data, 'kindKey', kind.kind)
       if (!this.paymentManual) {
         const code = defaultPayment(this.data.kind, this.kinds)
         this.$set(this.data.header, 'hinhThucTT', code && resolvePaymentCode(code, this.catalogs.payment_methods))
@@ -795,13 +1013,124 @@ export default {
     },
     stockFor(row) {
       if (!this.stock.rows || !row.maVatTu || !row.maKhoXuat) return null
-      const found = this.stock.rows.find(item => item.code === row.maVatTu && item.warehouse === row.maKhoXuat)
-      const onHand = Big((found && found.on_hand) || 0)
+      const found = this.stock.rows.find(item => item.code === row.maVatTu && String(item.warehouse) === String(row.maKhoXuat))
+      const rawQty = found && (found.available != null ? found.available : found.on_hand)
+      const onHand = Big(rawQty || 0)
       const issued = this.issued.get(JSON.stringify([row.maKhoXuat, row.maVatTu]))
-      return {
+      const openingKnown = found && typeof found.openingKnown === 'boolean'
+        ? found.openingKnown
+        : Boolean(found && found.opening_qty !== null && found.opening_qty !== undefined)
+      const result = {
         text: displayValue('quantity', onHand.toFixed()),
-        undeclared: !found || found.opening_qty === null || found.opening_qty === undefined,
+        undeclared: !openingKnown,
         short: issued && issued.gt(onHand) ? displayValue('quantity', issued.minus(onHand).toFixed()) : ''
+      }
+      if (openingKnown && onHand.eq(0)) result.confirmedZero = true
+      return result
+    },
+    openQuickItem(row, rowIndex = 0, initialTerm = '') {
+      if (!row || (this.tab !== 'stockIn' && this.tab !== 'stockOut')) return
+      const isCode = /^[A-Za-z0-9._-]+$/.test(String(initialTerm || '').trim())
+      const defaultAcc = row.tkNhap || row.tkXuat || '1561'
+      this.quickItem = {
+        row,
+        rowIndex,
+        tab: this.tab,
+        code: isCode ? String(initialTerm).trim() : '',
+        name: isCode ? '' : String(initialTerm || '').trim(),
+        groupId: row.maNhom || (this.itemGroups[0] ? (this.itemGroups[0].id || this.itemGroups[0].code) : ''),
+        uom: row.dvt || '',
+        account: defaultAcc,
+        accountsText: defaultAcc,
+        requestId: crypto.randomUUID(),
+        busy: false,
+        error: '',
+        existing: null
+      }
+      if (!this.itemGroups.length) this.fetchCatalog('items', true)
+    },
+    syncQuickAccount() {
+      if (!this.quickItem || !this.quickItem.account) return
+      const current = String(this.quickItem.accountsText || '').split(/[,;\s]+/).map(s => s.trim()).filter(Boolean)
+      if (!current.includes(this.quickItem.account)) {
+        this.quickItem.accountsText = [this.quickItem.account, ...current].join(', ')
+      }
+    },
+    quickCreateFromLookup(term) {
+      if (!this.lookup) return
+      const { row } = this.lookup
+      const rowIndex = Math.max(0, this.lines.indexOf(row))
+      this.lookup = null
+      this.openQuickItem(row, rowIndex, term)
+    },
+    applyQuickItemToRow(item, targetRow, rowIndex, targetTab) {
+      if (!item || !targetRow) return
+      const suffix = targetTab === 'stockIn' ? 'Nhap' : 'Xuat'
+      const accountKey = 'tk' + suffix
+      this.$set(targetRow, 'maVatTu', item.code)
+      this.$set(targetRow, 'tenVatTu', item.name)
+      this.$set(targetRow, 'dvt', item.uom || item.unit || '')
+      if (item.groupId || item.category) this.$set(targetRow, 'maNhom', item.groupId || item.category)
+      if ((!targetRow[accountKey] || this.isAuto(targetRow, accountKey)) && item.account) {
+        this.putAuto(targetRow, accountKey, item.account)
+      }
+      if (this.catalogs.items) {
+        const mapped = {
+          ...item,
+          hint: [item.warehouse, item.category, item.account, item.unit, openingStatusText(item)].filter(Boolean).join(' · '),
+          matchCode: fold(item.code),
+          match: fold([item.code, item.name, item.unit, item.category, item.account, item.warehouse].join(' '))
+        }
+        const exists = this.catalogs.items.some(x => x.code === item.code && x.warehouse === item.warehouse)
+        if (!exists) this.$set(this.catalogs, 'items', Object.freeze([mapped, ...this.catalogs.items]))
+      }
+      this.quickItem = null
+      const qtyCol = this.fields.findIndex(f => f[0] === 'soLuong')
+      if (qtyCol >= 0) this.focusCell(rowIndex, qtyCol)
+    },
+    useExistingQuickItem() {
+      if (!this.quickItem || !this.quickItem.existing) return
+      const { existing, row, rowIndex, tab } = this.quickItem
+      this.applyQuickItemToRow(existing, row, rowIndex, tab)
+    },
+    async submitQuickItem() {
+      const form = this.quickItem
+      if (!form || form.busy) return
+      const contextSnap = signature(this.context)
+      const draftSnap = this.draft
+      form.busy = true
+      form.error = ''
+      form.existing = null
+      try {
+        const created = await quickCreateItem({
+          code: form.code,
+          name: form.name,
+          groupId: form.groupId,
+          uom: form.uom,
+          accounts: form.accountsText,
+          requestId: form.requestId
+        })
+        // WH04: ignore stale response if MST/year/draft changed while request was in flight.
+        if (this._isDestroyed || signature(voucherContext()) !== contextSnap || this.draft !== draftSnap || !this.sameContext()) {
+          this.quickItem = null
+          return
+        }
+        this.applyQuickItemToRow(created, form.row, form.rowIndex, form.tab)
+        if (this.$message && this.$message.success) this.$message.success('Đã thêm vật tư ' + created.code)
+      } catch (e) {
+        if (this._isDestroyed || signature(voucherContext()) !== contextSnap) return
+        const status = e.response && e.response.status
+        const data = (e.response && e.response.data) || {}
+        if (status === 409 && data.code === 'item_exists') {
+          form.error = data.message || 'Mã vật tư đã tồn tại trong đơn vị.'
+          if (data.existing || data.item) form.existing = normalizeItem(data.existing || data.item)
+        } else if (status === 403) {
+          form.error = data.message || 'Bạn không có quyền thêm mới vật tư vào danh mục.'
+        } else {
+          form.error = data.message || e.message || 'Chưa lưu được vật tư mới. Bản nháp vẫn được giữ nguyên.'
+        }
+      } finally {
+        if (form) form.busy = false
       }
     },
     goodsRate(item) {
@@ -879,6 +1208,42 @@ export default {
       if (key === 'tenDonVi') this.data.partner = h.tenDonVi
       if (['tenDonVi', 'maSoThue', 'khachHang', 'nhaCungCap'].includes(key)) this.syncPartner()
     },
+    costRefKey(row) {
+      const date = this.validDate || ''
+      if (!row || !row.maKhoXuat || !row.maVatTu || !row.tkXuat || !date) return ''
+      return [this.context.mst, this.context.year, String(row.maKhoXuat), String(row.maVatTu), String(row.tkXuat), date].join('|')
+    },
+    costRefFor(row) {
+      if (this.tab !== 'stockOut' || !row || !row.maKhoXuat || !row.maVatTu || !this.validDate) return null
+      if (!row.tkXuat) return { needAccount: true }
+      const key = this.costRefKey(row)
+      return this.costRefs[key] || null
+    },
+    async loadCostReference(row) {
+      const key = this.costRefKey(row)
+      if (!key || this.costRefs[key] || !this.sameContext()) return
+      const ctxSnap = signature(this.context)
+      const cache = this.costRefs
+      this.$set(cache, key, { loading: true, data: null })
+      try {
+        const data = await fetchCostReference({
+          warehouse: row.maKhoXuat,
+          itemId: row.maVatTu,
+          account: row.tkXuat,
+          date: this.validDate
+        })
+        if (this._isDestroyed || cache !== this.costRefs || signature(voucherContext()) !== ctxSnap) return
+        this.$set(cache, key, { loading: false, data })
+      } catch {
+        if (cache === this.costRefs) this.$delete(cache, key)
+      }
+    },
+    refreshCostReferences() {
+      if (!this.data || !Array.isArray(this.data.stockOut) || !this.validDate) return
+      for (const row of this.data.stockOut) {
+        if (row.maKhoXuat && row.maVatTu && row.tkXuat) this.loadCostReference(row)
+      }
+    },
     clearCatalogs() {
       this.reviewMeta = null
       this.reviewChecked = false
@@ -886,6 +1251,8 @@ export default {
       this.detailsCache = {}
       this.inFlight.clear()
       this.stock = { date: '', rows: null }
+      this.costRefs = {}
+      this.itemGroups = []
       this.lookup = null
     },
     sameContext() {
@@ -1023,8 +1390,16 @@ export default {
     fillItem(row, item) {
       const suffix = this.data.stockIn.includes(row) ? 'Nhap' : 'Xuat'
       const account = 'tk' + suffix
-      if (!row[account] || this.isAuto(row, account)) this.putAuto(row, account, item.account || '')
-      for (const [k, v] of Object.entries({ maVatTu: item.code, tenVatTu: item.name, dvt: item.unit, maNhom: item.category, ['maKho' + suffix]: item.warehouse })) this.$set(row, k, v || '')
+      const cardAccount = item.account || (Array.isArray(item.accounts) && item.accounts[0]) || ''
+      if (!row[account] || this.isAuto(row, account)) this.putAuto(row, account, cardAccount)
+      const values = {
+        maVatTu: item.code,
+        tenVatTu: item.name,
+        dvt: item.unit || item.uom,
+        maNhom: item.category || item.groupId
+      }
+      if (item.warehouse) values['maKho' + suffix] = String(item.warehouse)
+      for (const [k, v] of Object.entries(values)) this.$set(row, k, v || '')
     },
     async directItem(row, el) {
       const code = row.maVatTu
@@ -1199,16 +1574,29 @@ export default {
       this.focusCell(rowIndex || 0, this.fields.findIndex(f => f[0] === fieldKey))
     },
     // The server counts lines from 1 over the lines that were sent, so blank lines are skipped here too.
-    serverIssue({ tab, line, field, link }, message) {
+    serverIssue(raw, fallbackMessage) {
+      if (!raw) return null
+      const tab = raw.tab
+      const line = raw.row || raw.line
+      const field = raw.field
+      const link = raw.link
       if (tab !== 'header' && !sections[tab]) return null
       let rowIndex = null
-      if (tab !== 'header' && line) {
+      if (tab === 'entries' && raw.entryId) {
+        const found = this.data.entries.findIndex(r => (r.lineId || r.key) === raw.entryId)
+        if (found >= 0) rowIndex = found
+      }
+      if (rowIndex === null && tab !== 'header' && line) {
         const sent = this.data[tab].map((row, i) => (populated(row) ? i : null)).filter(i => i !== null)
         rowIndex = sent[line - 1]
       }
       const fieldKey = field === 'thueKhongKhauTru' ? (tab === 'stockIn' ? 'thanhTien' : 'amount') : field
       const elementRef = tab === 'header' ? fieldKey : [tab, rowIndex, fieldKey].join('-')
-      return { server: true, tab, rowIndex, fieldKey, message, link, elementRef }
+      const sectionLabels = Object.fromEntries(Object.entries(sections).map(([k, [label]]) => [k, label]))
+      const message = (raw.expected != null || raw.actual != null || raw.delta != null || raw.message)
+        ? formatServerIssue(raw, sectionLabels)
+        : fallbackMessage
+      return { server: true, tab, rowIndex, fieldKey, message, link, elementRef, code: raw.code, entryId: raw.entryId }
     },
     awaitingIssue(row) {
       return this.pendingInvoice && !String(row.soHoaDon || '').trim() && !String(row.ngayHoaDon || '').trim()
@@ -1343,6 +1731,7 @@ export default {
           }
           payload[tab] = payload[tab].filter(populated).map(line => {
             const body = { ...line }
+            if (line.lineId || line.key) body.lineId = line.lineId || line.key
             for (const key of ['key', 'inputAmount', 'originalAmount', 'owner', 'mst', ...numberFields]) delete body[key]
             if (tab === 'invoiceIn' || tab === 'invoiceOut') body.thueSuat = serializeTaxRate(body.thueSuat)
             if (tab !== 'entries') {
@@ -1358,6 +1747,8 @@ export default {
         }
         delete payload.savedAt
         delete payload.year
+        payload.schemaVersion = 4
+        payload.supportsAllocations = true
         payload.currency = this.currencyCode
         if (this.foreign) payload.rate = this.rateValue
         else delete payload.rate
@@ -1382,9 +1773,14 @@ export default {
         return
       }
       const data = e.response.data || {}
+      if (e.response.status === 409 && data.code === 'client_upgrade_required') {
+        this.error = data.message || 'Phiên bản trình duyệt hiện tại chưa hỗ trợ đủ dữ liệu phân bổ nhiều đích. Tải lại trang để cập nhật, dữ liệu đang nhập vẫn được giữ.'
+        return
+      }
       this.error = data.message || 'Chưa gửi được chứng từ.'
       if (data.code === 'version_conflict') return this.loadReviewMeta(id)
-      const issues = (data.errors || []).map(error => this.serverIssue(error, this.error)).filter(Boolean)
+      const list = Array.isArray(data.issues) && data.issues.length ? data.issues : (data.errors || [])
+      const issues = list.map(error => this.serverIssue(error, this.error)).filter(Boolean)
       if (!issues.length) return
       this.error = ''
       this.issues = issues
@@ -1452,13 +1848,22 @@ export default {
       } catch (e) {
         if (e.response && e.response.status === 401) this.expired = true
         const data = (e.response && e.response.data) || {}
+        const serverIssues = Array.isArray(data.issues) && data.issues.length
+          ? data.issues.map(item => this.serverIssue(item, data.message || '')).filter(Boolean)
+          : []
+        if (serverIssues.length) {
+          this.issues = serverIssues
+          this.$nextTick(() => this.focusIssue(serverIssues[0]))
+        }
         this.error = this.conflict
           ? 'Bản nháp đã được sửa ở tab khác.'
-          : e.response && e.response.status === 401
-            ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
-            : data.code && data.message
-              ? data.message
-              : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
+          : e.response && e.response.status === 409 && data.code === 'client_upgrade_required'
+            ? (data.message || 'Phiên bản trình duyệt hiện tại chưa hỗ trợ đủ dữ liệu phân bổ nhiều đích của chứng từ này. Tải lại trang để cập nhật.')
+            : e.response && e.response.status === 401
+              ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
+              : data.code && data.message
+                ? data.message
+                : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
         return false
       } finally {
         this.busy = false
@@ -1556,6 +1961,7 @@ export default {
     formatCell(row, f, el) {
       if (['debit', 'credit'].includes(f[0])) this.syncAccount(row, f[0], row[f[0]] !== this.previousValue)
       if (f[0] === 'maVatTu' && (this.previousValue !== row.maVatTu || !row.tenVatTu)) this.directItem(row, el)
+      if (this.tab === 'stockOut' && ['maKhoXuat', 'maVatTu', 'tkXuat'].includes(f[0])) this.loadCostReference(row)
       let val = row[f[0]]
       if (!val) return this.deriveRow(row)
       if (this.isNumeric(f)) {
@@ -1635,6 +2041,7 @@ export default {
       })
     },
     addLine() {
+      if (this.isLegacyTab) return
       const line = blankLine()
       const offered = this.suggest({})
       if (Object.keys(offered).length) this.suggestions.set(line.key, offered)
@@ -1741,13 +2148,49 @@ export default {
     },
     async loadLookup() {
       const lookup = this.lookup
-      if (lookup.source !== 'accountDetails') return this.fetchCatalog(lookup.source)
-      this.lookupBusy = true
-      this.lookupError = ''
-      const result = await this.ensureDetails(lookup.code)
-      if (lookup !== this.lookup) return
-      this.lookupBusy = false
-      if (result.error) this.lookupError = 'Chưa tải được chi tiết tài khoản.'
+      if (lookup.source === 'accountDetails') {
+        this.lookupBusy = true
+        this.lookupError = ''
+        const result = await this.ensureDetails(lookup.code)
+        if (lookup !== this.lookup) return
+        this.lookupBusy = false
+        if (result.error) this.lookupError = 'Chưa tải được chi tiết tài khoản.'
+        return
+      }
+      if (lookup.source === 'items' && !lookup.all) {
+        const warehouse = lookup.row && (lookup.row.maKhoNhap || lookup.row.maKhoXuat)
+        if (warehouse) {
+          this.lookupBusy = true
+          this.lookupError = ''
+          try {
+            const params = { warehouse: String(warehouse) }
+            if (this.validDate) params.date = this.validDate
+            if (lookup.term) params.q = String(lookup.term).trim()
+            const r = await request.get('/portal/items', { params, localErrors: true, preserveEditor: true })
+            if (lookup !== this.lookup || !this.sameContext()) return
+            if (Array.isArray(r && r.groups) && r.groups.length) this.itemGroups = r.groups
+            const batch = Array.isArray(r) ? r : (r && (r.items || r.rows)) || []
+            const mapped = batch.map(raw => {
+              const norm = normalizeItem(raw)
+              return {
+                ...raw,
+                ...norm,
+                warehouse: norm.warehouse || String(warehouse),
+                hint: [norm.warehouse || String(warehouse), norm.category, norm.account, norm.unit, openingStatusText(norm)].filter(Boolean).join(' · '),
+                matchCode: fold(norm.code),
+                match: fold([norm.code, norm.name, norm.unit, norm.category, norm.account, norm.warehouse || String(warehouse)].join(' '))
+              }
+            })
+            this.$set(this.catalogs, 'items', Object.freeze(mapped))
+          } catch {
+            if (lookup === this.lookup) this.lookupError = 'Chưa tải được danh mục vật tư theo kho.'
+          } finally {
+            if (lookup === this.lookup) this.lookupBusy = false
+          }
+          return
+        }
+      }
+      return this.fetchCatalog(lookup.source)
     },
     catalogKey(source) {
       if (source === 'partnerBanks') return 'partner_banks'
@@ -1787,16 +2230,23 @@ export default {
               localErrors: true,
               preserveEditor: true
             })
-            items.push(...r.rows)
-            total = r.total
-            if (!r.rows.length) break
+            const batch = Array.isArray(r) ? r : (r && (r.rows || r.items)) || []
+            if (source === 'items' && Array.isArray(r && r.groups) && r.groups.length) {
+              this.itemGroups = r.groups
+              if (this.quickItem && !this.quickItem.groupId && r.groups[0]) {
+                this.quickItem.groupId = r.groups[0].id || r.groups[0].code || ''
+              }
+            }
+            items.push(...batch)
+            total = r && r.total != null ? r.total : batch.length
+            if (!batch.length) break
             page++
           } while (items.length < total)
         }
         if (cache !== this.catalogs || !this.sameContext()) return
         if (source === 'partner_banks') items = items.map(a => ({ ...a, hint: (a.is_default === 'true' ? 'Mặc định · ' : '') + 'MST ' + a.partner }))
         if (source === 'partners') items = items.map(p => ({ ...p, hint: [p.partner_code, p.kind].filter(Boolean).join(', ') }))
-        if (source === 'items') items = yearItems(items, this.context.year)
+        if (source === 'items') items = yearItems(items, this.context.year).map(raw => ({ ...raw, ...normalizeItem(raw), year: raw.year }))
         if (source === 'taxableGoods') items = items.map(item => ({ ...item, hint: this.goodsRate(item) }))
         this.$set(
           this.catalogs,
@@ -1804,7 +2254,9 @@ export default {
           Object.freeze(
             (source === 'currencies' && !items.some(c => c.code === 'VND') ? [{ code: 'VND', name: 'Đồng Việt Nam' }, ...items] : items).map((a) => ({
               ...a,
-              hint: source === 'items' ? [a.warehouse, a.category, a.account, a.unit].filter(Boolean).join(' · ') : a.hint || a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
+              hint: source === 'items'
+                ? [a.warehouse, a.category, a.account, a.unit, typeof a.openingKnown === 'boolean' ? openingStatusText(a) : ''].filter(Boolean).join(' · ')
+                : a.hint || a.unit || a.kind || a.warehouse || (a.partner ? 'MST ' + a.partner : ''),
               matchCode: fold(a.code),
               match: fold([a.code, a.name, a.unit, a.kind, a.partner, a.warehouse, a.category, a.account, a.partner_code, ...(a.old_codes || [])].join(' '))
             }))
@@ -2074,6 +2526,9 @@ export default {
 .issue-link { display: block; }
 .voucher .deduction label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .voucher .stock-cell small { display: block; }
+.alloc-editor { display: grid; gap: 10px; }
+.alloc-row { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1fr auto; gap: 8px; align-items: center; }
+.alloc-row input, .alloc-row select { min-height: 36px; padding: 4px 8px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); min-width: 0; }
 .tb-dark .voucher .save-bar {
   background: var(--tb-tint);
 }

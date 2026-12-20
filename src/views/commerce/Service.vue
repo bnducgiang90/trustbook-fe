@@ -37,12 +37,46 @@
       <plan-status
         :space="space"
         :usage="details.usage || null"
+        :trial-info="activeTrialInfo"
+        :progress="trialProgress"
+        :pending-activation-order="pendingActivationOrder"
+        :extension-notice="trialExtensionNotice"
         :can-bill="canBill"
         :has-open-order="Boolean(openOrder)"
         @renew="openCheckout"
         @choose="openCheckout"
         @change="requestChange"
+        @extend-trial="extendTrial"
+        @change-trial-plan="openTrialPlanSwitch"
+        @sample="openTrialSample"
       />
+      <section v-if="space.trial && switchingTrialPlan" class="svc-invite" data-testid="trial-plan-switch-box">
+        <h2>Đổi gói dùng thử (tối đa một lần, giữ nguyên ngày hết hạn)</h2>
+        <div class="svc-orders__bar">
+          <label>Chọn gói đích
+            <select v-model="targetTrialPlan" data-testid="trial-plan-select">
+              <option v-for="p in ['Mini', 'Basic', 'Pro', 'Partner']" :key="p" :value="p" :disabled="p === space.plan">{{ p }}</option>
+            </select>
+          </label>
+          <button type="button" class="svc-btn" :disabled="busy || !targetTrialPlan || targetTrialPlan === space.plan" data-testid="trial-plan-confirm" @click="submitTrialPlan">Xác nhận đổi gói</button>
+          <button type="button" class="svc-btn svc-btn--ghost" :disabled="busy" @click="switchingTrialPlan = false">Hủy</button>
+        </div>
+      </section>
+      <section v-if="space.trial && trialProgress" class="svc-invite" data-testid="trial-progress-card">
+        <h2>Tiến độ dùng thử ({{ trialMilestonesDone }}/{{ trialProgress.milestonesTotal || 5 }} mốc)</h2>
+        <p v-if="trialProgress.nextStep">Bước tiếp theo: <strong>{{ trialProgress.nextStep }}</strong></p>
+        <ul v-if="Array.isArray(trialProgress.items) && trialProgress.items.length" data-testid="trial-milestone-items">
+          <li v-for="item in trialProgress.items" :key="item.key">
+            <strong>{{ item.done ? '[Xong]' : '[Chưa]' }}</strong> {{ item.label }}
+          </li>
+        </ul>
+        <details>
+          <summary>7 mốc thông báo dùng thử trong ứng dụng</summary>
+          <ul>
+            <li v-for="m in TRIAL_IN_APP_MILESTONES" :key="m.key"><strong>{{ m.offset }}</strong>: {{ m.title }}</li>
+          </ul>
+        </details>
+      </section>
       <service-tabs v-if="space.role !== 'member'" @change="tabChanged">
         <template #orders>
           <div class="svc-orders">
@@ -115,6 +149,18 @@ import request from '@/utils/request'
 import { setUnit, unassigned } from '@/utils/work-unit'
 import { money, quote, solutions } from './offers'
 import { usageLevel } from './billing/rules'
+import { parseCostError } from '@/views/portal/stock-cost'
+import {
+  TRIAL_IN_APP_MILESTONES,
+  findBlockingOrder,
+  isPaidPendingActivation,
+  parseTrialError,
+  trialPhase,
+  requestTrialExtension,
+  changeTrialPlan,
+  fetchTrialProgress
+} from './trial/trial-policy'
+import { switchSampleMode } from './trial/sample-context'
 import ServiceHeader from './service/ServiceHeader'
 import StartSteps from './service/StartSteps'
 import PlanStatus from './service/PlanStatus'
@@ -144,7 +190,13 @@ export default {
       invoiceOrder: '', caseType: 'reconcile', caseEmail: '', caseNotes: {}, caseText: '',
       taskUnit: '', taskMonth: '', taskEmail: '', reviewer: false,
       structure: 'company', parent: '', structures: { company: 'Doanh nghiệp lớn', group: 'Công ty mẹ tập đoàn', subsidiary: 'Công ty con', branch: 'Chi nhánh' },
-      payMethods: { bank: 'Chuyển khoản', gateway: 'Cổng thanh toán', 'uat-bank-manual': 'Chuyển khoản (thử)', 'uat-gateway': 'Cổng thanh toán (thử)' }}
+      payMethods: { bank: 'Chuyển khoản', gateway: 'Cổng thanh toán', 'uat-bank-manual': 'Chuyển khoản (thử)', 'uat-gateway': 'Cổng thanh toán (thử)' },
+      TRIAL_IN_APP_MILESTONES,
+      trialProgress: null,
+      trialExtensionNotice: '',
+      switchingTrialPlan: false,
+      targetTrialPlan: 'Pro',
+      trialActionRequestId: '' }
   },
   computed: {
     postedCount() { return this.details.units.reduce((total, unit) => total + Number(unit.posted), 0) },
@@ -187,8 +239,19 @@ export default {
     managedBooks() { return this.details ? this.details.units.filter(u => this.books.some(b => b.mst === u.mst && b.role === 'manager')) : [] },
     canBill() { return this.space && ['owner', 'billing'].includes(this.space.role) },
     pending() { return Boolean(this.openOrder) },
-    openOrder() { return this.details && (this.details.orders || []).find(o => ['pending', 'confirming'].includes(o.state)) || null },
-    // The newest order when it is paid: its period, seal and invoice stay in view (R7.7).
+    openOrder() { return this.details && findBlockingOrder(this.details.orders) },
+    pendingActivationOrder() { return this.openOrder && isPaidPendingActivation(this.openOrder) ? this.openOrder : null },
+    activeTrialInfo() { return (this.details && (this.details.trialInfo || this.details.trial_info)) || (this.space && (this.space.trialInfo || this.space.trial_info)) || null },
+    isTrialArchived() { return Boolean(this.space && this.space.trial && trialPhase({ ...this.space, trialInfo: this.activeTrialInfo }) === 'archived') },
+    trialMilestonesDone() {
+      const p = this.trialProgress
+      if (!p) return 0
+      if (typeof p.milestones === 'number') return p.milestones
+      if (Array.isArray(p.items)) return p.items.filter(m => m && m.done).length
+      if (Array.isArray(p.milestones)) return p.milestones.filter(m => m && m.done).length
+      return Number(p.completed || 0)
+    },
+    // The newest order when it is paid and activated: its period, seal and invoice stay in view (R7.7).
     latestClosed() { const o = this.details && (this.details.orders || [])[0]; return o && !this.openOrder && o.state === 'paid' ? o : null },
     showCheckout() { return Boolean(this.canBill && !this.openOrder && this.offers.length && (!this.space.plan || this.checkoutOpen) && !this.signupForm) },
     // Spec P3: an account without any unit or plan orders with the unit in one step; the workspace comes with the order.
@@ -205,7 +268,8 @@ export default {
     months() { this.consent = false },
     // A link to another workspace or order while this page is open (mail link in the same tab, notice bell).
     '$route.query.workspace'(id) { if (id && id !== this.selected) this.pickSpace(id) },
-    '$route.query.order'(id) { if (id && this.details) this.goOrder(id) }
+    '$route.query.order'(id) { if (id && this.details) this.goOrder(id) },
+    '$route.query.buy'(val) { if (val === '1' && this.details && this.canBill && !this.openOrder && !this.isTrialArchived) this.openCheckout() }
   },
   created() { this.reload(); this.fitDrawer(); window.addEventListener('resize', this.fitDrawer) },
   beforeDestroy() { window.removeEventListener('resize', this.fitDrawer) },
@@ -261,7 +325,15 @@ export default {
     money, date(v) { return clock(v) || day(v) },
     async run(work) {
       if (this.busy) return; this.busy = true; this.error = ''
-      try { await work() } catch (e) { this.error = (e.response && e.response.data.message) || 'Không thể hoàn tất. Kiểm tra quyền, dữ liệu và trạng thái đơn.' } finally { this.busy = false }
+      try { await work() } catch (e) {
+        const costParsed = parseCostError(e, '')
+        const trialParsed = parseTrialError(e, '')
+        this.error = costParsed.isCostCloseBlocker
+          ? costParsed.message + (costParsed.blockers.length > 1 ? ' (' + costParsed.blockers.map(b => b.message).join('; ') + ')' : '')
+          : trialParsed.code && trialParsed.message
+            ? trialParsed.message
+            : (e.response && e.response.data && e.response.data.message) || 'Không thể hoàn tất. Kiểm tra quyền, dữ liệu và trạng thái đơn.'
+      } finally { this.busy = false }
     },
     // spaces is passed when the caller already asked for the list together with its other requests.
     async load(spaces) {
@@ -270,10 +342,19 @@ export default {
       if (!this.space) { this.details = null; return }
       // The setup draft only depends on the workspace row, so it is asked for together with the details.
       const owner = this.space.plan && this.space.role === 'owner' && Date.parse(this.space.ends) > Date.now()
-      const [details, draft] = await Promise.all([request.get(this.url, local), owner ? request.get(this.url + '/setup-draft', local) : null])
+      const [details, draft, progress] = await Promise.all([
+        request.get(this.url, local),
+        owner ? request.get(this.url + '/setup-draft', local) : null,
+        this.space.trial ? fetchTrialProgress(this.selected).catch(() => null) : null
+      ])
       this.details = details
+      this.trialProgress = progress
       const order = this.$route.query.order
       if (order && this.details.orders.some(o => o.id === order)) this.$nextTick(() => this.goOrder(order))
+      else if (this.$route.query.buy === '1' && this.canBill && !this.openOrder && !this.isTrialArchived) {
+        this.checkoutOpen = true
+        this.setTab('orders')
+      }
       if (this.space.plan) this.plan = this.space.plan
       this.mode = this.modes[0]?.mode || ''
       this.draftVersion = 0
@@ -318,14 +399,60 @@ export default {
         this.requestId = null; this.checkoutOpen = false; await this.load(); this.setTab('orders')
       })
     },
-    // Spec P14: the trial starts at once; the book opens now or after a staff check.
+    // Spec P14 & Trial 02: trial starts directly with no payment step for Mini, Basic, Pro, or Partner.
     trial(form) {
       return this.run(async() => {
-        const r = await request.post('/commerce/signup/trial', form, local)
+        if (!this.requestId) this.requestId = form.requestId || crypto.randomUUID()
+        const r = await request.post('/commerce/signup/trial', { ...form, requestId: this.requestId }, local)
+        this.requestId = null
         this.selected = r.workspace
         this.books = await request.get('/portal/access/units', local)
         await this.load(); this.setTab('units')
         this.$message.success(r.status === 'approved' ? 'Đã bắt đầu dùng thử. Sổ đã mở, bấm Vào sổ để bắt đầu.' : 'Đã bắt đầu dùng thử. TrustBook đang xác minh đơn vị trước khi mở sổ.')
+      })
+    },
+    extendTrial() {
+      return this.run(async() => {
+        const info = this.activeTrialInfo || {}
+        const requestId = this.trialActionRequestId || crypto.randomUUID()
+        this.trialActionRequestId = requestId
+        const res = await requestTrialExtension(this.selected, { version: info.version || 0, requestId })
+        this.trialActionRequestId = ''
+        if (res && res.state === 'pending' && !res.extended) {
+          this.trialExtensionNotice = 'Yêu cầu gia hạn dùng thử đang chờ bộ phận vận hành duyệt (mã yêu cầu: ' + (res.id || res.requestId) + ').'
+          this.$message.success(this.trialExtensionNotice)
+        } else {
+          this.trialExtensionNotice = 'Đã tự động gia hạn dùng thử thêm 7 ngày.'
+          this.$message.success(this.trialExtensionNotice)
+        }
+        await this.load()
+      })
+    },
+    openTrialPlanSwitch() {
+      const choices = ['Mini', 'Basic', 'Pro', 'Partner'].filter(p => p !== this.space.plan)
+      this.targetTrialPlan = choices[0] || 'Pro'
+      this.switchingTrialPlan = true
+      this.trialActionRequestId = ''
+    },
+    submitTrialPlan() {
+      return this.run(async() => {
+        const info = this.activeTrialInfo || {}
+        const requestId = this.trialActionRequestId || crypto.randomUUID()
+        this.trialActionRequestId = requestId
+        await changeTrialPlan(this.selected, { version: info.version || 0, requestId, plan: this.targetTrialPlan })
+        this.trialActionRequestId = ''
+        this.switchingTrialPlan = false
+        this.$message.success('Đã đổi gói dùng thử sang ' + this.targetTrialPlan + '. Ngày hết hạn và dữ liệu được giữ nguyên.')
+        await this.load()
+      })
+    },
+    openTrialSample() {
+      return this.run(async() => {
+        const res = await switchSampleMode({ toSample: true, workspaceId: this.selected })
+        if (!res.switched) return
+        this.$message.success('Đã chuyển sang không gian dữ liệu mẫu tách biệt.')
+        window.location.hash = '/dashboard'
+        window.location.reload()
       })
     },
     // Spec P5: the customer answers a request for more papers, and may attach up to 3 files to a book request.
@@ -351,8 +478,11 @@ export default {
     },
     exportBook(u) {
       return this.run(async() => {
+        if (this.space && this.space.trial && this.$message && this.$message.info) {
+          this.$message.info('Bản dùng thử: gói xuất ZIP NDJSON mang dấu Bản dùng thử và tệp manifest mô tả.')
+        }
         const blob = await request.get(this.url + '/units/' + u.mst + '/export', { ...local, responseType: 'blob', timeout: 120000 })
-        const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'TrustBook-' + u.mst + '.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+        const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'TrustBook-' + u.mst + (this.space && this.space.trial ? '-ban-dung-thu.zip' : '.zip'); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
       })
     },
     updateCase(c) {

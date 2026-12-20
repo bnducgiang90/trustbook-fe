@@ -29,7 +29,10 @@
         <button v-if="reference" type="button" class="tb-secondary" @click="setReference('')">{{ ['entries','documents'].includes(view) ? 'Bỏ lọc chứng từ' : 'Bỏ lọc tài khoản ' + reference }}</button>
       </form>
       <p v-if="view==='trial'" class="tb-source">Số dư được tính từ ngày nhập số dư của đơn vị. Dấu - cho biết chưa đủ dữ liệu đầu kỳ.</p>
-      <p v-if="view==='inventory'" class="tb-source">Tồn đầu lấy theo năm trên thẻ vật tư và phát sinh nhập, xuất trước kỳ. Dấu - cho biết thiếu số đầu năm.</p>
+      <p v-if="view==='inventory'" class="tb-source">Tồn đầu lấy theo năm trên thẻ vật tư và phát sinh nhập, xuất trước kỳ. Dấu - cho biết thiếu số đầu năm. <router-link class="tb-link" to="/portal/stock-cost">Mở màn Tính giá vốn</router-link></p>
+      <p v-if="view==='inventory' && hasProvisionalInventory" class="tb-notice" role="status" data-testid="inventory-provisional-notice">
+        Báo cáo Nhập - Xuất - Tồn đang có dòng dùng <strong>Giá tạm</strong> hoặc chưa chốt giá vốn chính thức. Vào <router-link class="tb-link" to="/portal/stock-cost">Tính giá vốn</router-link> để tính và đối soát trước khi khóa kỳ.
+      </p>
       <p v-if="error" class="tb-notice" role="alert">{{ error }} <button @click="load">Thử lại</button></p>
       <template v-else>
         <p v-if="!loading && !rows.length" class="tb-notice">{{ applied.search || reference ? 'Không tìm thấy kết quả theo bộ lọc.' : 'Chưa có dữ liệu trong kỳ hoặc đơn vị này.' }}
@@ -69,6 +72,7 @@ import { views, columnLabel, isNumericColumn, displayValue, rowValue, csvCell } 
 import { dateToday, saveWork } from './work'
 import { delegatedUnit } from '@/utils/work-unit'
 import { voucherContext } from './voucher-session'
+import { buildExportPackage, isTrialWatermarkRequired } from '@/utils/trial-watermark'
 import DocumentFilter from './DocumentFilter'
 import OpeningWarning from './OpeningWarning'
 import RowAction from '@/components/RowAction'
@@ -86,7 +90,16 @@ export default {
   computed: {
     spec() { return views[this.view] },
     actions() { return (this.spec.actions || []).filter(action => !delegatedUnit() || action[1].startsWith('/portal/') || this.view === 'documents') },
-    fields() { return this.spec.columns.split(' ') },
+    fields() {
+      const base = this.spec.columns.split(' ')
+      if (this.view === 'inventory' && this.rows.some(r => r.opening_amount != null || r.incoming_amount != null || r.outgoing_amount != null || r.closing_amount != null || r.unit_cost != null || r.cost_status != null || r.provisional != null)) {
+        return [...base, 'opening_amount', 'incoming_amount', 'outgoing_amount', 'closing_amount', 'unit_cost', 'cost_status']
+      }
+      return base
+    },
+    hasProvisionalInventory() {
+      return this.view === 'inventory' && this.rows.some(r => r.provisional === true || r.cost_status === 'provisional')
+    },
     reference() { return this.$route.query.ref || '' }
   },
   watch: { '$route.fullPath': { immediate: true, handler() {
@@ -206,10 +219,17 @@ export default {
           for (const row of result.rows) lines.push(fields.map(field => csvCell(field === 'deductible' && row[field] ? displayValue(field, row[field]) : rowValue(field, row))).join(','))
           page++
         } while ((page - 1) * params.size < result.total)
-        const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+        const pkg = await buildExportPackage({
+          baseName: [view, result.mst, result.from, result.to].filter(Boolean).join('-'),
+          csvContent: lines.join('\r\n'),
+          isTrial: isTrialWatermarkRequired(),
+          meta: { mst: result.mst, period: [result.from, result.to].filter(Boolean).join(' - ') }
+        })
+        if (pkg.watermarked && this.$message && this.$message.info) this.$message.info(pkg.notice)
+        const url = URL.createObjectURL(pkg.blob)
         const anchor = document.createElement('a')
         anchor.href = url
-        anchor.download = [view, result.mst, result.from, result.to].join('-') + '.csv'
+        anchor.download = pkg.downloadName
         anchor.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       } catch { this.$message.error('Xuất dữ liệu thất bại. Vui lòng thử lại.') } finally { this.exporting = false }

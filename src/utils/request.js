@@ -3,6 +3,8 @@ import { MessageBox, Message } from 'element-ui'
 import store from '@/store'
 import { delegatedUnit, selectedYear, setUnit } from '@/utils/work-unit'
 import { beginRequest, endRequest } from '@/utils/loading'
+import { getSampleHeaderToken } from '@/views/commerce/trial/sample-context'
+import { TRIAL_ERROR_MESSAGES } from '@/views/commerce/trial/trial-policy'
 
 let unitRevoked = false
 
@@ -26,7 +28,15 @@ service.interceptors.request.use(
       // Catalog screens call `${VUE_APP_KLKT_APP_BASE_API}/dm/...` with the API prefix or a full address included.
       const path = config.url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/api(?=\/)/, '')
       const scoped = !discoversUnits && /^\/(?:portal|dm)\//.test(path)
-      if (scoped && delegatedUnit()) config.headers['X-Portal-Unit'] = delegatedUnit()
+      const sampleScope = !discoversUnits && /^\/(?:portal|dm|purchases|core)\//.test(path)
+      const sampleToken = sampleScope ? getSampleHeaderToken() : ''
+      if (sampleToken) {
+        // QA-07: in sample mode, send X-Portal-Sample and NEVER attach real MST X-Portal-Unit.
+        config.headers['X-Portal-Sample'] = sampleToken
+        delete config.headers['X-Portal-Unit']
+      } else if (scoped && delegatedUnit()) {
+        config.headers['X-Portal-Unit'] = delegatedUnit()
+      }
       if (scoped && selectedYear()) config.headers['X-Portal-Year'] = selectedYear()
       // The browser attaches the HttpOnly session cookie.
       // config.headers['X-Token'] = getToken()
@@ -114,13 +124,21 @@ service.interceptors.response.use(
           })
           break
         case 403:
-          errorMessage = staffCode ? 'Nhập mã xác nhận gửi tới email để tiếp tục trong khu nội bộ.' : data.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.'
+          errorMessage = staffCode
+            ? 'Nhập mã xác nhận gửi tới email để tiếp tục trong khu nội bộ.'
+            : (data && data.code === 'sample_read_only')
+              ? (data.message || TRIAL_ERROR_MESSAGES.sample_read_only)
+              : (data && data.code === 'trial_read_only')
+                ? (data.message || TRIAL_ERROR_MESSAGES.trial_read_only)
+                : (data && data.message) || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.'
           break
         case 404:
           errorMessage = 'Tài nguyên không tồn tại'
           break
         case 409:
-          errorMessage = data.message || 'Dữ liệu đã thay đổi. Tải lại rồi thử lại.'
+          errorMessage = (data && data.code === 'trial_expired')
+            ? (data.message || TRIAL_ERROR_MESSAGES.trial_expired)
+            : (data && data.message) || 'Dữ liệu đã thay đổi. Tải lại rồi thử lại.'
           break
         case 429:
           errorMessage = (data && data.message) || 'Bạn thao tác quá nhanh. Thử lại sau ít phút.'

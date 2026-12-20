@@ -11,6 +11,8 @@ export const labels = {
   invoices: 'Số hóa đơn', deductible: 'Khấu trừ', rate: 'Tỷ giá', entry_debit: 'Nợ theo chứng từ', entry_credit: 'Có theo chứng từ',
   status: 'Kết quả', warehouse_debit: 'Kho bên Nợ', warehouse_credit: 'Kho bên Có', opening: 'Đầu kỳ · Nợ − Có', closing: 'Cuối kỳ · Nợ − Có',
   opening_qty: 'Tồn đầu', incoming: 'Nhập', outgoing: 'Xuất', closing_qty: 'Tồn cuối', supplier_name: 'Tên hồ sơ NCC',
+  opening_amount: 'Giá trị tồn đầu', incoming_amount: 'Giá trị nhập', outgoing_amount: 'Giá trị xuất', closing_amount: 'Giá trị tồn cuối',
+  unit_cost: 'Đơn giá vốn', cost_status: 'Trạng thái giá vốn', source_version: 'Phiên bản nguồn',
   customer_debit: 'Nợ theo KH', customer_credit: 'Có theo KH', supplier_debit: 'Nợ theo NCC', supplier_credit: 'Có theo NCC'
 }
 
@@ -31,7 +33,7 @@ export const views = {
   warehouses: { title: 'Danh mục kho', columns: 'code name account', actions: [['Quản lý kho', '/dm-kho-hang']] },
   items: { title: 'Vật tư hàng hóa', columns: 'code name warehouse category account unit year quantity amount', actions: [['Quản lý vật tư', '/dm-vatu-hanghoa']] },
   stock: { title: 'Sổ giao dịch vật tư', period: true, columns: 'date code name warehouse_debit warehouse_credit unit quantity amount' },
-  inventory: { title: 'Nhập - xuất - tồn', period: true, columns: 'code name warehouse opening_qty incoming outgoing closing_qty' },
+  inventory: { title: 'Nhập - xuất - tồn', period: true, columns: 'code name warehouse opening_qty incoming outgoing closing_qty', actions: [['Tính giá vốn', '/portal/stock-cost']] },
   assetmoves: { title: 'Tăng giảm tài sản', period: true, columns: 'date kind code name quantity amount' },
   allocations: { title: 'Khấu hao & phân bổ', period: true, columns: 'date code name account opposite cost accumulated residual amount' },
   documents: { title: 'Sổ chứng từ', period: true, columns: 'date code book_number description kind partner', actions: [...vouchers, ['Mua hàng chưa thanh toán', '/mua-hang/nhap-kho']] },
@@ -62,7 +64,7 @@ views.unlisted = { ...views.inbox, title: 'Hóa đơn chưa có trong bảng kê
 const bookAmounts = new Set([
   'customer_debit', 'customer_credit', 'supplier_debit', 'supplier_credit', 'opening', 'closing',
   'debit', 'credit', 'entry_debit', 'entry_credit', 'difference', 'cost', 'accumulated', 'residual',
-  'net', 'tax', 'gross', 'amount'
+  'net', 'tax', 'gross', 'amount', 'opening_amount', 'incoming_amount', 'outgoing_amount', 'closing_amount', 'unit_cost'
 ])
 
 export function columnLabel(view, field, row) {
@@ -80,6 +82,9 @@ export function isNumericColumn(field) {
 export function displayValue(field, value) {
   if (value === null || value === undefined || value === '') return '-'
   if (field === 'deductible') return String(value) === 'false' ? 'Không' : 'Có'
+  if (field === 'cost_status') {
+    return { provisional: 'Giá tạm', official: 'Chính thức', posted: 'Đã ghi sổ', reference: 'Giá tham khảo' }[String(value)] || String(value)
+  }
   if (isNumericColumn(field)) {
     const [integer, decimal = ''] = String(value).split('.')
     const fraction = decimal.replace(/0+$/, '')

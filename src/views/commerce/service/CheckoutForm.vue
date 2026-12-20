@@ -31,7 +31,7 @@
         <p v-if="!sameBuyer" class="svc-hint">Bỏ chọn khi một bên khác trả tiền và nhận hóa đơn, ví dụ đại lý mua hộ.</p>
       </fieldset>
       <fieldset>
-        <legend><span class="svc-step">{{ withUnit ? 3 : 2 }}</span> {{ withUnit && sameBuyer ? 'Liên hệ nhận hóa đơn' : 'Thông tin xuất hóa đơn' }}</legend>
+        <legend><span class="svc-step">{{ withUnit ? 3 : 2 }}</span> {{ withUnit && sameBuyer ? 'Liên hệ nhận hóa đơn' : (signup && plan === 'Partner' ? 'Thông tin đơn vị đại lý thuế chính (không phải sổ khách hàng)' : 'Thông tin xuất hóa đơn') }}</legend>
         <template v-if="!(withUnit && sameBuyer)">
           <div class="svc-kinds" role="radiogroup" aria-label="Loại bên mua">
             <label v-for="k in kinds" :key="k.value"><input v-model="buyerKind" type="radio" name="svc-kind" :value="k.value" required> {{ k.label }}</label>
@@ -66,9 +66,9 @@
     </div>
     <order-summary v-if="offer" class="svc-checkout__side" :plan="plan" :months="months" :price="price" :tax-label="offer.tax_label">
       <button class="svc-btn svc-btn--wide" :disabled="busy || !consent">{{ withUnit ? 'Đặt hàng' : 'Đồng ý và tạo đơn' }}</button>
-      <template v-if="withUnit && trialAllowed">
+      <template v-if="signup && trialAllowed">
         <button type="button" class="svc-btn svc-btn--ghost svc-btn--wide svc-trial" :disabled="busy || !consent" @click="startTrial">Dùng thử miễn phí 14 ngày</button>
-        <p class="svc-hint svc-trial-hint">Dùng thử 1 đơn vị, 2 người dùng, không cần thanh toán. Mỗi mã số thuế và mỗi email dùng thử một lần.</p>
+        <p class="svc-hint svc-trial-hint">Dùng thử gói {{ plan }} ({{ trialLimitText }}), không cần thanh toán. Mỗi mã số thuế dùng thử một lần.</p>
       </template>
       <button v-if="closable" type="button" class="svc-link" @click="$emit('close')">Để sau</button>
     </order-summary>
@@ -80,6 +80,7 @@ import request from '@/utils/request'
 import { quote } from '../offers'
 import OrderSummary from './OrderSummary'
 import { BUYER_KINDS, money } from './format'
+import { trialLimitSummary } from '../trial/trial-policy'
 
 const UNIT_MODES = { Mini: 'household', Basic: 'sme', Pro: 'enterprise' }
 function firstOfMonth() {
@@ -119,10 +120,12 @@ export default {
       months: [1, 6, 12].includes(this.initialMonths) ? this.initialMonths : 1,
       buyerKind: p.buyer_kind || '', taxCode: p.buyer_tax || '', buyer: p.buyer_name || '', address: p.address || '',
       email: p.email || '', phone: p.phone || '', consent: false, looking: false, lookupNote: '', kinds: BUYER_KINDS,
-      unitMst: '', unitName: '', unitAddress: '', unitNote: '', sameBuyer: true, opened: firstOfMonth()
+      unitMst: '', unitName: '', unitAddress: '', unitNote: '', sameBuyer: true, opened: firstOfMonth(),
+      trialRequestId: ''
     }
   },
   computed: {
+    trialLimitText() { return trialLimitSummary(this.plan) },
     // A typo in the tax code is caught here; the order still goes through and staff check it after the book opens.
     mstWarning() {
       const digits = this.unitMst.replace('-', '')
@@ -161,8 +164,25 @@ export default {
     },
     startTrial() {
       if (this.$refs.form && !this.$refs.form.reportValidity()) return
-      this.$emit('trial', { plan: this.plan, termsVersion: this.offer.terms_version, consent: this.consent, phone: this.phone,
-        unit: { mst: this.unitMst, name: this.unitName, address: this.unitAddress, mode: this.mode, opened: this.opened }})
+      if (!this.trialRequestId) this.trialRequestId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('trial-' + Date.now())
+      const payload = {
+        plan: this.plan,
+        termsVersion: this.offer.terms_version,
+        consent: this.consent,
+        phone: this.phone,
+        email: this.email,
+        requestId: this.trialRequestId
+      }
+      if (this.withUnit) {
+        payload.unit = { mst: this.unitMst, name: this.unitName, address: this.unitAddress, mode: this.mode, opened: this.opened }
+      } else {
+        payload.buyerKind = this.buyerKind
+        payload.taxCode = this.taxCode
+        payload.buyer = this.buyer
+        payload.address = this.address
+        payload.unit = { taxCode: this.taxCode, mst: this.taxCode, name: this.buyer, address: this.address }
+      }
+      this.$emit('trial', payload)
     },
     submit() {
       if (this.withUnit) {

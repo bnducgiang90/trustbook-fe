@@ -45,6 +45,8 @@ const workRoutes = [
   // Spec P10, P12: opening balances and the monthly lock of the books.
   ['Khởi tạo và khóa sổ', 'el-icon-lock', [
     ['opening', 'Số dư đầu kỳ', () => import('@/views/portal/OpeningBalances')],
+    ['stock-cost', 'Tính giá vốn', () => import('@/views/portal/StockCost')],
+    ['renumber', 'Đánh số lại chứng từ', () => import('@/views/portal/VoucherRenumber')],
     ['periods', 'Khóa sổ theo kỳ', () => import('@/views/portal/BookPeriods')]
   ]],
   ['Báo cáo và lịch', 'el-icon-date', [

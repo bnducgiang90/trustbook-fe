@@ -83,6 +83,7 @@ import request from '@/utils/request'
 import { day } from '@/utils/day-range'
 import { csvCell, displayValue } from './catalog'
 import { voucherContext } from './voucher-session'
+import { buildExportPackage, isTrialWatermarkRequired } from '@/utils/trial-watermark'
 
 const approvals = { draft: 'Bản nháp', pending: 'Chờ duyệt', approved: 'Đã duyệt', returned: 'Bị trả lại' }
 const postings = { posted: 'Đã ghi sổ', unposted: 'Chưa ghi sổ' }
@@ -203,10 +204,17 @@ export default {
           }
           page++
         } while ((page - 1) * params.size < data.total)
-        const url = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+        const pkg = await buildExportPackage({
+          baseName: ['chung-tu', data.mst, data.from, data.to].filter(Boolean).join('-'),
+          csvContent: lines.join('\r\n'),
+          isTrial: isTrialWatermarkRequired(),
+          meta: { mst: data.mst, period: [data.from, data.to].filter(Boolean).join(' - ') }
+        })
+        if (pkg.watermarked && this.$message && this.$message.info) this.$message.info(pkg.notice)
+        const url = URL.createObjectURL(pkg.blob)
         const anchor = document.createElement('a')
         anchor.href = url
-        anchor.download = ['chung-tu', data.mst, data.from, data.to].join('-') + '.csv'
+        anchor.download = pkg.downloadName
         anchor.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       } catch {

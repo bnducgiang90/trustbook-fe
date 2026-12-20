@@ -7,7 +7,10 @@
       </div>
       <seal-stamp v-if="order.state === 'paid'" text="ĐÃ THANH TOÁN" :date="date(order.paid_at)" :code="order.transfer_code" />
     </header>
-    <p v-if="order.state === 'paid' && !order.period_start" class="svc-detail__note">Đã nhận thanh toán, đang khởi tạo quyền sử dụng. Theo dõi tại đây hoặc gửi yêu cầu ở tab Hỗ trợ kèm mã đơn.</p>
+    <p v-if="pendingActivation" class="svc-detail__note" role="status" data-testid="paid-pending-activation">
+      <strong>Đã nhận tiền, đang kích hoạt.</strong> Mã tra cứu: <span class="mono">{{ lookupCode }}</span>.
+      Không cần chuyển khoản lại hoặc tạo đơn thay thế; theo dõi tiến trình tại đây hoặc liên hệ hỗ trợ kèm mã tra cứu.
+    </p>
     <dl class="svc-detail__dl">
       <dt>Bên mua</dt><dd>{{ order.buyer_name }}</dd>
       <dt v-if="order.buyer_tax">MST</dt><dd v-if="order.buyer_tax" class="mono">{{ order.buyer_tax }}</dd>
@@ -75,6 +78,7 @@
 import SealStamp from '../site/SealStamp'
 import OrderTimeline from './OrderTimeline'
 import { MAIL_NAMES, ORDER_STATES, date, money, orderTitle, time } from './format'
+import { isPaidPendingActivation, orderDisplayState } from '../trial/trial-policy'
 
 // R7.6, R7.7, R8.8: contract, payments, invoice, timeline and mails of one order.
 export default {
@@ -87,7 +91,9 @@ export default {
     canRecreate: { type: Boolean, default: false }
   },
   computed: {
-    stateText() { return ORDER_STATES[this.order.state] || this.order.state },
+    pendingActivation() { return isPaidPendingActivation(this.order) },
+    lookupCode() { return this.order.reference || this.order.transfer_code || this.order.id },
+    stateText() { const st = orderDisplayState(this.order); return ORDER_STATES[st] || st },
     claims() { return this.details.claims || [] },
     orderClaims() { return this.claims.filter(c => c.order_id === this.order.id) },
     payments() { return (this.details.payments || []).filter(p => p.order_id === this.order.id) },

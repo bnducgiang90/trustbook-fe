@@ -55,6 +55,8 @@
 import XLSX from 'xlsx'
 import request from '@/utils/request'
 import { selectedUnit } from '@/utils/work-unit'
+import { isTrialWatermarkRequired, watermarkWorkbookSheets, WATERMARK_LABEL } from '@/utils/trial-watermark'
+import { parseTrialError } from '@/views/commerce/trial/trial-policy'
 
 const base = process.env.VUE_APP_KLKT_APP_BASE_API || ''
 const GROUPS = { accounts: 'hệ thống tài khoản', partners: 'khách hàng và nhà cung cấp', materials: 'kho, nhóm hàng và vật tư' }
@@ -134,25 +136,39 @@ export default {
       try { await this.loadSpec(); this.importing = true } catch (e) { this.$message.error('Chưa tải được cấu trúc tệp nhập.') }
     },
     reset() { this.rows = []; this.issues = []; this.counts = null; this.fileError = ''; this.chosen = ''; this.mode = this.fixedMode || 'add'; if (this.$refs.file) this.$refs.file.value = '' },
-    fileName(kind) {
+    fileName(kind, isTrial = false) {
       const day = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-      return this.catalog + '-' + (selectedUnit() || 'don-vi') + '-' + kind + '-' + day + '.xlsx'
+      return this.catalog + '-' + (selectedUnit() || 'don-vi') + '-' + kind + '-' + day + (isTrial ? '-ban-dung-thu' : '') + '.xlsx'
     },
-    write(rows, kind) {
-      const sheet = XLSX.utils.aoa_to_sheet([this.spec.columns.map(c => c.label), ...rows.map(r => this.spec.columns.map(c => r[c.field] === null || r[c.field] === undefined ? '' : r[c.field]))])
+    write(rows, kind, isTrial = false) {
+      const header = this.spec.columns.map(c => c.label)
+      const body = rows.map(r => this.spec.columns.map(c => r[c.field] === null || r[c.field] === undefined ? '' : r[c.field]))
+      const sheet = XLSX.utils.aoa_to_sheet([header, ...body])
       sheet['!cols'] = this.spec.columns.map(c => ({ wch: Math.max(12, c.label.length + 2) }))
       const book = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(book, sheet, 'Danh mục')
-      XLSX.writeFile(book, this.fileName(kind))
+      if (isTrial) {
+        const noticeSheet = XLSX.utils.aoa_to_sheet([[WATERMARK_LABEL], ['Tệp xuất từ không gian dùng thử (P08).']])
+        XLSX.utils.book_append_sheet(book, noticeSheet, 'Ban dung thu')
+        watermarkWorkbookSheets(book, true)
+      }
+      XLSX.writeFile(book, this.fileName(kind, isTrial))
     },
-    template() { this.write([this.spec.example], 'mau') },
+    template() { this.write([this.spec.example], 'mau', false) },
     async exportFile() {
       this.exporting = true
       try {
         await this.loadSpec()
         const data = await request.get(this.url(this.catalog + '/export'), { localErrors: true, timeout: 60000 })
-        this.write(data.rows, 'xuat')
-      } catch (e) { this.$message.error('Chưa xuất được danh mục.') } finally { this.exporting = false }
+        const isTrial = isTrialWatermarkRequired(data)
+        if (isTrial && this.$message && this.$message.info) {
+          this.$message.info('Bản dùng thử: tệp Excel được gắn dấu Bản dùng thử trên từng sheet.')
+        }
+        this.write(data.rows, 'xuat', isTrial)
+      } catch (e) {
+        const parsed = parseTrialError(e, '')
+        this.$message.error(parsed.code ? parsed.message : 'Chưa xuất được danh mục.')
+      } finally { this.exporting = false }
     },
     readFile(event) {
       const file = event.target.files && event.target.files[0]
@@ -177,7 +193,7 @@ export default {
       reader.readAsArrayBuffer(file)
     },
     payload(dryRun) {
-      return { mode: this.mode, dryRun, rows: this.rows.map(r => { const { _line, ...rest } = r; return rest }) }
+      return { mode: this.mode, dryRun, rows: this.rows.map(r => { const rest = { ...r }; delete rest._line; return rest }) }
     },
     async send(dryRun) {
       try {

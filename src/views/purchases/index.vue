@@ -223,6 +223,7 @@
 <script>
 import settings from '@/settings'
 import request from '@/utils/request'
+import { registerWorkGuard, releaseWorkGuard } from '@/views/portal/voucher-session'
 import ReceiptForm from './ReceiptForm'
 import RowAction from '@/components/RowAction'
 const empty = () => ({
@@ -330,12 +331,14 @@ export default {
     }
   },
   created() {
+    if (typeof registerWorkGuard === 'function') registerWorkGuard(this.mayLeaveWork)
     this.init()
   },
   mounted() {
     window.addEventListener('beforeunload', this.beforeUnload)
   },
   beforeDestroy() {
+    if (typeof releaseWorkGuard === 'function') releaseWorkGuard(this.mayLeaveWork)
     window.removeEventListener('beforeunload', this.beforeUnload)
   },
   beforeRouteLeave(to, from, next) {
@@ -385,12 +388,23 @@ export default {
         await task()
       } catch (err) {
         const response = err.response
+        const data = response && response.data
+        const byCode = {
+          client_upgrade_required: 'Phiên bản trình duyệt cần cập nhật để giữ đầy đủ phân bổ nhiều đích. Tải lại trang.',
+          period_locked: 'Kỳ kế toán đã khóa, không thể thực hiện thao tác.',
+          dependent_payment: 'Phiếu đã có chứng từ thanh toán liên quan chưa xử lý.',
+          already_posted: 'Phiếu đã ghi sổ, không thể mở lại.',
+          version_conflict: 'Dữ liệu phiếu đã thay đổi. Vui lòng tải lại.'
+        }
         this.error =
-          (response && response.data && response.data.message) ||
+          (data && (data.message || byCode[data.code])) ||
           'Không tải được dữ liệu. Kiểm tra kết nối và thử lại.'
       } finally {
         this.busy = false
       }
+    },
+    mayLeaveWork() {
+      return !this.busy && this.canLeave()
     },
     canLeave() {
       return (
@@ -474,7 +488,8 @@ export default {
             SUBMIT: 'Đã gửi duyệt',
             RETURN: 'Đã trả lại',
             APPROVE: 'Đã duyệt',
-            POST: 'Đã ghi sổ'
+            POST: 'Đã ghi sổ',
+            REOPEN: 'Đã mở lại phiếu về nháp. Bắt buộc duyệt và ký lại trước khi ghi sổ.'
           }[cmd.action]
         )
       })

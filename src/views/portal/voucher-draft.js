@@ -1,5 +1,5 @@
 import { dateToday } from './work'
-import { defaultPayment, kindByName, blankLine, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
+import { defaultPayment, kindByKey, kindByName, blankLine, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
 
 export function defaultDate(year) {
   const today = dateToday()
@@ -14,7 +14,8 @@ export function newDraft(kind, year, date = localDate(defaultDate(year))) {
     title: '',
     date,
     details: {
-      schemaVersion: 3,
+      schemaVersion: 4,
+      supportsAllocations: true,
       kind,
       year: String(year),
       currency: 'VND',
@@ -34,7 +35,12 @@ export function editDraft(row) {
   data.header.tenDonVi = data.header.tenDonVi || data.partner || ''
   data.partner = data.header.tenDonVi
   for (const section of Object.keys(sections)) {
-    data[section] = (data[section] || []).map((line) => ({ ...line, key: line.key || crypto.randomUUID() }))
+    data[section] = (data[section] || []).map((line) => {
+      const id = line.lineId || line.key || crypto.randomUUID()
+      const next = { ...line, key: line.key || id, lineId: id }
+      if (Array.isArray(line.allocations)) next.allocations = line.allocations.map(a => ({ ...a }))
+      return next
+    })
     if (!data[section].length) data[section].push(blankLine())
   }
   if (!data.schemaVersion || data.schemaVersion < 3) {
@@ -63,10 +69,16 @@ export function storedDraft(editor, year) {
   if (data.header.soTaiKhoan) data.header.luuTaiKhoan = data.header.luuTaiKhoan === 'true' ? 'true' : 'false'
   else delete data.header.luuTaiKhoan
   data.partner = data.header.tenDonVi || ''
-  data.schemaVersion = 3
+  data.schemaVersion = 4
+  data.supportsAllocations = true
   // The server numbers a draft at save time only when the client names the kind (SPEC 4.2).
-  const kind = kindByName(data.kind)
+  const kind = kindByKey(data.kindKey) || kindByName(data.kind)
   if (kind) data.kindKey = kind.kind
+  for (const section of Object.keys(sections)) {
+    for (const line of data[section] || []) {
+      if (!line.lineId && line.key) line.lineId = line.key
+    }
+  }
   data.year = String(year)
   data.inputTitle = item.title
   data.inputDate = item.date
