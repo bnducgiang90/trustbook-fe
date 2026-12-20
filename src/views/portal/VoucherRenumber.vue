@@ -148,7 +148,7 @@
             <template v-if="run.approvedBy || run.approvedByName"> | Người duyệt: {{ run.approvedByName || run.approvedBy }}</template>
           </p>
           <p v-if="run.reason" class="tb-help">Lý do: <strong>{{ run.reason }}</strong></p>
-          <p v-if="run.recoveryOfRunId" class="tb-help">Phục hồi từ đợt: <strong>{{ run.recoveryOfRunId }}</strong></p>
+          <p v-if="run.restoreOfRunId || run.recoveryOfRunId" class="tb-help">Phục hồi từ đợt: <strong>{{ run.restoreOfRunId || run.recoveryOfRunId }}</strong></p>
         </div>
         <div v-if="run.expiresAt && !['applied', 'rejected'].includes(run.state)" class="rn-expiry" :class="{ 'is-expired': runExpired }" data-testid="rn-expiry">
           <strong>Hạn 15 phút (tính từ lúc tạo, không gia hạn khi duyệt):</strong>
@@ -164,9 +164,9 @@
       </div>
 
       <div v-if="run.summary" class="tb-stats">
-        <div class="tb-stat"><span>Chứng từ đổi số</span><strong>{{ run.summary.changedCount != null ? run.summary.changedCount : rows.filter(r => r.action === 'renumber').length }}</strong></div>
-        <div class="tb-stat"><span>Số giữ chỗ</span><strong>{{ run.summary.reservedCount != null ? run.summary.reservedCount : reservedRows.length }}</strong></div>
-        <div class="tb-stat"><span>Phiếu bỏ qua</span><strong>{{ run.summary.skippedCount != null ? run.summary.skippedCount : skippedRows.length }}</strong></div>
+        <div class="tb-stat"><span>Chứng từ đổi số</span><strong>{{ summaryChangedCount }}</strong></div>
+        <div class="tb-stat"><span>Số giữ chỗ</span><strong>{{ summaryReservedCount }}</strong></div>
+        <div class="tb-stat"><span>Phiếu bỏ qua</span><strong>{{ summarySkippedCount }}</strong></div>
       </div>
 
       <div v-if="reservedNumbers.length" class="rn-reserved" data-testid="rn-reserved">
@@ -191,15 +191,15 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(line, idx) in rows" :key="line.voucherId || line.id || idx">
-              <td>{{ line.voucherId || line.id }}</td>
-              <td>{{ line.date }}</td>
-              <td>{{ line.sourceLabel || line.source || line.series || '-' }}</td>
+            <tr v-for="(line, idx) in rows" :key="line.voucherId || line.headerId || line.sourceId || line.id || idx">
+              <td>{{ line.voucherId || line.headerId || line.sourceId || line.id || '-' }}</td>
+              <td>{{ line.date || line.voucherDate || '-' }}</td>
+              <td>{{ lineSourceLabel(line) }}</td>
               <td>{{ line.oldNumber || '-' }}</td>
               <td><strong>{{ line.newNumber || '-' }}</strong></td>
-              <td>{{ line.oldBookNumber != null ? line.oldBookNumber : '-' }}</td>
-              <td><strong>{{ line.newBookNumber != null ? line.newBookNumber : '-' }}</strong></td>
-              <td>{{ line.skipReason || line.reservedReason || (line.action === 'skip' ? 'Bỏ qua' : line.action === 'reserve' ? 'Giữ chỗ' : 'Đổi số') }}</td>
+              <td>{{ lineOldBook(line) }}</td>
+              <td><strong>{{ lineNewBook(line) }}</strong></td>
+              <td>{{ lineStatusReason(line) }}</td>
             </tr>
             <tr v-if="!rows.length"><td colspan="8" class="tb-help">Không có dòng chứng từ trong bản xem trước.</td></tr>
           </tbody>
@@ -243,9 +243,9 @@
       <div v-if="decisions.length" class="rn-decisions" data-testid="rn-decisions-log">
         <h3>Nhật ký quyết định &amp; áp dụng</h3>
         <ol>
-          <li v-for="(ev, idx) in decisions" :key="idx">
-            <strong>{{ ev.action || ev.decision }}</strong> · {{ ev.actorName || ev.actor }} · {{ formatTime(ev.at) }}
-            <span v-if="ev.decisionNote || ev.reason"> - {{ ev.decisionNote || ev.reason }}</span>
+          <li v-for="(ev, idx) in decisions" :key="ev.id || idx">
+            <strong>{{ ev.decision || ev.action }}</strong> · {{ ev.actorName || ev.actor }} · {{ formatTime(ev.at) }}
+            <span v-if="ev.decisionNote || ev.note || ev.reason"> - {{ ev.decisionNote || ev.note || ev.reason }}</span>
           </li>
         </ol>
       </div>
@@ -314,7 +314,27 @@ export default {
     },
     totalRows() {
       if (!this.run) return 0
-      return this.run.total != null ? Number(this.run.total) : this.rows.length
+      if (this.run.totalRows != null) return Number(this.run.totalRows)
+      if (this.run.total != null) return Number(this.run.total)
+      if (this.run.summary && this.run.summary.totalCount != null) return Number(this.run.summary.totalCount)
+      return this.rows.length
+    },
+    summaryChangedCount() {
+      const s = this.run && this.run.summary
+      if (s && s.changedCount != null) return Number(s.changedCount)
+      if (s && s.changeCount != null) return Number(s.changeCount)
+      return this.rows.filter(r => r.action === 'renumber' || r.action === 'change').length
+    },
+    summaryReservedCount() {
+      const s = this.run && this.run.summary
+      if (s && s.reservedCount != null) return Number(s.reservedCount)
+      return this.reservedRows.length
+    },
+    summarySkippedCount() {
+      const s = this.run && this.run.summary
+      if (s && s.skippedCount != null) return Number(s.skippedCount)
+      if (s && s.skipCount != null) return Number(s.skipCount)
+      return this.skippedRows.length
     },
     runBlockers() {
       if (!this.run || !Array.isArray(this.run.blockers)) return []
@@ -323,10 +343,10 @@ export default {
     reservedNumbers() {
       if (!this.run) return []
       if (Array.isArray(this.run.reservedNumbers)) return this.run.reservedNumbers
-      return this.reservedRows.map(r => ({ number: r.oldNumber || r.number, reason: r.reservedReason || r.skipReason }))
+      return this.reservedRows.map(r => ({ number: r.oldNumber || r.number, reason: r.reason || r.reservedReason || r.skipReason }))
     },
-    reservedRows() { return this.rows.filter(r => r.action === 'reserve' || r.reserved) },
-    skippedRows() { return this.rows.filter(r => r.action === 'skip' || r.skipReason) },
+    reservedRows() { return this.rows.filter(r => r.action === 'reserve' || r.reserved === true) },
+    skippedRows() { return this.rows.filter(r => r.action === 'skip' || Boolean(r.skipReason)) },
     decisions() {
       if (!this.run) return []
       return Array.isArray(this.run.decisions) ? this.run.decisions : (Array.isArray(this.run.history) ? this.run.history : [])
@@ -354,6 +374,30 @@ export default {
       if (!item) return ''
       if (isRenumberExpired(item, this.now)) return RENUMBER_STATES.expired
       return RENUMBER_STATES[item.state] || item.state
+    },
+    lineSourceLabel(line) {
+      const parts = [line.series || line.kindCode, line.sourceLabel || line.sourceType || line.source].filter(Boolean)
+      return parts.length ? parts.join(' · ') : '-'
+    },
+    lineOldBook(line) {
+      if (line.oldBookNumber != null) return line.oldBookNumber
+      if (line.oldStt != null) return line.oldStt
+      return '-'
+    },
+    lineNewBook(line) {
+      if (line.newBookNumber != null) return line.newBookNumber
+      if (line.newStt != null) return line.newStt
+      return '-'
+    },
+    lineStatusReason(line) {
+      if (line.reason) return line.reason
+      if (line.skipReason) return line.skipReason
+      if (line.reservedReason) return line.reservedReason
+      if (line.reserved) return 'Giữ chỗ'
+      if (line.action === 'skip') return 'Bỏ qua'
+      if (line.action === 'blocked') return 'Bị chặn'
+      if (line.action === 'reserve') return 'Giữ chỗ'
+      return 'Đổi số'
     },
     remainingFor(item) {
       return renumberRemainingText(item, this.now)

@@ -88,12 +88,15 @@ describe('C4 VoucherRenumber component: 3 areas (Preview, Inbox, History)', () =
       reason: vm.reason,
       blockers: [],
       reservedNumbers: [{ number: 'PN26-009', reason: 'Bản nháp giữ số' }],
-      summary: { changedCount: 2, reservedCount: 1, skippedCount: 0 },
+      page: 1,
+      size: 30,
+      totalRows: 2,
+      restoreOfRunId: 'rn-01',
+      summary: { totalCount: 2, changedCount: 2, reservedCount: 1, skippedCount: 0, blockerCount: 0 },
       rows: [
-        { voucherId: 'v1', date: '2026-01-10', sourceLabel: 'PN (Nhập vật tư)', oldNumber: 'PN26-002', newNumber: 'PN26-001', oldBookNumber: 2, newBookNumber: 1, action: 'renumber' },
-        { voucherId: 'v2', date: '2026-01-12', sourceLabel: 'PN (Mua hàng)', oldNumber: 'PN26-003', newNumber: 'PN26-002', oldBookNumber: 3, newBookNumber: 2, action: 'renumber' }
-      ],
-      total: 2
+        { voucherId: 'v1', headerId: 'h1', sourceType: 'PN_WORK', series: 'PN', kindCode: 'PN', date: '2026-01-10', oldNumber: 'PN26-002', newNumber: 'PN26-001', oldBookNumber: 2, newBookNumber: 1, action: 'renumber', reserved: false },
+        { voucherId: 'v2', headerId: 'h2', sourceType: 'PN_PURCHASE', series: 'PN', kindCode: 'PN', date: '2026-01-12', oldNumber: 'PN26-003', newNumber: 'PN26-002', oldBookNumber: 3, newBookNumber: 2, action: 'renumber', reserved: false }
+      ]
     })
 
     await vm.doPreview()

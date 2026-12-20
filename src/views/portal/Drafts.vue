@@ -433,9 +433,21 @@
         </p>
         <label>Mã vật tư (giữ nguyên số 0 đầu)<input v-model.trim="quickItem.code" maxlength="50" required data-testid="quick-item-code"></label>
         <label>Tên vật tư<input v-model.trim="quickItem.name" maxlength="200" required data-testid="quick-item-name"></label>
-        <label>Nhóm vật tư<input v-model.trim="quickItem.groupId" maxlength="50" data-testid="quick-item-group"></label>
+        <label>Nhóm vật tư
+          <select v-if="itemGroups.length" v-model="quickItem.groupId" required data-testid="quick-item-group">
+            <option value="" disabled>Chọn nhóm vật tư</option>
+            <option v-for="g in itemGroups" :key="g.id || g.code" :value="g.id || g.code">{{ g.code ? g.code + ' - ' + g.name : g.name }}</option>
+          </select>
+          <input v-else v-model.trim="quickItem.groupId" maxlength="50" required data-testid="quick-item-group">
+        </label>
         <label>Đơn vị tính (ĐVT)<input v-model.trim="quickItem.uom" maxlength="30" required data-testid="quick-item-uom"></label>
-        <label>Tài khoản kho (cách nhau dấu phẩy)<input v-model.trim="quickItem.accountsText" placeholder="Ví dụ: 1561, 152" maxlength="100" data-testid="quick-item-accounts"></label>
+        <label>Tài khoản kho (bắt buộc)
+          <select v-model="quickItem.account" required data-testid="quick-item-account-select" @change="syncQuickAccount">
+            <option value="" disabled>Chọn tài khoản kho chính</option>
+            <option v-for="acc in stockAccountOptions" :key="acc" :value="acc">{{ acc }}</option>
+          </select>
+        </label>
+        <label>Các tài khoản kho được phép (cách nhau dấu phẩy)<input v-model.trim="quickItem.accountsText" placeholder="Ví dụ: 1561, 152" maxlength="100" required data-testid="quick-item-accounts"></label>
         <div class="tb-actions">
           <button type="button" class="tb-secondary" :disabled="quickItem.busy" @click="quickItem = null">Hủy</button>
           <button type="submit" class="tb-primary" :disabled="quickItem.busy" data-testid="quick-item-submit">Lưu và chọn</button>
@@ -471,7 +483,7 @@ import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
 import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
-import { quickCreateItem, normalizeItem, openingStatusText } from './item-warehouse'
+import { quickCreateItem, normalizeItem, openingStatusText, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
 import { fetchCostReference } from './stock-cost'
 import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
 import {
@@ -552,7 +564,8 @@ export default {
       previousValue: '',
       ALLOCATION_ROLES,
       allocationEditor: null,
-      quickItem: null
+      quickItem: null,
+      itemGroups: []
     }
   },
   computed: {
@@ -653,6 +666,14 @@ export default {
     },
     allocationIssues() {
       return this.data ? reconcileAllocations(this.data, this.scale, this.rateValue) : []
+    },
+    stockAccountOptions() {
+      const fromCatalog = (this.catalogs.accounts || [])
+        .filter(a => a && a.active !== false && /^15/.test(String(a.code || '')))
+        .map(a => String(a.code))
+      const set = new Set([...fromCatalog, ...DEFAULT_STOCK_ACCOUNTS])
+      if (this.quickItem && this.quickItem.account) set.add(String(this.quickItem.account))
+      return Array.from(set)
     },
     invoiceTabs() {
       return this.tabs.filter(tab => tab === 'invoiceIn' || tab === 'invoiceOut')
@@ -853,12 +874,15 @@ export default {
       moveEntryRow(this.data, fromIndex, toIndex)
       this.refreshAmounts()
     },
+    defaultAllocationRole(tab) {
+      return { invoiceIn: 'tax_deductible', invoiceOut: 'tax_output', assets: 'asset_cost', stockOut: 'cogs' }[tab] || 'goods'
+    },
     openAllocations(tab, row, rowIndex) {
       ensureLineId(row)
       this.data.entries.forEach(entry => { if (populated(entry)) ensureLineId(entry) })
       const current = Array.isArray(row.allocations) && row.allocations.length
         ? row.allocations.map(item => ({ ...item }))
-        : [{ entryId: '', role: tab === 'invoiceIn' ? 'deductible_tax' : tab === 'assets' ? 'asset' : 'goods', side: '', account: '', subjectId: '', currency: this.currencyCode, amount: '', baseAmount: '' }]
+        : [{ entryId: '', role: this.defaultAllocationRole(tab), side: '', account: '', subjectId: '', currency: this.currencyCode, amount: '', baseAmount: '' }]
       this.allocationEditor = { tab, row, rowIndex, list: current }
     },
     addAllocationRow() {
@@ -866,7 +890,7 @@ export default {
       const tab = this.allocationEditor.tab
       this.allocationEditor.list.push({
         entryId: '',
-        role: tab === 'invoiceIn' ? 'deductible_tax' : tab === 'assets' ? 'asset' : 'goods',
+        role: this.defaultAllocationRole(tab),
         side: '',
         account: '',
         subjectId: '',
@@ -1014,13 +1038,22 @@ export default {
         tab: this.tab,
         code: isCode ? String(initialTerm).trim() : '',
         name: isCode ? '' : String(initialTerm || '').trim(),
-        groupId: row.maNhom || '',
+        groupId: row.maNhom || (this.itemGroups[0] ? (this.itemGroups[0].id || this.itemGroups[0].code) : ''),
         uom: row.dvt || '',
+        account: defaultAcc,
         accountsText: defaultAcc,
         requestId: crypto.randomUUID(),
         busy: false,
         error: '',
         existing: null
+      }
+      if (!this.itemGroups.length) this.fetchCatalog('items', true)
+    },
+    syncQuickAccount() {
+      if (!this.quickItem || !this.quickItem.account) return
+      const current = String(this.quickItem.accountsText || '').split(/[,;\s]+/).map(s => s.trim()).filter(Boolean)
+      if (!current.includes(this.quickItem.account)) {
+        this.quickItem.accountsText = [this.quickItem.account, ...current].join(', ')
       }
     },
     quickCreateFromLookup(term) {
@@ -1090,7 +1123,7 @@ export default {
         const data = (e.response && e.response.data) || {}
         if (status === 409 && data.code === 'item_exists') {
           form.error = data.message || 'Mã vật tư đã tồn tại trong đơn vị.'
-          if (data.item || data.existing) form.existing = normalizeItem(data.item || data.existing)
+          if (data.existing || data.item) form.existing = normalizeItem(data.existing || data.item)
         } else if (status === 403) {
           form.error = data.message || 'Bạn không có quyền thêm mới vật tư vào danh mục.'
         } else {
@@ -1219,6 +1252,7 @@ export default {
       this.inFlight.clear()
       this.stock = { date: '', rows: null }
       this.costRefs = {}
+      this.itemGroups = []
       this.lookup = null
     },
     sameContext() {
@@ -1713,6 +1747,8 @@ export default {
         }
         delete payload.savedAt
         delete payload.year
+        payload.schemaVersion = 4
+        payload.supportsAllocations = true
         payload.currency = this.currencyCode
         if (this.foreign) payload.rate = this.rateValue
         else delete payload.rate
@@ -2132,6 +2168,7 @@ export default {
             if (lookup.term) params.q = String(lookup.term).trim()
             const r = await request.get('/portal/items', { params, localErrors: true, preserveEditor: true })
             if (lookup !== this.lookup || !this.sameContext()) return
+            if (Array.isArray(r && r.groups) && r.groups.length) this.itemGroups = r.groups
             const batch = Array.isArray(r) ? r : (r && (r.items || r.rows)) || []
             const mapped = batch.map(raw => {
               const norm = normalizeItem(raw)
@@ -2194,6 +2231,12 @@ export default {
               preserveEditor: true
             })
             const batch = Array.isArray(r) ? r : (r && (r.rows || r.items)) || []
+            if (source === 'items' && Array.isArray(r && r.groups) && r.groups.length) {
+              this.itemGroups = r.groups
+              if (this.quickItem && !this.quickItem.groupId && r.groups[0]) {
+                this.quickItem.groupId = r.groups[0].id || r.groups[0].code || ''
+              }
+            }
             items.push(...batch)
             total = r && r.total != null ? r.total : batch.length
             if (!batch.length) break

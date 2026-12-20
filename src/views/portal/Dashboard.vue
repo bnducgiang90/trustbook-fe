@@ -1,6 +1,10 @@
 <template>
   <main class="tb-page">
-    <header class="tb-heading tb-dashboard-heading"><div><h1>Tổng quan</h1><p v-if="scope.mst"><strong class="tb-mst">MST {{ scope.mst }}</strong> <span class="tb-period">Kỳ {{ dayRange(scope.from, scope.to) }}</span></p></div><div class="tb-actions"><router-link class="tb-primary" to="/portal/drafts?new=1">Lập chứng từ</router-link><router-link class="tb-secondary" to="/portal/drafts">Tiếp tục bản nháp</router-link></div></header>
+    <header class="tb-heading tb-dashboard-heading"><div><h1>Tổng quan</h1><p v-if="scope.mst"><strong class="tb-mst">MST {{ scope.mst }}</strong> <span class="tb-period">Kỳ {{ dayRange(scope.from, scope.to) }}</span></p></div><div v-if="!isSampleView" class="tb-actions"><router-link class="tb-primary" to="/portal/drafts?new=1">Lập chứng từ</router-link><router-link class="tb-secondary" to="/portal/drafts">Tiếp tục bản nháp</router-link></div></header>
+    <p v-if="isSampleView" class="tb-notice" role="status" data-testid="dashboard-sample-banner">
+      <strong>Đang ở chế độ dữ liệu mẫu (chỉ xem/mô phỏng).</strong> Dữ liệu mẫu tách biệt hoàn toàn với đơn vị thật; mọi thao tác ghi vào sổ thật đã bị khóa.
+      <button type="button" class="tb-secondary" :disabled="sampleBusy" @click="toggleSample">Quay lại dữ liệu thật</button>
+    </p>
     <onboarding-checklist />
     <section v-if="trialStatus && trialStatus.trial" class="tb-panel" data-testid="dashboard-trial-card">
       <div class="tb-section">
@@ -20,11 +24,12 @@
         </div>
       </div>
       <div v-if="trialProgress" class="tb-stats">
-        <div class="tb-stat"><span>Mốc hoàn thành</span><strong>{{ trialDoneCount }}/5</strong></div>
-        <div class="tb-stat"><span>Phiếu ghi sổ</span><strong>{{ trialProgress.postedVouchers != null ? trialProgress.postedVouchers : 0 }}</strong></div>
-        <div class="tb-stat"><span>Báo cáo đã xem</span><strong>{{ trialProgress.reportsViewed != null ? trialProgress.reportsViewed : 0 }}</strong></div>
-        <div class="tb-stat"><span>Người đã mời</span><strong>{{ trialProgress.invitedUsers != null ? trialProgress.invitedUsers : 0 }}</strong></div>
+        <div class="tb-stat"><span>Mốc hoàn thành</span><strong>{{ trialDoneCount }}/{{ trialTotalCount }}</strong></div>
+        <div class="tb-stat"><span>Phiếu ghi sổ</span><strong>{{ trialVouchersPosted }}</strong></div>
+        <div class="tb-stat"><span>Báo cáo đã xem</span><strong>{{ trialViewedReports }}</strong></div>
+        <div class="tb-stat"><span>Người đã mời</span><strong>{{ trialInvitedPeople }}</strong></div>
       </div>
+      <p v-if="trialProgress && trialProgress.nextStep" class="tb-help" data-testid="dashboard-trial-next-step">Bước tiếp theo: <strong>{{ trialProgress.nextStep }}</strong></p>
       <p v-if="sampleError" class="tb-notice" role="alert">{{ sampleError }}</p>
     </section>
     <p v-if="error" role="alert" class="tb-notice">Không tải được tổng quan. {{ errorMessage }} <button @click="load">Thử lại</button></p>
@@ -71,17 +76,35 @@ export default {
         ['supplier_credit', 'Dư Có NCC theo danh mục (VND)', '/dm-doi-tac?role=supplier'], ['stock_opening', 'Giá trị tồn đầu năm (VND)', '/portal/items']] }
   },
   computed: {
+    isSampleView() { return Boolean(this.sampleContext || (this.scope && this.scope.isSample)) },
     trialBanner() { return expiryBanner(this.trialStatus) },
     trialPhaseValue() { return trialPhase(this.trialStatus) },
     trialPhaseLabel() {
       return { active: 'Đang dùng thử', readonly: 'Chỉ đọc sau hết hạn', archived: 'Đã lưu trữ' }[this.trialPhaseValue] || 'Đang dùng thử'
     },
+    trialTotalCount() {
+      return (this.trialProgress && this.trialProgress.milestonesTotal) || (this.trialBanner && this.trialBanner.milestonesTotal) || 5
+    },
     trialDoneCount() {
       if (this.trialProgress) {
+        if (typeof this.trialProgress.milestones === 'number') return this.trialProgress.milestones
+        if (Array.isArray(this.trialProgress.items)) return this.trialProgress.items.filter(m => m && m.done).length
         if (Array.isArray(this.trialProgress.milestones)) return this.trialProgress.milestones.filter(m => m && m.done).length
         if (this.trialProgress.completed != null) return Number(this.trialProgress.completed)
       }
       return this.trialBanner ? this.trialBanner.milestonesDone : 0
+    },
+    trialVouchersPosted() {
+      const p = this.trialProgress || {}
+      return p.vouchersPosted != null ? p.vouchersPosted : (p.postedVouchers != null ? p.postedVouchers : 0)
+    },
+    trialViewedReports() {
+      const p = this.trialProgress || {}
+      return p.viewedReports != null ? p.viewedReports : (p.reportsViewed != null ? p.reportsViewed : 0)
+    },
+    trialInvitedPeople() {
+      const p = this.trialProgress || {}
+      return p.invitedPeople != null ? p.invitedPeople : (p.invitedUsers != null ? p.invitedUsers : 0)
     },
     shortcuts() {
       const lists = {

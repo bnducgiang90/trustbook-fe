@@ -57,6 +57,7 @@ describe('C2 Drafts Quick-Create Item & stockOut openingKnown (WH03, WH04, WH05)
       if (path === '/dm/accounts') return { items: [] }
       if (path === '/portal/payment_methods') return { rows: [] }
       if (path === '/portal/access/units') return [{ mst: '0101', name: 'Công ty A' }]
+      if (path === '/portal/items') return { items: [], groups: [{ id: 'grp-hh', code: 'HH', name: 'Hàng hóa' }], total: 0 }
       if (path === '/portal/inventory') {
         return {
           rows: [
@@ -121,14 +122,15 @@ describe('C2 Drafts Quick-Create Item & stockOut openingKnown (WH03, WH04, WH05)
     const qtyCol = vm.fields.findIndex(f => f[0] === 'soLuong')
     expect(focusSpy).toHaveBeenCalledWith(0, qtyCol)
 
-    // 409 item_exists offers existing item
+    // 409 item_exists reads canonical err.response.data.existing (QA-16)
     vm.openQuickItem(vm.data.stockIn[0], 0, '008')
     vm.quickItem.name = 'Trùng mã'
+    vm.quickItem.groupId = 'grp-hh'
     vm.quickItem.uom = 'cái'
     request.post.mockRejectedValueOnce({
       response: {
         status: 409,
-        data: { code: 'item_exists', message: 'Mã 008 đã tồn tại', item: { id: 'i8', code: '008', name: 'Có sẵn', uom: 'kg', accounts: ['152'] }}
+        data: { code: 'item_exists', message: 'Mã 008 đã tồn tại', existing: { id: 'i8', code: '008', name: 'Có sẵn', groupId: 'grp-hh', uom: 'kg', accounts: ['152'] }}
       }
     })
     await vm.submitQuickItem()
@@ -140,6 +142,7 @@ describe('C2 Drafts Quick-Create Item & stockOut openingKnown (WH03, WH04, WH05)
     // Stale context response discarded (WH04)
     vm.openQuickItem(vm.data.stockIn[0], 0, '009')
     vm.quickItem.name = 'Đổi MST giữa chừng'
+    vm.quickItem.groupId = 'grp-hh'
     vm.quickItem.uom = 'cái'
     request.post.mockImplementationOnce(async() => {
       voucherContext.mockReturnValue({ owner: 'u1', mst: '0202', year: '2026' })
@@ -274,6 +277,8 @@ describe('C2 Purchases non-deductible VAT (WH06, G3-G7, C1-C6)', () => {
     const [cmd] = wrapper.emitted('command')[0]
     expect(cmd.draft.nonDeductible).toBe(true)
     expect(cmd.draft.khongKhauTru).toBe(true)
+    // QA-03: nonDeductible also attached to every line
+    expect(cmd.draft.lines[0].nonDeductible).toBe(true)
     expect(cmd.draft.lines[0].nonDeductibleTax).toBe('100000')
     wrapper.destroy()
   })

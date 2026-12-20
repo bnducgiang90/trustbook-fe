@@ -63,8 +63,13 @@
         </div>
       </section>
       <section v-if="space.trial && trialProgress" class="svc-invite" data-testid="trial-progress-card">
-        <h2>Tiến độ dùng thử ({{ trialMilestonesDone }}/5 mốc)</h2>
+        <h2>Tiến độ dùng thử ({{ trialMilestonesDone }}/{{ trialProgress.milestonesTotal || 5 }} mốc)</h2>
         <p v-if="trialProgress.nextStep">Bước tiếp theo: <strong>{{ trialProgress.nextStep }}</strong></p>
+        <ul v-if="Array.isArray(trialProgress.items) && trialProgress.items.length" data-testid="trial-milestone-items">
+          <li v-for="item in trialProgress.items" :key="item.key">
+            <strong>{{ item.done ? '[Xong]' : '[Chưa]' }}</strong> {{ item.label }}
+          </li>
+        </ul>
         <details>
           <summary>7 mốc thông báo dùng thử trong ứng dụng</summary>
           <ul>
@@ -150,6 +155,7 @@ import {
   findBlockingOrder,
   isPaidPendingActivation,
   parseTrialError,
+  trialPhase,
   requestTrialExtension,
   changeTrialPlan,
   fetchTrialProgress
@@ -236,9 +242,12 @@ export default {
     openOrder() { return this.details && findBlockingOrder(this.details.orders) },
     pendingActivationOrder() { return this.openOrder && isPaidPendingActivation(this.openOrder) ? this.openOrder : null },
     activeTrialInfo() { return (this.details && (this.details.trialInfo || this.details.trial_info)) || (this.space && (this.space.trialInfo || this.space.trial_info)) || null },
+    isTrialArchived() { return Boolean(this.space && this.space.trial && trialPhase({ ...this.space, trialInfo: this.activeTrialInfo }) === 'archived') },
     trialMilestonesDone() {
       const p = this.trialProgress
       if (!p) return 0
+      if (typeof p.milestones === 'number') return p.milestones
+      if (Array.isArray(p.items)) return p.items.filter(m => m && m.done).length
       if (Array.isArray(p.milestones)) return p.milestones.filter(m => m && m.done).length
       return Number(p.completed || 0)
     },
@@ -259,7 +268,8 @@ export default {
     months() { this.consent = false },
     // A link to another workspace or order while this page is open (mail link in the same tab, notice bell).
     '$route.query.workspace'(id) { if (id && id !== this.selected) this.pickSpace(id) },
-    '$route.query.order'(id) { if (id && this.details) this.goOrder(id) }
+    '$route.query.order'(id) { if (id && this.details) this.goOrder(id) },
+    '$route.query.buy'(val) { if (val === '1' && this.details && this.canBill && !this.openOrder && !this.isTrialArchived) this.openCheckout() }
   },
   created() { this.reload(); this.fitDrawer(); window.addEventListener('resize', this.fitDrawer) },
   beforeDestroy() { window.removeEventListener('resize', this.fitDrawer) },
@@ -341,6 +351,10 @@ export default {
       this.trialProgress = progress
       const order = this.$route.query.order
       if (order && this.details.orders.some(o => o.id === order)) this.$nextTick(() => this.goOrder(order))
+      else if (this.$route.query.buy === '1' && this.canBill && !this.openOrder && !this.isTrialArchived) {
+        this.checkoutOpen = true
+        this.setTab('orders')
+      }
       if (this.space.plan) this.plan = this.space.plan
       this.mode = this.modes[0]?.mode || ''
       this.draftVersion = 0
@@ -404,7 +418,7 @@ export default {
         this.trialActionRequestId = requestId
         const res = await requestTrialExtension(this.selected, { version: info.version || 0, requestId })
         this.trialActionRequestId = ''
-        if (res && (res.status === 'pending' || res.pending || res.requestId || res.id)) {
+        if (res && res.state === 'pending' && !res.extended) {
           this.trialExtensionNotice = 'Yêu cầu gia hạn dùng thử đang chờ bộ phận vận hành duyệt (mã yêu cầu: ' + (res.id || res.requestId) + ').'
           this.$message.success(this.trialExtensionNotice)
         } else {

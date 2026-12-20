@@ -25,9 +25,11 @@ export function expiryBanner(status, now = Date.now()) {
     const info = status.trialInfo || status.trial_info || {}
     const endsIso = status.ends || info.endsAt
     const ends = endsIso ? Date.parse(endsIso) : NaN
-    const daysLeft = info.daysLeft != null
-      ? Number(info.daysLeft)
-      : (!Number.isNaN(ends) ? Math.ceil((ends - now) / day) : 0)
+    const daysLeft = info.daysRemaining != null
+      ? Number(info.daysRemaining)
+      : info.daysLeft != null
+        ? Number(info.daysLeft)
+        : (!Number.isNaN(ends) ? Math.ceil((ends - now) / day) : 0)
     const archiveIso = info.archiveAt || (!Number.isNaN(ends) ? new Date(ends + (status.exportDays || 30) * day).toISOString() : null)
     const exportUntil = archiveIso ? Date.parse(archiveIso) : (!Number.isNaN(ends) ? ends + 30 * day : NaN)
     const rawState = String(info.state || '').toLowerCase()
@@ -36,9 +38,14 @@ export function expiryBanner(status, now = Date.now()) {
       : (rawState === 'readonly' || rawState === 'read_only' || rawState === 'expired' || rawState === 'e' || daysLeft <= 0)
         ? 'readonly'
         : 'active'
-    const milestonesDone = info.milestonesDone != null
-      ? Number(info.milestonesDone)
-      : (Array.isArray(info.milestones) ? info.milestones.filter(m => m && m.done).length : (info.milestones && info.milestones.completed != null ? Number(info.milestones.completed) : 0))
+    const milestonesDone = typeof info.milestones === 'number'
+      ? info.milestones
+      : info.milestonesDone != null
+        ? Number(info.milestonesDone)
+        : Array.isArray(info.milestones)
+          ? info.milestones.filter(m => m && m.done).length
+          : (info.milestones && info.milestones.completed != null ? Number(info.milestones.completed) : 0)
+    const milestonesTotal = info.milestonesTotal != null ? Number(info.milestonesTotal) : 5
     const canWrite = typeof info.canWrite === 'boolean' ? info.canWrite : phase === 'active'
     const canExport = typeof info.canExport === 'boolean' ? info.canExport : phase !== 'archived'
     return {
@@ -52,7 +59,7 @@ export function expiryBanner(status, now = Date.now()) {
       canWrite,
       canExport,
       milestonesDone,
-      milestonesTotal: 5
+      milestonesTotal
     }
   }
   if (!status.ends) return null

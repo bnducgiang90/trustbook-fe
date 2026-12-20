@@ -31,7 +31,7 @@
         <p v-if="!sameBuyer" class="svc-hint">Bỏ chọn khi một bên khác trả tiền và nhận hóa đơn, ví dụ đại lý mua hộ.</p>
       </fieldset>
       <fieldset>
-        <legend><span class="svc-step">{{ withUnit ? 3 : 2 }}</span> {{ withUnit && sameBuyer ? 'Liên hệ nhận hóa đơn' : 'Thông tin xuất hóa đơn' }}</legend>
+        <legend><span class="svc-step">{{ withUnit ? 3 : 2 }}</span> {{ withUnit && sameBuyer ? 'Liên hệ nhận hóa đơn' : (signup && plan === 'Partner' ? 'Thông tin đơn vị đại lý thuế chính (không phải sổ khách hàng)' : 'Thông tin xuất hóa đơn') }}</legend>
         <template v-if="!(withUnit && sameBuyer)">
           <div class="svc-kinds" role="radiogroup" aria-label="Loại bên mua">
             <label v-for="k in kinds" :key="k.value"><input v-model="buyerKind" type="radio" name="svc-kind" :value="k.value" required> {{ k.label }}</label>
@@ -180,6 +180,7 @@ export default {
         payload.taxCode = this.taxCode
         payload.buyer = this.buyer
         payload.address = this.address
+        payload.unit = { taxCode: this.taxCode, mst: this.taxCode, name: this.buyer, address: this.address }
       }
       this.$emit('trial', payload)
     },

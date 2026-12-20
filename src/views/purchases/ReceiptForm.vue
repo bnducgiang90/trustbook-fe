@@ -301,7 +301,7 @@ export default {
         lines: [this.blank()]
       }
     if (form.nonDeductible === undefined) {
-      form.nonDeductible = Boolean(form.khongKhauTru)
+      form.nonDeductible = Boolean(form.khongKhauTru || (form.lines || []).some(l => l.nonDeductible))
     }
     form.lines.forEach((l) => {
       const id = l.lineId || l.key || this.key()
@@ -445,6 +445,7 @@ export default {
     },
     save() {
       const allocated = this.allocatedNonDeductibleByLine
+      const nonDeductible = Boolean(this.form.nonDeductible)
       const lines = this.form.lines.map(
         ({ lineId, key, allocations, sku, warehouse, group, account, qty, price, vat }) => {
           const id = lineId || key
@@ -456,7 +457,8 @@ export default {
             account,
             qty,
             price,
-            vat
+            vat,
+            nonDeductible
           }
           if (allocated.has(String(id))) out.nonDeductibleTax = allocated.get(String(id))
           if (Array.isArray(allocations) && allocations.length) out.allocations = allocations
@@ -467,8 +469,8 @@ export default {
         action: 'SAVE',
         draft: {
           ...this.form,
-          nonDeductible: Boolean(this.form.nonDeductible),
-          khongKhauTru: Boolean(this.form.nonDeductible),
+          nonDeductible,
+          khongKhauTru: nonDeductible,
           lines
         }
       })

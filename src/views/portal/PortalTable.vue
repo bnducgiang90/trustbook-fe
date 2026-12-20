@@ -92,8 +92,8 @@ export default {
     actions() { return (this.spec.actions || []).filter(action => !delegatedUnit() || action[1].startsWith('/portal/') || this.view === 'documents') },
     fields() {
       const base = this.spec.columns.split(' ')
-      if (this.view === 'inventory' && this.rows.some(r => r.closing_amount != null || r.unit_cost != null || r.cost_status != null)) {
-        return [...base, 'closing_amount', 'unit_cost', 'cost_status']
+      if (this.view === 'inventory' && this.rows.some(r => r.opening_amount != null || r.incoming_amount != null || r.outgoing_amount != null || r.closing_amount != null || r.unit_cost != null || r.cost_status != null || r.provisional != null)) {
+        return [...base, 'opening_amount', 'incoming_amount', 'outgoing_amount', 'closing_amount', 'unit_cost', 'cost_status']
       }
       return base
     },

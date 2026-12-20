@@ -14,7 +14,8 @@ export function newDraft(kind, year, date = localDate(defaultDate(year))) {
     title: '',
     date,
     details: {
-      schemaVersion: 3,
+      schemaVersion: 4,
+      supportsAllocations: true,
       kind,
       year: String(year),
       currency: 'VND',
@@ -68,7 +69,8 @@ export function storedDraft(editor, year) {
   if (data.header.soTaiKhoan) data.header.luuTaiKhoan = data.header.luuTaiKhoan === 'true' ? 'true' : 'false'
   else delete data.header.luuTaiKhoan
   data.partner = data.header.tenDonVi || ''
-  data.schemaVersion = 3
+  data.schemaVersion = 4
+  data.supportsAllocations = true
   // The server numbers a draft at save time only when the client names the kind (SPEC 4.2).
   const kind = kindByKey(data.kindKey) || kindByName(data.kind)
   if (kind) data.kindKey = kind.kind

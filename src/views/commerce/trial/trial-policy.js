@@ -27,6 +27,7 @@ export const TRIAL_IN_APP_MILESTONES = Object.freeze([
 ])
 
 export const TRIAL_ERROR_MESSAGES = Object.freeze({
+  sample_read_only: 'Đang ở chế độ dữ liệu mẫu (chỉ xem/mô phỏng), không thể ghi vào sổ thật. Quay lại dữ liệu thật để hạch toán.',
   trial_read_only: 'Không gian dùng thử đã hết hạn ghi dữ liệu (chế độ chỉ đọc). Bạn vẫn xem, xuất dữ liệu có dấu Bản dùng thử hoặc mua gói để ghi sổ tiếp.',
   trial_expired: 'Hành động dùng thử không thể thực hiện vì đã quá thời hạn dùng thử hoặc đã chuyển lưu trữ.',
   trial_already_used: 'Mã số thuế hoặc tài khoản đã dùng hết lượt dùng thử cho gói này. Bạn có thể mua gói để sử dụng tiếp.',
@@ -78,13 +79,19 @@ export function parseTrialError(err, fallback = 'Không thể thực hiện thao
   const data = (err && err.response && err.response.data) || {}
   const code = data.code || ''
   const dimensions = []
-  const rawDims = data.dimensions || data.exceeded || data.limits || null
+  const rawDims = (Array.isArray(data.issues) && data.issues.length ? data.issues : null) ||
+    data.dimensions || data.exceeded || data.limits || null
   const labels = { units: 'Đơn vị', clients: 'Khách hàng', seats: 'Người dùng' }
   if (Array.isArray(rawDims)) {
     for (const d of rawDims) {
       if (!d) continue
-      const name = labels[d.dimension || d.key] || d.label || d.dimension || d.key
-      dimensions.push(name + ': đang dùng ' + d.used + ' / hạn mức ' + d.limit)
+      const key = d.dimension || d.key
+      if (key && d.used != null && d.limit != null) {
+        const name = labels[key] || d.label || key
+        dimensions.push(name + ': đang dùng ' + d.used + ' / hạn mức ' + d.limit)
+      } else if (d.message) {
+        dimensions.push(d.message)
+      }
     }
   } else if (rawDims && typeof rawDims === 'object') {
     for (const key of ['units', 'clients', 'seats']) {

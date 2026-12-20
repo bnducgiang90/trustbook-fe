@@ -59,9 +59,9 @@
       </div>
 
       <div v-if="summary" class="tb-stats sc-summary">
-        <div class="tb-stat"><span>Số dòng tính giá</span><strong>{{ summary.lineCount != null ? summary.lineCount : totalRows }}</strong></div>
-        <div class="tb-stat"><span>Tổng giá trị xuất (VND)</span><strong>{{ money(summary.totalOutAmount) }}</strong></div>
-        <div class="tb-stat"><span>Chênh lệch so lần trước (VND)</span><strong>{{ money(summary.totalDiffAmount) }}</strong></div>
+        <div class="tb-stat"><span>Số phạm vi tính giá</span><strong>{{ summary.scopeCount != null ? summary.scopeCount : (summary.lineCount != null ? summary.lineCount : totalRows) }}</strong></div>
+        <div class="tb-stat"><span>Phát sinh / Bút toán</span><strong>{{ summary.movementCount != null ? summary.movementCount : movements.length }} / {{ summary.postingCount != null ? summary.postingCount : postings.length }}</strong></div>
+        <div class="tb-stat"><span>Chênh lệch so lần trước (VND)</span><strong>{{ money(summary.totalDiffAmount != null ? summary.totalDiffAmount : summary.totalDelta) }}</strong></div>
         <div class="tb-stat"><span>Dòng giá tạm</span><strong>{{ summary.provisionalCount != null ? summary.provisionalCount : provisionalRowsCount }}</strong></div>
       </div>
 
@@ -123,16 +123,16 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(m, idx) in movements" :key="m.id || idx">
-              <td>{{ m.date }}</td>
-              <td>{{ m.voucherNumber || m.voucherId }} #{{ m.lineId || m.line }}</td>
-              <td>{{ m.direction || m.type }}</td>
+            <tr v-for="(m, idx) in movements" :key="m.movementId || m.id || idx">
+              <td>{{ m.date || '-' }}</td>
+              <td>{{ m.voucherNumber || m.voucherId || '-' }}<template v-if="m.lineId || m.line"> #{{ m.lineId || m.line }}</template></td>
+              <td>{{ m.direction || m.type || '-' }}</td>
               <td>{{ m.warehouse }}</td>
               <td>{{ m.itemCode || m.itemId }}</td>
               <td>{{ m.account }}</td>
               <td class="numeric">{{ qty(m.qty) }}</td>
               <td class="numeric">{{ m.unitCost == null ? 'Chưa xác định' : money(m.unitCost) }}</td>
-              <td class="numeric">{{ m.amount == null ? '-' : money(m.amount) }}</td>
+              <td class="numeric">{{ (m.amount != null ? m.amount : m.computedAmount) == null ? '-' : money(m.amount != null ? m.amount : m.computedAmount) }}</td>
               <td><status-text :text="rowStatusLabel(m)" /></td>
             </tr>
             <tr v-if="!movements.length"><td colspan="10" class="tb-help">Chưa có chi tiết phát sinh trên trang này.</td></tr>
@@ -145,25 +145,27 @@
           <thead>
             <tr>
               <th>Ngày</th>
+              <th>Chứng từ</th>
               <th>TK Nợ</th>
               <th>TK Có</th>
-              <th>Kho / Vật tư</th>
               <th class="numeric">Giá trị mới</th>
               <th class="numeric">Đã hạch toán</th>
               <th class="numeric">Chênh lệch ghi bổ sung</th>
+              <th>Diễn giải</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(p, idx) in postings" :key="p.id || idx">
-              <td>{{ p.date }}</td>
-              <td>{{ p.debit }}</td>
-              <td>{{ p.credit }}</td>
-              <td>{{ p.warehouse }} / {{ p.itemCode || p.itemId }}</td>
+              <td>{{ p.date || '-' }}</td>
+              <td>{{ p.voucherNumber || p.voucherId || (p.warehouse ? p.warehouse + ' / ' + (p.itemCode || p.itemId) : '-') }}</td>
+              <td>{{ p.debit || p.debitAccount || '-' }}</td>
+              <td>{{ p.credit || p.creditAccount || '-' }}</td>
               <td class="numeric">{{ money(p.amount) }}</td>
               <td class="numeric">{{ money(p.postedAmount) }}</td>
               <td class="numeric">{{ money(p.deltaAmount != null ? p.deltaAmount : p.diffAmount) }}</td>
+              <td>{{ p.description || '-' }}</td>
             </tr>
-            <tr v-if="!postings.length"><td colspan="7" class="tb-help">Không có bút toán chênh lệch cần ghi sổ.</td></tr>
+            <tr v-if="!postings.length"><td colspan="8" class="tb-help">Không có bút toán chênh lệch cần ghi sổ.</td></tr>
           </tbody>
         </table>
       </div>
@@ -237,7 +239,9 @@ export default {
     },
     totalRows() {
       if (!this.run) return 0
+      if (this.run.totalRows != null) return Number(this.run.totalRows)
       if (this.run.total != null) return Number(this.run.total)
+      if (this.run.summary && this.run.summary.scopeCount != null) return Number(this.run.summary.scopeCount)
       if (this.run.summary && this.run.summary.lineCount != null) return Number(this.run.summary.lineCount)
       return this.rows.length
     },

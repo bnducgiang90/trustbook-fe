@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils'
 import {
+  ALLOCATION_ROLES,
   allocateLargestRemainder,
   moveEntryRow,
   splitSourceLine,
@@ -167,6 +168,14 @@ describe('Multi-target allocations: reorder, split, merge, reconcile (CT02, CT08
     // Orphan allocation
     data.stockIn.push({ lineId: 's3', key: 's3', thanhTien: '50', allocations: [{ entryId: 'missing-id', role: 'goods', amount: '50' }] })
     expect(reconcileAllocations(data, 0).some(i => i.code === 'orphan_allocation')).toBe(true)
+
+    // QA-06: canonical 11 roles only; legacy invalid role rejected
+    expect(ALLOCATION_ROLES.map(r => r.value)).toEqual([
+      'goods', 'tax_deductible', 'tax_non_deductible', 'tax_allocated', 'tax_output',
+      'fee', 'payment', 'cogs', 'asset_cost', 'asset_decrease', 'asset_depreciation'
+    ])
+    data.invoiceIn.push({ lineId: 'i3', key: 'i3', tienThue: '10', allocations: [{ entryId: 'e1', role: 'deductible_tax', amount: '10' }] })
+    expect(reconcileAllocations(data, 0).some(i => i.code === 'invalid_allocation_role')).toBe(true)
   })
 })
 
@@ -258,7 +267,15 @@ describe('P03 Reopen approved vouchers in VoucherReviews and ReceiptForm', () =>
       may_review: true,
       signing_required: true,
       body: JSON.stringify({ entries: [{ debit: '1561', credit: '111', amount: '1000', memo: 'Mua' }] }),
-      history: JSON.stringify([])
+      history: JSON.stringify([{
+        action: 'reopen',
+        reopenedBy: 'approver2',
+        reopenedAt: '2026-03-06T08:00:00Z',
+        priorVersion: 2,
+        priorApprovedBy: 'approver1',
+        priorSignedBy: 'signer1',
+        reason: 'Mở lại lần trước'
+      }])
     }
     request.get.mockResolvedValue([reviewRow])
     request.post.mockResolvedValue({ id: 'rev-1', state: 'returned', version: 4, voucher_number: 'PC26-001', requiresSignature: true })
@@ -272,6 +289,10 @@ describe('P03 Reopen approved vouchers in VoucherReviews and ReceiptForm', () =>
     await flush()
 
     expect(wrapper.find('[data-testid="reopen-open"]').exists()).toBe(true)
+    // QA-17: renders canonical priorVersion / priorApprovedBy / priorSignedBy reopen history
+    expect(wrapper.find('[data-testid="reopen-prior-info"]').text()).toContain('v2')
+    expect(wrapper.find('[data-testid="reopen-prior-info"]').text()).toContain('approver1')
+    expect(wrapper.find('[data-testid="reopen-prior-info"]').text()).toContain('signer1')
     wrapper.find('[data-testid="reopen-open"]').trigger('click')
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="reopen-warning"]').text()).toContain('ký mới đúng phiên bản')

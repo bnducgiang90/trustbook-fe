@@ -13,7 +13,7 @@
         Chúng tôi xác nhận {{ company.sla || 'trong giờ làm việc' }}. Giờ làm việc {{ company.hours }}. Ngoài giờ, đơn được xử lý vào đầu giờ làm việc kế tiếp.</p>
       <p>Đơn không tự hết hạn trong lúc chờ xác nhận.</p>
     </div>
-    <div class="svc-pay__grid">
+    <div v-if="!pendingActivation" class="svc-pay__grid" data-testid="pending-payment-qr-grid">
       <figure class="svc-pay__qr">
         <img v-if="qrUrl" :src="qrUrl" :alt="'Mã QR chuyển khoản đơn ' + order.transfer_code" width="220" height="220">
         <p v-else class="svc-pay__noqr">{{ qrNote }}</p>
@@ -83,6 +83,10 @@ export default {
     money, time,
     // The image needs the sign-in token, so it is fetched and shown from memory.
     async loadQr() {
+      if (this.pendingActivation) {
+        this.qrUrl = ''
+        return
+      }
       try {
         const blob = await request.get(this.qrPath, { localErrors: true, responseType: 'blob' })
         if (this.qrUrl) URL.revokeObjectURL(this.qrUrl)

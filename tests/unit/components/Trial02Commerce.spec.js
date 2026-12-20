@@ -25,6 +25,8 @@ import PlanStatus from '@/views/commerce/service/PlanStatus.vue'
 import PendingPayment from '@/views/commerce/service/PendingPayment.vue'
 import OrderDetail from '@/views/commerce/service/OrderDetail.vue'
 import OpsConsole from '@/views/commerce/ops/OpsConsole.vue'
+import Service from '@/views/commerce/Service.vue'
+import Dashboard from '@/views/portal/Dashboard.vue'
 import PlanCard from '@/views/commerce/site/PlanCard.vue'
 import Share from '@/views/portal/Share.vue'
 import { registerWorkGuard, releaseWorkGuard } from '@/views/portal/voucher-session'
@@ -85,7 +87,13 @@ describe('Trial 02: 4-plan direct trial signup & CTAs (DT01, R3-18)', () => {
       termsVersion: 'T1',
       consent: true,
       requestId: 'trial-req-1',
-      taxCode: '0101234567'
+      taxCode: '0101234567',
+      unit: {
+        taxCode: '0101234567',
+        mst: '0101234567',
+        name: 'Đại lý Thuế Minh Đức',
+        address: 'Hà Nội'
+      }
     })
     wrapper.destroy()
   })
@@ -99,13 +107,13 @@ describe('Trial 02: SubscriptionBanner, PlanStatus, F-10/Q06, and 7 in-app miles
     expect(expiryBanner({ managed: true, trial: false, plan: 'Basic', ends: new Date(now + 16 * DAY).toISOString() }, now)).toBeNull()
     expect(expiryBanner({ managed: true, trial: false, plan: 'Basic', ends: new Date(now + 15 * DAY).toISOString() }, now)).toMatchObject({ tone: 'warn', daysLeft: 15 })
 
-    // Trial T (active): shows daysLeft + milestones/5
+    // Trial T (active): uses BE DB-clock daysRemaining and integer milestones (QA-11)
     const active = expiryBanner({
       managed: true,
       trial: true,
       plan: 'Basic',
-      ends: new Date(now + 10 * DAY).toISOString(),
-      trialInfo: { state: 'active', daysLeft: 10, milestonesDone: 3, canWrite: true, canExport: true }
+      ends: new Date(now + 1 * DAY).toISOString(),
+      trialInfo: { state: 'active', daysRemaining: 10, milestones: 3, milestonesTotal: 5, canWrite: true, canExport: true }
     }, now)
     expect(active).toMatchObject({ trial: true, phase: 'active', daysLeft: 10, milestonesDone: 3, milestonesTotal: 5, canWrite: true })
 
@@ -148,13 +156,15 @@ describe('Trial 02: SubscriptionBanner, PlanStatus, F-10/Q06, and 7 in-app miles
         space: { plan: 'Partner', trial: true, role: 'owner', ends: '2027-01-03T00:00:00Z' },
         trialInfo: {
           state: 'active',
-          daysLeft: 12,
+          daysRemaining: 12,
+          milestones: 2,
+          milestonesTotal: 5,
           canExtend: true,
           canChangePlan: true,
           limits: { units: null, clients: 10, seats: 10 },
           usage: { units: null, clients: 3, seats: 2 }
         },
-        progress: { completed: 2 },
+        progress: { milestones: 2, milestonesTotal: 5 },
         canBill: true,
         hasOpenOrder: false
       }
@@ -172,17 +182,18 @@ describe('Trial 02: SubscriptionBanner, PlanStatus, F-10/Q06, and 7 in-app miles
     expect(TRIAL_IN_APP_MILESTONES.map(m => m.key)).toEqual(['T+0', 'T+3', 'T+7', 'E-3', 'E-1', 'E+3', 'E+25'])
     expect(trialLimitSummary('Pro')).toBe('5 đơn vị, 20 người dùng')
 
+    // QA-11: reads canonical data.issues[] on 409 limit_exceeded
     const err = parseTrialError({
       response: {
         status: 409,
         data: {
           code: 'limit_exceeded',
           message: 'Vượt hạn mức gói đích',
-          dimensions: {
-            units: { used: 3, limit: 1 },
-            clients: { used: 12, limit: 10 },
-            seats: { used: 7, limit: 5 }
-          }
+          issues: [
+            { dimension: 'units', used: 3, limit: 1 },
+            { dimension: 'clients', used: 12, limit: 10 },
+            { dimension: 'seats', used: 7, limit: 5 }
+          ]
         }
       }
     })
@@ -191,8 +202,59 @@ describe('Trial 02: SubscriptionBanner, PlanStatus, F-10/Q06, and 7 in-app miles
       'Khách hàng: đang dùng 12 / hạn mức 10',
       'Người dùng: đang dùng 7 / hạn mức 5'
     ])
+    expect(parseTrialError({ response: { status: 403, data: { code: 'sample_read_only' }}}).message).toContain('chỉ xem/mô phỏng')
     expect(parseTrialError({ response: { status: 403, data: { code: 'trial_read_only' }}}).message).toContain('chỉ đọc')
     expect(parseTrialError({ response: { status: 409, data: { code: 'trial_expired' }}}).message).toContain('thời hạn')
+  })
+
+  test('QA-11 & QA-18: Service.extendTrial distinguishes auto-approved vs pending, and ?buy=1 auto-opens checkout', async() => {
+    global.crypto = { randomUUID: () => 'ext-req-99' }
+    const ctx = {
+      busy: false,
+      error: '',
+      selected: 'w1',
+      activeTrialInfo: { version: 2 },
+      trialActionRequestId: '',
+      trialExtensionNotice: '',
+      $message: { success: jest.fn() },
+      load: jest.fn(async() => {}),
+      run: Service.methods.run
+    }
+    // Auto-approved (state:'approved', extended:true) even though requestId is echoed back
+    request.post.mockResolvedValueOnce({ id: 'ext-1', requestId: 'ext-req-99', state: 'approved', extended: true, version: 3 })
+    await Service.methods.extendTrial.call(ctx)
+    expect(ctx.trialExtensionNotice).toContain('tự động gia hạn')
+
+    // Pending Ops approval (state:'pending', extended:false)
+    request.post.mockResolvedValueOnce({ id: 'ext-2', requestId: 'ext-req-99', state: 'pending', extended: false, version: 2 })
+    await Service.methods.extendTrial.call(ctx)
+    expect(ctx.trialExtensionNotice).toContain('chờ bộ phận vận hành duyệt')
+
+    // QA-18: ?buy=1 auto-opens Checkout in Service.load()
+    request.get.mockImplementation(async url => {
+      if (url === '/commerce/workspaces/w1') return { orders: [], units: [], requests: [], trialInfo: { state: 'active', daysRemaining: 5, milestones: 2 }}
+      if (url === '/commerce/workspaces/w1/trial/progress') return { milestones: 2, milestonesTotal: 5, viewedReports: 1, invitedPeople: 0, vouchersPosted: 1, nextStep: 'Mời kế toán' }
+      return null
+    })
+    const svcLoadCtx = {
+      spaces: [{ id: 'w1', plan: 'Basic', trial: true, role: 'owner', ends: '2027-01-01T00:00:00Z' }],
+      selected: 'w1',
+      space: { id: 'w1', plan: 'Basic', trial: true, role: 'owner', ends: '2027-01-01T00:00:00Z' },
+      url: '/commerce/workspaces/w1',
+      details: null,
+      trialProgress: null,
+      modes: [{ mode: 'sme' }],
+      canBill: true,
+      openOrder: null,
+      isTrialArchived: false,
+      checkoutOpen: false,
+      setTab: jest.fn(),
+      $route: { query: { buy: '1' }},
+      $nextTick: jest.fn()
+    }
+    await Service.methods.load.call(svcLoadCtx, svcLoadCtx.spaces)
+    expect(svcLoadCtx.checkoutOpen).toBe(true)
+    expect(svcLoadCtx.setTab).toHaveBeenCalledWith('orders')
   })
 })
 
@@ -230,6 +292,9 @@ describe('Trial 02: P09 paid_pending_activation locks pay-again and shows lookup
       stubs: ['router-link', 'copy-button', 'pay-countdown', 'order-timeline', 'payment-faq']
     })
     expect(pending.find('[data-testid="pending-activation-lock"]').text()).toContain('Đã nhận tiền, đang kích hoạt')
+    // QA-18: hides QR/transfer grid and does not fetch qr.png?left=0
+    expect(pending.find('[data-testid="pending-payment-qr-grid"]').exists()).toBe(false)
+    expect(request.get).not.toHaveBeenCalledWith(expect.stringContaining('qr.png'), expect.anything())
     expect(pending.find('.svc-pay__actions').exists()).toBe(false)
     pending.destroy()
   })
@@ -297,14 +362,34 @@ describe('Trial 02: Sample workspace isolation & registerWorkGuard (DT04)', () =
 
     const allowGuard = jest.fn(() => true)
     registerWorkGuard(allowGuard)
-    request.post.mockResolvedValueOnce({ sampleId: 'smp-1', plan: 'Basic', expiresAt: new Date(Date.now() + 3600000).toISOString() })
+    request.post.mockResolvedValueOnce({ sampleId: 'smp-1', token: 'smp-tok-9', plan: 'Basic', expiresAt: new Date(Date.now() + 3600000).toISOString() })
 
     const entered = await switchSampleMode({ toSample: true, workspaceId: 'w1', clearCaches: cleared })
     expect(entered.switched).toBe(true)
     expect(cancelled).toHaveBeenCalledWith('context_switched')
     expect(cleared).toHaveBeenCalled()
     expect(request.post).toHaveBeenCalledWith('/commerce/workspaces/w1/trial/sample', { requestId: 'sample-req-1' }, { localErrors: true })
-    expect(getSampleContext()).toMatchObject({ workspaceId: 'w1', sampleId: 'smp-1', plan: 'Basic' })
+    expect(getSampleContext()).toMatchObject({ workspaceId: 'w1', sampleId: 'smp-1', token: 'smp-tok-9', plan: 'Basic' })
+
+    // QA-07 & QA-11: Dashboard reads canonical trial progress fields and hides write actions in sample mode
+    const dash = shallowMount(Dashboard, {
+      sync: false,
+      stubs: ['router-link', 'row-action', 'revenue-cost-chart', 'onboarding-checklist', 'el-table', 'el-table-column'],
+      directives: { loading: () => {} }
+    })
+    dash.setData({
+      scope: { mst: 'SAMPLE-01', isSample: true, from: '2026-01-01', to: '2026-03-31' },
+      trialStatus: { managed: true, trial: true, plan: 'Basic', workspace: 'w1', canBill: true, trialInfo: { state: 'active', daysRemaining: 11, milestones: 3 }},
+      trialProgress: { milestones: 3, milestonesTotal: 5, viewedReports: 4, invitedPeople: 2, vouchersPosted: 6, nextStep: 'Xem báo cáo tài chính' }
+    })
+    await dash.vm.$nextTick()
+    expect(dash.find('[data-testid="dashboard-sample-banner"]').exists()).toBe(true)
+    expect(dash.vm.trialDoneCount).toBe(3)
+    expect(dash.vm.trialViewedReports).toBe(4)
+    expect(dash.vm.trialInvitedPeople).toBe(2)
+    expect(dash.vm.trialVouchersPosted).toBe(6)
+    expect(dash.find('[data-testid="dashboard-trial-next-step"]').text()).toContain('Xem báo cáo tài chính')
+    dash.destroy()
 
     const left = await switchSampleMode({ toSample: false, clearCaches: cleared })
     expect(left).toEqual({ switched: true, mode: 'real', context: null })

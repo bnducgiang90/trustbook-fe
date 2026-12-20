@@ -61,7 +61,7 @@
           <div class="tb-actions"><button type="submit" class="tb-primary" :disabled="busy">Lưu hóa đơn</button><button type="button" class="tb-secondary" :disabled="busy" @click="invoice=null">Thôi</button></div>
         </form>
       </div>
-      <h3>Lịch sử</h3><ol><li v-for="(event,i) in detail.history" :key="i">{{ eventLabel(event) }} · {{ new Date(event.at).toLocaleString('vi-VN') }} · {{ event.actor }} {{ event.reason }}<small v-if="event.action === 'invoice'" class="review-line">{{ invoiceChange(event) }}</small><small v-if="event.action === 'reopen' && (event.previous_version != null || event.previous_signed_by || event.previous_approved_by)" class="review-line">Bản trước: v{{ event.previous_version }}<template v-if="event.previous_approved_by"> · duyệt {{ event.previous_approved_by }}</template><template v-if="event.previous_signed_by"> · ký {{ event.previous_signed_by }}</template></small></li></ol>
+      <h3>Lịch sử</h3><ol><li v-for="(event,i) in detail.history" :key="i">{{ eventLabel(event) }} · {{ new Date(event.reopenedAt || event.at).toLocaleString('vi-VN') }} · {{ event.reopenedBy || event.actor }} {{ event.reason }}<small v-if="event.action === 'invoice'" class="review-line">{{ invoiceChange(event) }}</small><small v-if="event.action === 'reopen' && hasPriorReopen(event)" class="review-line" data-testid="reopen-prior-info">Bản trước: v{{ priorVersionOf(event) }}<template v-if="priorApprovedByOf(event)"> · duyệt {{ priorApprovedByOf(event) }}</template><template v-if="priorSignedByOf(event)"> · ký {{ priorSignedByOf(event) }}</template></small></li></ol>
     </section>
   </main>
 </template>
@@ -214,6 +214,18 @@ export default {
     },
     eventLabel(event) {
       return event.action === 'invoice' && event.old && event.old.soHoaDon ? 'Sửa hóa đơn' : this.labels[event.action]
+    },
+    priorVersionOf(event) {
+      return event.priorVersion != null ? event.priorVersion : event.previous_version
+    },
+    priorApprovedByOf(event) {
+      return event.priorApprovedBy || event.previous_approved_by || ''
+    },
+    priorSignedByOf(event) {
+      return event.priorSignedBy || event.previous_signed_by || ''
+    },
+    hasPriorReopen(event) {
+      return this.priorVersionOf(event) != null || Boolean(this.priorApprovedByOf(event)) || Boolean(this.priorSignedByOf(event))
     },
     invoiceChange(event) {
       const text = value => [value.kyHieu && 'ký hiệu ' + value.kyHieu, 'số ' + value.soHoaDon, 'ngày ' + this.shortDate(value.ngayHoaDon)].filter(Boolean).join(', ')

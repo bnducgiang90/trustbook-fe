@@ -25,8 +25,10 @@ export const COST_ERROR_MESSAGES = Object.freeze({
   provisional_cost: 'Còn phát sinh dùng giá tạm do xuất âm hoặc thiếu giá nhập. Chưa thể áp dụng hoặc khóa kỳ khi còn giá tạm.',
   period_locked: 'Kỳ hoặc năm kế toán đã khóa, không thể thay đổi giá vốn trong kỳ đã chốt.',
   preview_stale: 'Bản xem trước đã quá hạn 15 phút hoặc dữ liệu nguồn vừa thay đổi. Bấm Xem trước lại để cập nhật.',
+  cost_recalc_required: 'Dữ liệu nhập xuất kho đã thay đổi sau lần tính giá gần nhất. Cần tính lại và đối soát giá vốn trước khi khóa kỳ.',
   cost_dirty: 'Dữ liệu nhập xuất kho đã thay đổi sau lần tính giá gần nhất. Cần tính lại và đối soát giá vốn trước khi khóa kỳ.',
   cost_unreconciled: 'Chênh lệch giữa sổ phụ, thẻ kho và sổ cái theo từng TK tồn chưa bằng 0.',
+  cost_run_failed: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.',
   cost_run_incomplete: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.'
 })
 

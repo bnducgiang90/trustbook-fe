@@ -96,14 +96,22 @@ export default {
       if (!this.space.trial || !this.info) return ''
       if (this.phase === 'archived') return 'Đã lưu trữ (khóa đọc và xuất)'
       if (this.phase === 'readonly') return 'Hết hạn dùng thử (chế độ chỉ đọc)'
-      const days = this.info.daysLeft != null ? this.info.daysLeft : Math.max(0, Math.ceil((Date.parse(this.space.ends) - Date.now()) / 86400000))
+      const days = this.info.daysRemaining != null
+        ? Number(this.info.daysRemaining)
+        : this.info.daysLeft != null
+          ? Number(this.info.daysLeft)
+          : Math.max(0, Math.ceil((Date.parse(this.space.ends) - Date.now()) / 86400000))
       return 'Đang dùng thử, còn ' + days + ' ngày'
     },
     trialProgressText() {
-      const p = this.progress || (this.info && this.info.milestones)
-      if (!p) return ''
-      if (Array.isArray(p)) return p.filter(m => m && m.done).length + '/5 mốc'
-      if (p.completed != null) return p.completed + '/5 mốc'
+      const p = this.progress != null ? this.progress : (this.info && this.info.milestones)
+      if (p == null) return ''
+      const total = (this.progress && this.progress.milestonesTotal) || (this.info && this.info.milestonesTotal) || 5
+      if (typeof p === 'number') return p + '/' + total + ' mốc'
+      if (typeof p.milestones === 'number') return p.milestones + '/' + total + ' mốc'
+      if (Array.isArray(p.items)) return p.items.filter(m => m && m.done).length + '/' + total + ' mốc'
+      if (Array.isArray(p)) return p.filter(m => m && m.done).length + '/' + total + ' mốc'
+      if (p.completed != null) return p.completed + '/' + total + ' mốc'
       return ''
     },
     trialNoteText() {

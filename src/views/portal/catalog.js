@@ -82,6 +82,9 @@ export function isNumericColumn(field) {
 export function displayValue(field, value) {
   if (value === null || value === undefined || value === '') return '-'
   if (field === 'deductible') return String(value) === 'false' ? 'Không' : 'Có'
+  if (field === 'cost_status') {
+    return { provisional: 'Giá tạm', official: 'Chính thức', posted: 'Đã ghi sổ', reference: 'Giá tham khảo' }[String(value)] || String(value)
+  }
   if (isNumericColumn(field)) {
     const [integer, decimal = ''] = String(value).split('.')
     const fraction = decimal.replace(/0+$/, '')

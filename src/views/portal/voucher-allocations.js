@@ -3,15 +3,22 @@
 import Big from 'big.js'
 import { parseAmount, lineAmount, populated, moneyText } from './voucher-fields'
 
+// Canonical 11 allocation roles shared with BE portal_v2.voucher_check (QA-06).
 export const ALLOCATION_ROLES = Object.freeze([
   { value: 'goods', label: 'Tiền hàng' },
-  { value: 'deductible_tax', label: 'Thuế khấu trừ' },
-  { value: 'allocated_tax', label: 'Thuế phân bổ / không khấu trừ' },
+  { value: 'tax_deductible', label: 'Thuế khấu trừ' },
+  { value: 'tax_non_deductible', label: 'Thuế không khấu trừ' },
+  { value: 'tax_allocated', label: 'Thuế phân bổ' },
+  { value: 'tax_output', label: 'Thuế đầu ra' },
   { value: 'fee', label: 'Phí phân bổ' },
   { value: 'payment', label: 'Thanh toán / công nợ' },
-  { value: 'cost', label: 'Giá vốn' },
-  { value: 'asset', label: 'Tài sản' }
+  { value: 'cogs', label: 'Giá vốn' },
+  { value: 'asset_cost', label: 'Nguyên giá tài sản' },
+  { value: 'asset_decrease', label: 'Giảm tài sản' },
+  { value: 'asset_depreciation', label: 'Khấu hao tài sản' }
 ])
+
+export const ALLOCATION_ROLE_KEYS = new Set(ALLOCATION_ROLES.map(r => r.value))
 
 function newUuid() {
   if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
@@ -279,19 +286,20 @@ function sourceLineExpected(tab, row, role, scale) {
     return parsed === null ? null : new Big(parsed)
   }
   if (tab === 'stockIn') {
-    if (role === 'allocated_tax') return toBig(row.thueKhongKhauTru)
+    if (role === 'tax_non_deductible' || role === 'tax_allocated') return toBig(row.thueKhongKhauTru)
     return read('thanhToan') || read('thanhTien')
   }
   if (tab === 'stockOut') {
-    if (role === 'cost') return read('thanhTien')
+    if (role === 'cogs') return read('thanhTien')
     return read('thanhTienBan') || read('thanhToan') || read('thanhTien')
   }
   if (tab === 'invoiceIn' || tab === 'invoiceOut') {
-    if (role === 'deductible_tax' || role === 'allocated_tax') return read('tienThue')
+    if (['tax_deductible', 'tax_non_deductible', 'tax_allocated', 'tax_output'].includes(role)) return read('tienThue')
     if (role === 'payment') return read('tongTien')
     return read('tienHang')
   }
   if (tab === 'assets') {
+    if (['asset_cost', 'asset_decrease', 'asset_depreciation'].includes(role)) return read('value')
     return read('value')
   }
   return null
@@ -335,6 +343,23 @@ export function reconcileAllocations(data, scale = 0, rateValue = null) {
       for (const raw of allocs) {
         const alloc = normalizeAllocation(raw)
         if (!alloc) continue
+        if (!ALLOCATION_ROLE_KEYS.has(alloc.role)) {
+          issues.push({
+            code: 'invalid_allocation_role',
+            severity: 'error',
+            tab,
+            row: rowIndex + 1,
+            rowIndex,
+            field: 'allocations',
+            entryId: alloc.entryId,
+            currency: alloc.currency || currency,
+            expected: '',
+            actual: alloc.role,
+            delta: '',
+            message: 'Vai trò phân bổ không hợp lệ: ' + alloc.role
+          })
+          continue
+        }
         if (!alloc.entryId || !entriesById.has(alloc.entryId)) {
           issues.push({
             code: 'orphan_allocation',

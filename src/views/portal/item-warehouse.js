@@ -1,6 +1,8 @@
 // Multi-warehouse item search, quick-create, and opening balance helpers (FEAT-BA-1712 · C2 / #19).
 import request from '@/utils/request'
 
+export const DEFAULT_STOCK_ACCOUNTS = Object.freeze(['152', '153', '155', '156', '1561', '1562', '157'])
+
 function makeUuid() {
   if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
@@ -58,8 +60,10 @@ export async function searchWarehouseItems({ warehouse = '', date = '', q = '' }
   if (q) params.q = String(q).trim()
   const res = await request.get('/portal/items', { params, localErrors: true, preserveEditor: true })
   const list = Array.isArray(res) ? res : (res && (res.items || res.rows)) || []
+  const groups = Array.isArray(res && res.groups) ? res.groups : []
   return {
     items: list.map(normalizeItem).filter(Boolean),
+    groups,
     total: res && res.total != null ? Number(res.total) : list.length
   }
 }
@@ -77,7 +81,9 @@ export async function quickCreateItem({ code, name, groupId, uom, accounts, requ
     .filter(Boolean)
   if (!cleanCode) throw new Error('Nhập mã vật tư.')
   if (!cleanName) throw new Error('Nhập tên vật tư.')
+  if (!cleanGroup) throw new Error('Chọn nhóm vật tư.')
   if (!cleanUom) throw new Error('Nhập đơn vị tính.')
+  if (!cleanAccounts.length) throw new Error('Chọn ít nhất một tài khoản kho.')
   const payload = {
     code: cleanCode,
     name: cleanName,

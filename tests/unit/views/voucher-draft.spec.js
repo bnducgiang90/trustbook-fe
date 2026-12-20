@@ -9,16 +9,18 @@ describe('Nhập chứng từ', () => {
   beforeAll(() => {
     Object.defineProperty(window, 'crypto', { configurable: true, value: { randomUUID: () => 'line-test' }})
   })
-  test.each([undefined, 1, 2, 3])('stockOut migration for version %s', schemaVersion => {
+  test.each([undefined, 1, 2, 3, 4])('stockOut migration for version %s', schemaVersion => {
     const draft = newDraft(vouchers[3][0], '2026')
-    expect(draft.details.schemaVersion).toBe(3)
+    expect(draft.details.schemaVersion).toBe(4)
+    expect(draft.details.supportsAllocations).toBe(true)
     const saved = storedDraft(draft, '2026')
-    expect(saved.details.schemaVersion).toBe(3)
+    expect(saved.details.schemaVersion).toBe(4)
+    expect(saved.details.supportsAllocations).toBe(true)
     saved.details.schemaVersion = schemaVersion
     saved.details.stockOut = [{ donGiaBan: '10' }, { donGiaBan: '8', thanhTienBan: '16' }, { donGiaBan: '9', donGiaVon: '4' }]
     const rows = editDraft(saved).details.stockOut
-    expect(rows[0].donGiaBan).toBe(schemaVersion === 3 ? '10' : undefined)
-    expect(rows[0].donGiaVon).toBe(schemaVersion === 3 ? undefined : '10')
+    expect(rows[0].donGiaBan).toBe(schemaVersion >= 3 ? '10' : undefined)
+    expect(rows[0].donGiaVon).toBe(schemaVersion >= 3 ? undefined : '10')
     expect(rows[1].donGiaBan).toBe('8')
     expect(rows[2].donGiaVon).toBe('4')
     expect(saved.details.stockOut[0].donGiaBan).toBe('10')

@@ -40,10 +40,13 @@ describe('C3 StockCost preview, pagination, blockers, 15m expiry, apply & stale 
       expiresAt: future,
       affectedScopes: [{ warehouse: '01', itemCode: 'VT01', account: '1561' }],
       blockers: [{ code: 'provisional_cost', message: 'Còn giá tạm ở kho 01' }],
-      summary: { lineCount: 1, totalOutAmount: '300000', totalDiffAmount: '50000', provisionalCount: 1 },
-      rows: [{ id: 'r1', warehouse: '01', itemCode: 'VT01', account: '1561', openingQty: '2', openingAmount: '200000', inQty: '0', inAmount: '0', outQty: '3', outAmount: '300000', closingQty: '-1', closingAmount: '-100000', unitCost: '100000', diffAmount: '50000', provisional: true }],
-      movements: [],
-      postings: []
+      page: 1,
+      size: 30,
+      totalRows: 1,
+      summary: { scopeCount: 1, movementCount: 1, postingCount: 1, totalDiffAmount: '50000', totalDelta: '50000', provisionalCount: 1, blockerCount: 1 },
+      rows: [{ id: 'r1', warehouse: '01', itemId: 'it1', itemCode: 'VT01', itemName: 'Vật tư 1', account: '1561', openingQty: '2', openingAmount: '200000', inQty: '0', inAmount: '0', outQty: '3', outAmount: '300000', closingQty: '-1', closingAmount: '-100000', unitCost: '100000', diffAmount: '50000', provisional: true, costStatus: 'provisional' }],
+      movements: [{ movementId: 'm1', voucherId: 'v1', voucherNumber: 'PX26-001', date: '2026-03-10', warehouse: '01', itemCode: 'VT01', account: '1561', direction: 'OUT', qty: '3', unitCost: '100000', computedAmount: '300000', deltaAmount: '50000', provisional: true }],
+      postings: [{ date: '2026-03-10', voucherNumber: 'PX26-001', debitAccount: '632', creditAccount: '1561', amount: '300000', postedAmount: '250000', deltaAmount: '50000', description: 'Chênh lệch giá vốn' }]
     })
 
     const wrapper = shallowMount(StockCost, {
@@ -104,6 +107,10 @@ describe('C3 StockCost preview, pagination, blockers, 15m expiry, apply & stale 
     const parsed = parseCostError({ response: { status: 409, data: { code: 'preview_stale' }}})
     expect(parsed.code).toBe('preview_stale')
     expect(parsed.message).toContain('15 phút')
+
+    // QA-09: BE error codes cost_recalc_required and cost_run_failed mapped cleanly
+    expect(parseCostError({ response: { status: 409, data: { code: 'cost_recalc_required' }}}).isCostCloseBlocker).toBe(true)
+    expect(parseCostError({ response: { status: 409, data: { code: 'cost_run_failed' }}}).isCostCloseBlocker).toBe(true)
   })
 })
 
@@ -192,7 +199,9 @@ describe('C3 TAB StockOut reference cost & NXT provisional notice', () => {
     })
     await flush()
     expect(wrapper.vm.hasProvisionalInventory).toBe(true)
+    expect(wrapper.vm.fields).toContain('opening_amount')
     expect(wrapper.vm.fields).toContain('closing_amount')
+    expect(wrapper.vm.fields).toContain('cost_status')
     expect(wrapper.find('[data-testid="inventory-provisional-notice"]').exists()).toBe(true)
     wrapper.destroy()
   })

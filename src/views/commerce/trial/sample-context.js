@@ -24,7 +24,7 @@ export function getSampleContext() {
     const raw = sessionStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    if (!parsed || !parsed.sampleId) return null
+    if (!parsed || !(parsed.token || parsed.sampleId)) return null
     if (parsed.expiresAt && Date.parse(parsed.expiresAt) <= Date.now()) {
       sessionStorage.removeItem(STORAGE_KEY)
       return null
@@ -35,18 +35,24 @@ export function getSampleContext() {
   }
 }
 
+export function getSampleHeaderToken() {
+  const ctx = getSampleContext()
+  return ctx ? String(ctx.token || ctx.sampleId || '') : ''
+}
+
 export function isSampleMode() {
   return Boolean(getSampleContext())
 }
 
 export function setSampleContext(ctx) {
-  if (!ctx || !ctx.sampleId) {
+  if (!ctx || !(ctx.token || ctx.sampleId)) {
     sessionStorage.removeItem(STORAGE_KEY)
     return null
   }
   const stored = {
     workspaceId: String(ctx.workspaceId || ''),
-    sampleId: String(ctx.sampleId),
+    sampleId: String(ctx.sampleId || ctx.token || ''),
+    token: String(ctx.token || ctx.sampleId || ''),
     plan: String(ctx.plan || ''),
     expiresAt: ctx.expiresAt || null
   }
@@ -78,9 +84,11 @@ export async function switchSampleMode({ toSample, workspaceId, clearCaches, req
   }
 
   const res = await enterTrialSample(workspaceId, { requestId })
+  const token = res && (res.token || res.sessionToken || res.sampleToken || res.sampleId || res.sample_id || res.id)
   const ctx = setSampleContext({
     workspaceId,
-    sampleId: res && (res.sampleId || res.sample_id || res.id),
+    sampleId: (res && (res.sampleId || res.sample_id || res.id)) || token,
+    token,
     plan: (res && res.plan) || '',
     expiresAt: (res && (res.expiresAt || res.expires_at)) || null
   })
