@@ -16,10 +16,46 @@ export function usageLevel(used, limit) {
   return used / limit >= WARN_AT ? 'is-near' : 'is-ok'
 }
 
-// G09: banner state for the accounting app, from subscription end and the export window.
+// G09 & F-04/F-10/Q06: banner state for the accounting app, from subscription end, trialInfo, and export window.
+// Paid plans keep Q06 behavior (warn from 15 days before end). Trial workspaces display T/E/A phase and milestones/5.
 export function expiryBanner(status, now = Date.now()) {
-  if (!status || !status.managed || !status.ends) return null
+  if (!status || !status.managed) return null
   const day = 86400000
+  if (status.trial === true) {
+    const info = status.trialInfo || status.trial_info || {}
+    const endsIso = status.ends || info.endsAt
+    const ends = endsIso ? Date.parse(endsIso) : NaN
+    const daysLeft = info.daysLeft != null
+      ? Number(info.daysLeft)
+      : (!Number.isNaN(ends) ? Math.ceil((ends - now) / day) : 0)
+    const archiveIso = info.archiveAt || (!Number.isNaN(ends) ? new Date(ends + (status.exportDays || 30) * day).toISOString() : null)
+    const exportUntil = archiveIso ? Date.parse(archiveIso) : (!Number.isNaN(ends) ? ends + 30 * day : NaN)
+    const rawState = String(info.state || '').toLowerCase()
+    const phase = (rawState === 'archived' || rawState === 'a' || (!Number.isNaN(exportUntil) && now >= exportUntil))
+      ? 'archived'
+      : (rawState === 'readonly' || rawState === 'read_only' || rawState === 'expired' || rawState === 'e' || daysLeft <= 0)
+        ? 'readonly'
+        : 'active'
+    const milestonesDone = info.milestonesDone != null
+      ? Number(info.milestonesDone)
+      : (Array.isArray(info.milestones) ? info.milestones.filter(m => m && m.done).length : (info.milestones && info.milestones.completed != null ? Number(info.milestones.completed) : 0))
+    const canWrite = typeof info.canWrite === 'boolean' ? info.canWrite : phase === 'active'
+    const canExport = typeof info.canExport === 'boolean' ? info.canExport : phase !== 'archived'
+    return {
+      trial: true,
+      phase,
+      tone: phase === 'active' ? 'warn' : 'expired',
+      daysLeft: Math.max(0, daysLeft),
+      ends,
+      exportUntil,
+      exportOpen: phase === 'readonly' && canExport,
+      canWrite,
+      canExport,
+      milestonesDone,
+      milestonesTotal: 5
+    }
+  }
+  if (!status.ends) return null
   const ends = Date.parse(status.ends)
   const daysLeft = Math.ceil((ends - now) / day)
   if (daysLeft > 15) return null

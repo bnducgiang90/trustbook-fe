@@ -2,6 +2,7 @@
 export const ORDER_STATES = {
   pending: 'Chờ thanh toán',
   confirming: 'Đang xác nhận thanh toán',
+  paid_pending_activation: 'Đã nhận tiền, đang kích hoạt',
   paid: 'Đã thanh toán',
   expired: 'Đơn hết hạn',
   cancelled: 'Đã hủy'

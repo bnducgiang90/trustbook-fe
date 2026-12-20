@@ -61,6 +61,7 @@ import OpeningWarning from './OpeningWarning'
 import { dateToday, readWork, saveWork, saveFailure } from './work'
 import { parseReportNumber, detectReportMismatches, recalculateReportLines, reportLineLabel, reportLineUnit, incomeStatement, financialPosition, directCashFlow } from './report-values'
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
+import { applyPrintWatermark, isTrialWatermarkRequired } from '@/utils/trial-watermark'
 import RowAction from '@/components/RowAction'
 
 let sourceReturn = null
@@ -304,7 +305,10 @@ export default {
         return true
       } catch (e) { this.error = saveFailure(e); return false } finally { this.busy = false }
     },
-    printSheet() { window.print() }
+    printSheet() {
+      applyPrintWatermark(isTrialWatermarkRequired())
+      window.print()
+    }
   }
 }
 </script>

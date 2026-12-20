@@ -127,6 +127,25 @@
           <book-queue :rows="books" :me="me" :busy="busy" @run="runAction" @decide="openBook" />
         </el-tab-pane>
 
+        <el-tab-pane v-if="allowed('trial_extensions')" label="Gia hạn dùng thử" name="trial_extensions">
+          <p class="tab-help">Phê duyệt hoặc từ chối yêu cầu gia hạn dùng thử +7 ngày. Luồng riêng, tách khỏi yêu cầu hỗ trợ khách hàng.</p>
+          <el-table :data="trial_extensions" size="small" empty-text="Không có yêu cầu gia hạn dùng thử đang chờ" data-testid="ops-trial-extensions">
+            <el-table-column label="Nhận lúc" width="150"><template slot-scope="{row}">{{ time(row.created_at || row.createdAt) }}</template></el-table-column>
+            <el-table-column label="Không gian" min-width="180"><template slot-scope="{row}">{{ row.workspace_name || row.workspaceName || row.workspace }}<br><span class="muted">Gói {{ row.plan }}</span></template></el-table-column>
+            <el-table-column label="Tiến độ mốc" width="110"><template slot-scope="{row}">{{ row.milestones != null ? row.milestones + '/5' : '-' }}</template></el-table-column>
+            <el-table-column label="Hết hạn hiện tại" width="150"><template slot-scope="{row}">{{ time(row.ends_at || row.endsAt) }}</template></el-table-column>
+            <el-table-column label="Trạng thái" width="120"><template slot-scope="{row}"><status-text :text="row.state === 'pending' ? 'Chờ duyệt' : row.state" /></template></el-table-column>
+            <el-table-column label="Thao tác" width="140" align="center">
+              <template slot-scope="{row}">
+                <span v-if="row.state === 'pending'" class="row-actions">
+                  <row-action icon="el-icon-circle-check" label="Duyệt +7 ngày" :disabled="busy" data-testid="trial-ext-approve" @click="openTrialExtensionDecision(row, 'approve')" />
+                  <row-action icon="el-icon-circle-close" label="Từ chối" tone="danger" :disabled="busy" data-testid="trial-ext-reject" @click="openTrialExtensionDecision(row, 'reject')" />
+                </span>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
         <el-tab-pane v-if="allowed('quotes')" label="Báo giá" name="quotes">
           <div v-if="can('sales')" class="toolbar"><el-button size="small" @click="openQuote(null)">Lập báo giá</el-button></div>
           <el-table :data="quotes" size="small" empty-text="Chưa có báo giá" data-testid="ops-quotes">
@@ -232,7 +251,7 @@
       </el-form>
       <span slot="footer">
         <el-button size="small" @click="form.open=false">Hủy</el-button>
-        <el-button size="small" type="primary" :disabled="busy || (form.kind==='book' && !form.approve && !form.declineCode)" @click="submit">{{ form.submit }}</el-button>
+        <el-button size="small" type="primary" :disabled="busy || (form.kind==='book' && !form.approve && !form.declineCode) || (form.kind==='trial_extension' && !String(form.note || '').trim())" @click="submit">{{ form.submit }}</el-button>
       </span>
     </el-dialog>
     <issue-invoice-dialog :row="issuing" @close="issuing=null" @saved="invoiceSaved" />
@@ -255,16 +274,17 @@ import StaffMembers from './StaffMembers'
 import CustomerLookup from './CustomerLookup'
 import RowAction from '@/components/RowAction'
 import StatusText from '@/components/StatusText'
+import { listOpsTrialExtensions, decideOpsTrialExtension } from '../trial/trial-policy'
 
 const local = { localErrors: true }
 const QUOTE_STATES = { draft: 'Nháp', sent: 'Đã gửi khách', accepted: 'Khách đã chấp thuận', expired: 'Hết hạn', withdrawn: 'Đã rút' }
 const PLANS = ['Mini', 'Basic', 'Pro', 'Partner']
 // Overview cards and old links name queues; reconciliation now lives in the Payments tab (spec R4.1).
-const TABS = ['payments', 'activations', 'invoices', 'requests', 'books', 'quotes', 'plancopy', 'mail', 'bank', 'unitadmins', 'staff', 'customers', 'log']
-// Spec P4: the roles that open each tab and queue card. The server checks the same roles on every call.
+const TABS = ['payments', 'activations', 'invoices', 'requests', 'books', 'trial_extensions', 'quotes', 'plancopy', 'mail', 'bank', 'unitadmins', 'staff', 'customers', 'log']
+// Spec P4 & F-01: the roles that open each tab and queue card. The server checks the same roles and trial.extend.approve on every call.
 export const TAB_ROLES = {
   payments: ['ops'], receipts: ['ops'], activations: ['ops'], invoices: ['finance', 'ops'], requests: ['ops', 'sales', 'legal'],
-  books: ['legal'], quotes: ['sales', 'admin'], plancopy: ['admin', 'sales'], mail: ['admin'], bank: ['admin', 'ops_approver'],
+  books: ['legal'], trial_extensions: ['ops', 'ops_approver', 'admin'], quotes: ['sales', 'admin'], plancopy: ['admin', 'sales'], mail: ['admin'], bank: ['admin', 'ops_approver'],
   unitadmins: ['legal'], staff: ['admin'], customers: null, log: null
 }
 const ROLE_NAMES = { admin: 'Quản trị hệ thống', ops: 'Vận hành thanh toán', ops_approver: 'Duyệt thanh toán', sales: 'Kinh doanh',
@@ -280,7 +300,7 @@ export default {
   props: { staff: { type: Object, default: null }},
   data() {
     return { QUEUES, REQUEST_KINDS, QUOTE_STATES, PLANS, me: this.staff, denied: false, error: '', busy: false, tab: tabFor(this.$route.query.tab), paymentsCount: 0,
-      overview: [], receipts: [], activations: [], invoices: [], requests: [], books: [], quotes: [], log: [],
+      overview: [], receipts: [], activations: [], invoices: [], requests: [], books: [], trial_extensions: [], quotes: [], log: [],
       retryMessage: {}, form: blank(), issuing: null, declineReasons: [] }
   },
   computed: {
@@ -336,6 +356,11 @@ export default {
         if (this.$refs.payments) await this.$refs.payments.load()
         return
       }
+      if (this.tab === 'trial_extensions') {
+        const res = await listOpsTrialExtensions()
+        this.trial_extensions = Array.isArray(res) ? res : (res && (res.items || res.rows)) || []
+        return
+      }
       const paths = { activations: 'activations', invoices: 'invoices', requests: 'requests', books: 'book-reviews', quotes: 'quotes', log: 'log' }
       this[this.tab] = await request.get('/commerce/ops/' + paths[this.tab], local)
     },
@@ -357,6 +382,15 @@ export default {
       this.dialog('book', (approve ? 'Mở sổ cho ' : 'Không duyệt mở sổ ') + row.mst, approve ? 'Mở sổ' : 'Không duyệt', { row, approve, noteLabel: 'Căn cứ kiểm tra (nội bộ)' })
     },
     openQuote(row) { this.dialog('quote', 'Lập báo giá', 'Lưu nháp', { workspace: row ? row.workspace : '', requestId: row ? row.id : null, noteLabel: 'Ghi chú nội bộ' }) },
+    openTrialExtensionDecision(row, decision) {
+      const approve = decision === 'approve'
+      this.dialog(
+        'trial_extension',
+        (approve ? 'Duyệt gia hạn dùng thử +7 ngày cho ' : 'Từ chối gia hạn dùng thử ') + (row.workspace_name || row.workspaceName || row.workspace || row.id),
+        approve ? 'Duyệt gia hạn +7 ngày' : 'Từ chối yêu cầu',
+        { row, approve, decision, requestId: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('ops-ext-' + Date.now()), noteLabel: approve ? 'Căn cứ phê duyệt' : 'Lý do từ chối' }
+      )
+    },
     decideReceipt(id, approve) { return this.run(async() => { await request.post('/commerce/ops/receipts/cases/' + id, { approve }, local); await this.after(approve ? 'Đã duyệt đề xuất.' : 'Đã từ chối đề xuất.') }) },
     retry(id) {
       return this.run(async() => {
@@ -377,6 +411,7 @@ export default {
         recover: () => request.post(base + 'requests/' + f.row.id + '/recover', { evidence: f.note }, local),
         handover: () => request.post(base + 'requests/' + f.row.id + '/handover', { receivingCase: f.receivingCase, mst: f.mst, evidence: f.note }, local),
         book: () => request.post(base + 'book-reviews/' + f.row.id, { approve: f.approve, evidence: f.note, declineCode: f.approve ? null : f.declineCode }, local),
+        trial_extension: () => decideOpsTrialExtension(f.row.id, { decision: f.decision, reason: f.note, version: f.row.version || 0, requestId: f.requestId }),
         quote: () => request.post(base + 'quotes', { workspace: f.workspace, requestId: f.requestId, kind: f.quoteKind, toPlan: f.toPlan, months: f.months,
           effectiveAt: new Date(f.effectiveAt).toISOString(), lines: f.lines.filter(l => l.label) }, local)
       }[f.kind]

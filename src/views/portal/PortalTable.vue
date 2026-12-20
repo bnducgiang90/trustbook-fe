@@ -72,6 +72,7 @@ import { views, columnLabel, isNumericColumn, displayValue, rowValue, csvCell } 
 import { dateToday, saveWork } from './work'
 import { delegatedUnit } from '@/utils/work-unit'
 import { voucherContext } from './voucher-session'
+import { buildExportPackage, isTrialWatermarkRequired } from '@/utils/trial-watermark'
 import DocumentFilter from './DocumentFilter'
 import OpeningWarning from './OpeningWarning'
 import RowAction from '@/components/RowAction'
@@ -218,10 +219,17 @@ export default {
           for (const row of result.rows) lines.push(fields.map(field => csvCell(field === 'deductible' && row[field] ? displayValue(field, row[field]) : rowValue(field, row))).join(','))
           page++
         } while ((page - 1) * params.size < result.total)
-        const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+        const pkg = await buildExportPackage({
+          baseName: [view, result.mst, result.from, result.to].filter(Boolean).join('-'),
+          csvContent: lines.join('\r\n'),
+          isTrial: isTrialWatermarkRequired(),
+          meta: { mst: result.mst, period: [result.from, result.to].filter(Boolean).join(' - ') }
+        })
+        if (pkg.watermarked && this.$message && this.$message.info) this.$message.info(pkg.notice)
+        const url = URL.createObjectURL(pkg.blob)
         const anchor = document.createElement('a')
         anchor.href = url
-        anchor.download = [view, result.mst, result.from, result.to].join('-') + '.csv'
+        anchor.download = pkg.downloadName
         anchor.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       } catch { this.$message.error('Xuất dữ liệu thất bại. Vui lòng thử lại.') } finally { this.exporting = false }

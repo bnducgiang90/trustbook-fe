@@ -521,3 +521,20 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
   .tb-dark #app .catalog-state { color: #7BD8A2; }
   .tb-dark #app .catalog-state--off { color: #FF9A8F; }
 }
+
+/* P08: repeat "Bản dùng thử" watermark across every printed/PDF page during trial [T, E) and [E, A). */
+@media print {
+  body.tb-trial-watermark::after {
+    content: attr(data-trial-watermark);
+    position: fixed;
+    top: 45%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-30deg);
+    font-size: 42px;
+    font-weight: 800;
+    color: rgba(180, 35, 24, 0.18);
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 9999;
+  }
+}

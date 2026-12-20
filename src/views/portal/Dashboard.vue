@@ -2,6 +2,31 @@
   <main class="tb-page">
     <header class="tb-heading tb-dashboard-heading"><div><h1>Tổng quan</h1><p v-if="scope.mst"><strong class="tb-mst">MST {{ scope.mst }}</strong> <span class="tb-period">Kỳ {{ dayRange(scope.from, scope.to) }}</span></p></div><div class="tb-actions"><router-link class="tb-primary" to="/portal/drafts?new=1">Lập chứng từ</router-link><router-link class="tb-secondary" to="/portal/drafts">Tiếp tục bản nháp</router-link></div></header>
     <onboarding-checklist />
+    <section v-if="trialStatus && trialStatus.trial" class="tb-panel" data-testid="dashboard-trial-card">
+      <div class="tb-section">
+        <div>
+          <h2>Không gian dùng thử gói {{ trialStatus.plan }}</h2>
+          <p class="tb-help">
+            Trạng thái: <strong>{{ trialPhaseLabel }}</strong>
+            <template v-if="trialBanner && trialBanner.phase === 'active'"> · Còn {{ trialBanner.daysLeft }} ngày</template>
+            · Tiến độ {{ trialDoneCount }}/5 mốc
+          </p>
+        </div>
+        <div class="tb-actions">
+          <button type="button" class="tb-secondary" :disabled="sampleBusy || trialPhaseValue === 'archived'" data-testid="dashboard-sample-toggle" @click="toggleSample">
+            {{ sampleContext ? 'Quay lại dữ liệu thật' : 'Mở dữ liệu mẫu' }}
+          </button>
+          <router-link v-if="trialStatus.canBill && trialPhaseValue !== 'archived'" class="tb-primary" :to="{ path: '/portal/service', query: { workspace: trialStatus.workspace, buy: '1' }}">Giữ không gian này</router-link>
+        </div>
+      </div>
+      <div v-if="trialProgress" class="tb-stats">
+        <div class="tb-stat"><span>Mốc hoàn thành</span><strong>{{ trialDoneCount }}/5</strong></div>
+        <div class="tb-stat"><span>Phiếu ghi sổ</span><strong>{{ trialProgress.postedVouchers != null ? trialProgress.postedVouchers : 0 }}</strong></div>
+        <div class="tb-stat"><span>Báo cáo đã xem</span><strong>{{ trialProgress.reportsViewed != null ? trialProgress.reportsViewed : 0 }}</strong></div>
+        <div class="tb-stat"><span>Người đã mời</span><strong>{{ trialProgress.invitedUsers != null ? trialProgress.invitedUsers : 0 }}</strong></div>
+      </div>
+      <p v-if="sampleError" class="tb-notice" role="alert">{{ sampleError }}</p>
+    </section>
     <p v-if="error" role="alert" class="tb-notice">Không tải được tổng quan. {{ errorMessage }} <button @click="load">Thử lại</button></p>
     <div v-else v-loading="loading" class="tb-stats"><router-link v-for="card in cards" :key="card[0]" :to="card[2]" class="tb-stat"><span>{{ card[1] }}</span><strong>{{ money(metrics[card[0]]) }}</strong></router-link></div>
     <div class="tb-dashboard-grid">
@@ -33,15 +58,31 @@ import request from '@/utils/request'
 import { displayValue } from './catalog'
 import { readWork } from './work'
 import RowAction from '@/components/RowAction'
+import { expiryBanner } from '@/views/commerce/billing/rules'
+import { fetchTrialProgress, trialPhase, parseTrialError } from '@/views/commerce/trial/trial-policy'
+import { getSampleContext, switchSampleMode } from '@/views/commerce/trial/sample-context'
 export default {
   name: 'WorkspaceOverview',
   components: { RowAction, RevenueCostChart, OnboardingChecklist },
   data() {
     return { scope: {}, metrics: {}, recent: [], monthly: [], upcoming: [], recentReports: [], mode: '', error: false, errorMessage: '', loading: true,
+      trialStatus: null, trialProgress: null, sampleContext: getSampleContext(), sampleBusy: false, sampleError: '',
       cards: [['documents', 'Chứng từ trong kỳ', '/portal/documents'], ['linked_documents', 'Chứng từ có phát sinh sổ', '/portal/ledger'],
         ['supplier_credit', 'Dư Có NCC theo danh mục (VND)', '/dm-doi-tac?role=supplier'], ['stock_opening', 'Giá trị tồn đầu năm (VND)', '/portal/items']] }
   },
   computed: {
+    trialBanner() { return expiryBanner(this.trialStatus) },
+    trialPhaseValue() { return trialPhase(this.trialStatus) },
+    trialPhaseLabel() {
+      return { active: 'Đang dùng thử', readonly: 'Chỉ đọc sau hết hạn', archived: 'Đã lưu trữ' }[this.trialPhaseValue] || 'Đang dùng thử'
+    },
+    trialDoneCount() {
+      if (this.trialProgress) {
+        if (Array.isArray(this.trialProgress.milestones)) return this.trialProgress.milestones.filter(m => m && m.done).length
+        if (this.trialProgress.completed != null) return Number(this.trialProgress.completed)
+      }
+      return this.trialBanner ? this.trialBanner.milestonesDone : 0
+    },
     shortcuts() {
       const lists = {
         household: [['/portal/drafts', 'Lập chứng từ nháp'], ['/portal/inbox', 'Hộp thư hóa đơn'], ['/portal/tax-reports', 'Báo cáo thuế']],
@@ -71,10 +112,36 @@ export default {
         this.monthly = monthly.rows
         this.upcoming = tasks.filter(t => t.details.status !== 'Hoàn thành').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
         this.recentReports = reports.slice(0, 5)
+        if (scope && scope.mst) {
+          this.trialStatus = await request.get('/commerce/unit-status', { params: { mst: scope.mst }, localErrors: true, background: true }).catch(() => null)
+          if (this.trialStatus && this.trialStatus.trial && this.trialStatus.workspace) {
+            this.trialProgress = await fetchTrialProgress(this.trialStatus.workspace).catch(() => null)
+          }
+        }
       } catch (e) {
         this.error = true
         this.errorMessage = (e.response && e.response.data && e.response.data.message) || ''
       } finally { this.loading = false }
+    },
+    async toggleSample() {
+      if (this.sampleBusy || !this.trialStatus) return
+      this.sampleBusy = true
+      this.sampleError = ''
+      try {
+        const res = await switchSampleMode({
+          toSample: !this.sampleContext,
+          workspaceId: this.trialStatus.workspace,
+          clearCaches: () => { this.recent = []; this.monthly = []; this.recentReports = [] }
+        })
+        if (res.switched) {
+          this.sampleContext = res.context
+          await this.load()
+        }
+      } catch (e) {
+        this.sampleError = parseTrialError(e, 'Không chuyển được chế độ dữ liệu mẫu.').message
+      } finally {
+        this.sampleBusy = false
+      }
     }
   }
 }
