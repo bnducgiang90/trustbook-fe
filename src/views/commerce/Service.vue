@@ -70,6 +70,13 @@
             <strong>{{ item.done ? '[Xong]' : '[Chưa]' }}</strong> {{ item.label }}
           </li>
         </ul>
+        <div v-if="showTrialOnboardingGuide" class="svc-trial-guide" data-testid="trial-onboarding-guidance">
+          <p>Đầu mối hướng dẫn triển khai cho gói {{ space.plan }} đã sẵn sàng. Chỉ truyền tên gói, không gửi dữ liệu sổ kế toán.</p>
+          <div class="svc-orders__bar">
+            <router-link :to="trialSalesRoute" class="svc-btn" data-testid="trial-progress-sales-link">Mở hướng dẫn qua tư vấn (30 phút)</router-link>
+            <router-link to="/huong-dan/bat-dau" class="svc-btn svc-btn--ghost" data-testid="trial-progress-doc-link">Xem tài liệu onboarding</router-link>
+          </div>
+        </div>
         <details>
           <summary>7 mốc thông báo dùng thử trong ứng dụng</summary>
           <ul>
@@ -250,6 +257,17 @@ export default {
       if (Array.isArray(p.items)) return p.items.filter(m => m && m.done).length
       if (Array.isArray(p.milestones)) return p.milestones.filter(m => m && m.done).length
       return Number(p.completed || 0)
+    },
+    showTrialOnboardingGuide() {
+      return Boolean(
+        this.space &&
+        this.space.trial &&
+        ['Pro', 'Partner'].includes(this.space.plan) &&
+        ((this.trialProgress && this.trialProgress.leadCreated === true) || (this.activeTrialInfo && this.activeTrialInfo.leadCreated === true))
+      )
+    },
+    trialSalesRoute() {
+      return { path: '/lien-he', query: { plan: this.space.plan, source: 'trial-onboarding' }}
     },
     // The newest order when it is paid and activated: its period, seal and invoice stay in view (R7.7).
     latestClosed() { const o = this.details && (this.details.orders || [])[0]; return o && !this.openOrder && o.state === 'paid' ? o : null },

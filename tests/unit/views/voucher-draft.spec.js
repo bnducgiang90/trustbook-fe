@@ -102,4 +102,47 @@ describe('Nhập chứng từ', () => {
     expect(stored.details.invoice.series).toBe('A')
     expect(sameWrite(stored, { ...stored, version: 2 })).toBe(true)
   })
+
+  test('QA-UAT-79-03: lọc bỏ dòng rỗng chỉ có key/lineId ở TAB ẩn nhưng bảo toàn 100% dữ liệu TAB cũ', () => {
+    // Fresh Phiếu thu tiền mặt (allows stockOut, invoiceOut; hides stockIn, invoiceIn, assets)
+    const pt = newDraft(vouchers[0][0], '2026')
+    pt.title = 'Thu tiền khách lẻ'
+    const storedPt = storedDraft(pt, '2026')
+    expect(storedPt.details.entries).toEqual([])
+    expect(storedPt.details.stockIn).toEqual([])
+    expect(storedPt.details.invoiceIn).toEqual([])
+    expect(storedPt.details.assets).toEqual([])
+    expect(storedPt.details.stockOut).toEqual([])
+    expect(storedPt.details.invoiceOut).toEqual([])
+
+    // Re-open saved draft and re-save: UI blank placeholder rows must still be stripped to []
+    const reopened = editDraft(storedPt)
+    expect(reopened.details.stockIn).toHaveLength(1)
+    const resaved = storedDraft(reopened, '2026')
+    expect(resaved.details.stockIn).toEqual([])
+    expect(resaved.details.invoiceIn).toEqual([])
+    expect(resaved.details.assets).toEqual([])
+
+    // Legacy hidden tab data on Phiếu thu tiền mặt MUST be 100% preserved
+    const withLegacy = editDraft({
+      id: 'legacy-pt-1',
+      version: 2,
+      title: 'Phiếu thu cũ có nhập kho',
+      date: '2026-03-10',
+      details: {
+        kind: vouchers[0][0],
+        entries: [{ lineId: 'e1', debit: '111', credit: '511', amount: '250000' }],
+        stockIn: [{ lineId: 'legacy-si-1', maKhoNhap: 'K1', maVatTu: 'VT01', soLuong: '2', thanhTien: '200000' }],
+        invoiceIn: [],
+        assets: []
+      }
+    })
+    const storedLegacy = storedDraft(withLegacy, '2026')
+    expect(storedLegacy.details.entries).toHaveLength(1)
+    expect(storedLegacy.details.entries[0]).toMatchObject({ lineId: 'e1', debit: '111', credit: '511', amount: '250000' })
+    expect(storedLegacy.details.stockIn).toHaveLength(1)
+    expect(storedLegacy.details.stockIn[0]).toMatchObject({ lineId: 'legacy-si-1', maKhoNhap: 'K1', maVatTu: 'VT01', soLuong: '2', thanhTien: '200000' })
+    expect(storedLegacy.details.invoiceIn).toEqual([])
+    expect(storedLegacy.details.assets).toEqual([])
+  })
 })

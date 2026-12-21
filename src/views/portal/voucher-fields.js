@@ -125,6 +125,7 @@ export function blankLine() {
   return { key: id, lineId: id }
 }
 export function populated(row) {
+  if (!row || typeof row !== 'object') return false
   return Object.keys(row).some(
     (k) =>
       k !== 'key' &&

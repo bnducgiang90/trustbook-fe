@@ -153,6 +153,7 @@ export default {
         watermarkWorkbookSheets(book, true)
       }
       XLSX.writeFile(book, this.fileName(kind, isTrial))
+      return book
     },
     template() { this.write([this.spec.example], 'mau', false) },
     async exportFile() {

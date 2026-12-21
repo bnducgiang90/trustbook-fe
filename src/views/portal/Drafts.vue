@@ -502,7 +502,7 @@ import {
   moneyText,
   fold
 } from './voucher-fields'
-import { newDraft, editDraft, storedDraft, signature, sameWrite, resendOnce, noAnswer } from './voucher-draft'
+import { newDraft, editDraft, storedDraft, isPopulatedDraftLine, signature, sameWrite, resendOnce, noAnswer } from './voucher-draft'
 import { profile, loadProfile, displayName } from '@/utils/profile'
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
 
@@ -1485,7 +1485,7 @@ export default {
       this.conflicts = []
       this.paymentManual = !!draft.version
       if (!draft.version) this.changeKind()
-      this.keptTabs = Object.keys(sections).filter(name => name !== 'entries' && draft.details[name].some(populated))
+      this.keptTabs = Object.keys(sections).filter(name => name !== 'entries' && draft.details[name].some(isPopulatedDraftLine))
       this.baseline = signature(draft)
       if (this.catalogs.accounts) {
         for (const row of this.data.entries) {
@@ -1729,7 +1729,7 @@ export default {
             payload[tab] = []
             continue
           }
-          payload[tab] = payload[tab].filter(populated).map(line => {
+          payload[tab] = payload[tab].filter(isPopulatedDraftLine).map(line => {
             const body = { ...line }
             if (line.lineId || line.key) body.lineId = line.lineId || line.key
             for (const key of ['key', 'inputAmount', 'originalAmount', 'owner', 'mst', ...numberFields]) delete body[key]

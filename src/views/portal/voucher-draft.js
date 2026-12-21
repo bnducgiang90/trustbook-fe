@@ -1,5 +1,13 @@
 import { dateToday } from './work'
-import { defaultPayment, kindByKey, kindByName, blankLine, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
+import { defaultPayment, kindByKey, kindByName, blankLine, populated, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
+
+export function isPopulatedDraftLine(row) {
+  if (!row || typeof row !== 'object') return false
+  if (populated(row)) return true
+  if (typeof row.inputAmount === 'string' && row.inputAmount.trim() !== '') return true
+  if (Array.isArray(row.allocations) && row.allocations.length > 0) return true
+  return false
+}
 
 export function defaultDate(year) {
   const today = dateToday()
@@ -75,9 +83,11 @@ export function storedDraft(editor, year) {
   const kind = kindByKey(data.kindKey) || kindByName(data.kind)
   if (kind) data.kindKey = kind.kind
   for (const section of Object.keys(sections)) {
-    for (const line of data[section] || []) {
-      if (!line.lineId && line.key) line.lineId = line.key
-    }
+    // QA-UAT-79-03: strip blank placeholder lines ({ key, lineId }) so hidden/unused tabs send [],
+    // while preserving 100% of any populated legacy tab data.
+    data[section] = (data[section] || [])
+      .filter(isPopulatedDraftLine)
+      .map(line => (!line.lineId && line.key ? { ...line, lineId: line.key } : line))
   }
   data.year = String(year)
   data.inputTitle = item.title
