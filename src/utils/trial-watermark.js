@@ -3,6 +3,7 @@
 // - Excel: watermark notice on every worksheet.
 // - CSV: keeps CSV content compatible inside a ZIP archive with watermarked name and BAN-DUNG-THU.txt manifest.
 import JSZip from 'jszip'
+import XLSX from 'xlsx'
 
 export const WATERMARK_LABEL = 'Bản dùng thử - TrustBook Cloud'
 const TRIAL_STATE_KEY = 'tb-trial-watermark-state'
@@ -78,13 +79,73 @@ export async function buildExportPackage({ baseName, csvContent, isTrial = false
 }
 
 /**
+ * Inserts a real banner cell ("Bản dùng thử - TrustBook Cloud") at row 1 (A1) of a SheetJS worksheet,
+ * shifting existing cells/merges/rows down by 1 so the mark is serialized into the worksheet XML
+ * and readable by Excel, SheetJS, and openpyxl (QA-UAT-79-02 / P08).
+ * Idempotent: skips if cell A1 already carries a trial watermark.
+ */
+function prependWatermarkRow(sheet, label = WATERMARK_LABEL) {
+  const existingA1 = sheet && sheet.A1 && sheet.A1.v != null ? String(sheet.A1.v) : ''
+  if (existingA1.includes('Bản dùng thử')) return sheet
+
+  const cellKeyPattern = /^[A-Z]+\d+$/
+  const shiftedCells = {}
+  let maxCol = 0
+  let maxRow = 0
+  let hasCells = false
+
+  if (sheet['!ref']) {
+    const refRange = XLSX.utils.decode_range(sheet['!ref'])
+    maxCol = Math.max(maxCol, refRange.e.c)
+    maxRow = Math.max(maxRow, refRange.e.r)
+  }
+
+  for (const key of Object.keys(sheet)) {
+    if (!cellKeyPattern.test(key)) continue
+    const addr = XLSX.utils.decode_cell(key)
+    const nextAddr = { r: addr.r + 1, c: addr.c }
+    shiftedCells[XLSX.utils.encode_cell(nextAddr)] = sheet[key]
+    if (addr.c > maxCol) maxCol = addr.c
+    if (addr.r > maxRow) maxRow = addr.r
+    hasCells = true
+    delete sheet[key]
+  }
+
+  Object.assign(sheet, shiftedCells)
+  sheet.A1 = { t: 's', v: label }
+  sheet['!ref'] = XLSX.utils.encode_range({
+    s: { r: 0, c: 0 },
+    e: { r: hasCells || sheet['!ref'] ? maxRow + 1 : 0, c: maxCol }
+  })
+
+  if (Array.isArray(sheet['!rows'])) {
+    sheet['!rows'] = [{}, ...sheet['!rows']]
+  }
+  const existingMerges = Array.isArray(sheet['!merges'])
+    ? sheet['!merges'].map(m => ({
+      s: { r: m.s.r + 1, c: m.s.c },
+      e: { r: m.e.r + 1, c: m.e.c }
+    }))
+    : []
+  if (maxCol > 0) {
+    sheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: maxCol }}, ...existingMerges]
+  } else if (existingMerges.length) {
+    sheet['!merges'] = existingMerges
+  }
+  return sheet
+}
+
+/**
  * Marks every sheet in an xlsx workbook with the trial watermark notice (P08).
+ * Writes a real banner cell on row 1 of every sheet (visible in Excel and worksheet XML)
+ * in addition to metadata properties; leaves paid workbooks untouched.
  */
 export function watermarkWorkbookSheets(workbook, isTrial = false) {
   if (!isTrial || !workbook || !Array.isArray(workbook.SheetNames)) return workbook
   for (const name of workbook.SheetNames) {
     const sheet = workbook.Sheets && workbook.Sheets[name]
     if (!sheet) continue
+    prependWatermarkRow(sheet, WATERMARK_LABEL)
     sheet['!watermark'] = WATERMARK_LABEL
     if (!sheet['!headerFooter']) {
       sheet['!headerFooter'] = { oddHeader: '&C' + WATERMARK_LABEL, oddFooter: '&C' + WATERMARK_LABEL }

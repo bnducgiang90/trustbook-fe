@@ -243,6 +243,40 @@ describe('Drafts B4R3: legacy tab guard, 409 client_upgrade_required, server iss
     expect(vm.issues[0].message).toContain('10')
     wrapper.destroy()
   })
+
+  test('QA-UAT-79-03: Drafts.save sends [] for empty hidden tabs and preserves legacy hidden tab rows', async() => {
+    saveWork.mockImplementation(async(_kind, payload) => ({ ...payload, version: (payload.version || 0) + 1 }))
+    const wrapper = shallowMount(Drafts, {
+      store: voucherStore(),
+      stubs: ['router-link', 'el-dialog'],
+      mocks: {
+        $route: { query: {}, path: '/nhap/phieuthutienmat' },
+        $message: { success: jest.fn() },
+        $router: { push: jest.fn(), replace: jest.fn() }
+      }
+    })
+    await flush()
+    const vm = wrapper.vm
+    vm.draft.title = 'Thu tiền khách lẻ'
+    const ok1 = await vm.save()
+    expect(ok1).toBe(true)
+    const firstPayload = saveWork.mock.calls[0][1].details
+    expect(firstPayload.stockIn).toEqual([])
+    expect(firstPayload.invoiceIn).toEqual([])
+    expect(firstPayload.assets).toEqual([])
+
+    // Legacy hidden row on stockIn must be preserved on save while invoiceIn/assets stay []
+    vm.$set(vm.data.stockIn[0], 'maVatTu', 'VT-OLD')
+    vm.$set(vm.data.stockIn[0], 'soLuong', '3')
+    const ok2 = await vm.save()
+    expect(ok2).toBe(true)
+    const secondPayload = saveWork.mock.calls[1][1].details
+    expect(secondPayload.stockIn).toHaveLength(1)
+    expect(secondPayload.stockIn[0]).toMatchObject({ maVatTu: 'VT-OLD', soLuong: '3' })
+    expect(secondPayload.invoiceIn).toEqual([])
+    expect(secondPayload.assets).toEqual([])
+    wrapper.destroy()
+  })
 })
 
 describe('P03 Reopen approved vouchers in VoucherReviews and ReceiptForm', () => {

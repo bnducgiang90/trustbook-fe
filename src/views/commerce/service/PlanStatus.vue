@@ -13,6 +13,13 @@
           Đã nhận tiền, đang kích hoạt (mã tra cứu: {{ pendingActivationOrder.reference || pendingActivationOrder.transfer_code }}).
         </p>
         <p v-if="extensionNotice" class="svc-plan__note" data-testid="trial-extension-status">{{ extensionNotice }}</p>
+        <div v-if="showTrialOnboardingGuide" class="svc-plan__guide" data-testid="trial-onboarding-cta">
+          <p class="svc-plan__note">Gói dùng thử {{ space.plan }} có hỗ trợ hướng dẫn 30 phút qua tư vấn triển khai (không gửi dữ liệu sổ kế toán).</p>
+          <div class="svc-plan__guide-links">
+            <router-link :to="trialSalesRoute" class="svc-btn svc-btn--ghost" data-testid="trial-sales-cta">Đặt lịch hướng dẫn 30 phút</router-link>
+            <router-link to="/huong-dan/bat-dau" class="svc-plan__guide-link" data-testid="trial-guide-cta">Xem tài liệu hướng dẫn</router-link>
+          </div>
+        </div>
         <p v-if="!canBill" class="svc-plan__role">{{ space.role === 'member' ? 'Bạn là kế toán đơn vị được giao.' : 'Bạn có quyền xem thông tin dịch vụ.' }}</p>
       </div>
       <div v-if="usage || trialLimits" class="svc-plan__usage">
@@ -135,6 +142,17 @@ export default {
       if (!this.space.trial || this.phase !== 'active') return false
       if (this.info && typeof this.info.canChangePlan === 'boolean') return this.info.canChangePlan
       return Boolean(this.info && !this.info.switched)
+    },
+    showTrialOnboardingGuide() {
+      return Boolean(
+        this.space &&
+        this.space.trial &&
+        ['Pro', 'Partner'].includes(this.space.plan) &&
+        ((this.progress && this.progress.leadCreated === true) || (this.info && this.info.leadCreated === true))
+      )
+    },
+    trialSalesRoute() {
+      return { path: '/lien-he', query: { plan: this.space.plan, source: 'trial-onboarding' }}
     }
   },
   methods: { time }
@@ -156,5 +174,8 @@ export default {
 .svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
 .svc-plan--empty { grid-template-columns: minmax(0, 1fr) auto; }
 .svc-plan--empty p { max-width: 640px; }
+.svc-plan__guide { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--tb-line); }
+.svc-plan__guide-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.svc-plan__guide-link { color: var(--tb-brand); font-weight: 600; text-decoration: underline; }
 @media (max-width: 760px) { .svc-plan, .svc-plan--empty { grid-template-columns: 1fr; } }
 </style>

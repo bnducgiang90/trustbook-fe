@@ -1,5 +1,7 @@
 import { mount, shallowMount } from '@vue/test-utils'
 import JSZip from 'jszip'
+import XLSX from 'xlsx'
+import CatalogTransfer from '@/components/CatalogTransfer.vue'
 import { expiryBanner } from '@/views/commerce/billing/rules'
 import {
   TRIAL_IN_APP_MILESTONES,
@@ -448,6 +450,141 @@ describe('Trial 02: P08 Watermark on CSV-in-ZIP, Excel sheets, print, and Share 
     request.get.mockRejectedValueOnce({ response: { status: 403, data: { code: 'book_access_archived' }}})
     await wrapper.vm.load()
     expect(wrapper.vm.error).toContain('hết thời hạn')
+    wrapper.destroy()
+  })
+
+  test('QA-UAT-79-02 (DT13): XLSX export stamps "Bản dùng thử" into every data worksheet XML in Trial/E+10 and stays clean in Paid', async() => {
+    const writeSpy = jest.spyOn(XLSX, 'writeFile').mockImplementation(() => {})
+    const ct = shallowMount(CatalogTransfer, {
+      propsData: { catalog: 'accounts' },
+      stubs: ['el-dialog', 'el-table', 'el-table-column']
+    })
+    ct.setData({
+      spec: {
+        title: 'Tài khoản',
+        maxRows: 500,
+        columns: [
+          { field: 'code', label: 'Mã TK', required: true },
+          { field: 'name', label: 'Tên tài khoản', required: true }
+        ]
+      }
+    })
+
+    // Trial active & E+10 (isTrial = true): every worksheet XML must carry "Bản dùng thử"
+    const trialBook = ct.vm.write([{ code: '111', name: 'Tiền mặt' }], 'xuat', true)
+    // Calling watermarkWorkbookSheets again stays idempotent
+    watermarkWorkbookSheets(trialBook, true)
+    expect(trialBook.SheetNames).toEqual(['Danh mục', 'Ban dung thu'])
+    const trialBuf = XLSX.write(trialBook, { type: 'buffer', bookType: 'xlsx' })
+    const trialZip = await JSZip.loadAsync(trialBuf)
+    const sheet1Xml = await trialZip.file('xl/worksheets/sheet1.xml').async('string')
+    const sheet2Xml = await trialZip.file('xl/worksheets/sheet2.xml').async('string')
+    expect(sheet1Xml).toContain('Bản dùng thử')
+    expect(sheet2Xml).toContain('Bản dùng thử')
+
+    const parsedTrial = XLSX.read(trialBuf, { type: 'buffer' })
+    const dataRows = XLSX.utils.sheet_to_json(parsedTrial.Sheets['Danh mục'], { header: 1 })
+    expect(dataRows[0][0]).toBe(WATERMARK_LABEL)
+    expect(dataRows[1]).toEqual(['Mã TK', 'Tên tài khoản'])
+    expect(dataRows[2]).toEqual(['111', 'Tiền mặt'])
+
+    // Paid (isTrial = false): 1 sheet, NO "Bản dùng thử" anywhere in cells or XML
+    const paidBook = ct.vm.write([{ code: '111', name: 'Tiền mặt' }], 'xuat', false)
+    expect(paidBook.SheetNames).toEqual(['Danh mục'])
+    const paidBuf = XLSX.write(paidBook, { type: 'buffer', bookType: 'xlsx' })
+    const paidZip = await JSZip.loadAsync(paidBuf)
+    for (const fileName of Object.keys(paidZip.files)) {
+      if (!fileName.endsWith('.xml')) continue
+      const xml = await paidZip.file(fileName).async('string')
+      expect(xml).not.toContain('Bản dùng thử')
+    }
+    const parsedPaid = XLSX.read(paidBuf, { type: 'buffer' })
+    const paidRows = XLSX.utils.sheet_to_json(parsedPaid.Sheets['Danh mục'], { header: 1 })
+    expect(paidRows[0]).toEqual(['Mã TK', 'Tên tài khoản'])
+    expect(paidRows[1]).toEqual(['111', 'Tiền mặt'])
+
+    writeSpy.mockRestore()
+    ct.destroy()
+  })
+})
+
+describe('QA-UAT-79-01 (DT18): Pro/Partner trial onboarding & sales guidance CTA', () => {
+  const linkStub = { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' }
+
+  test.each(['Pro', 'Partner'])('PlanStatus shows sales & onboarding guide links for Trial %s when leadCreated=true without book data', (plan) => {
+    const wrapper = mount(PlanStatus, {
+      propsData: {
+        space: { plan, trial: true, role: 'owner', ends: '2026-12-30T00:00:00Z' },
+        progress: { milestones: 3, milestonesTotal: 5, leadCreated: true },
+        canBill: true
+      },
+      stubs: { 'router-link': linkStub }
+    })
+    expect(wrapper.find('[data-testid="trial-onboarding-cta"]').exists()).toBe(true)
+    const salesLink = wrapper.find('[data-testid="trial-sales-cta"]')
+    const guideLink = wrapper.find('[data-testid="trial-guide-cta"]')
+    expect(salesLink.exists()).toBe(true)
+    expect(guideLink.exists()).toBe(true)
+    const salesTo = JSON.parse(salesLink.attributes('data-to'))
+    expect(salesTo).toEqual({ path: '/lien-he', query: { plan, source: 'trial-onboarding' }})
+    expect(guideLink.attributes('data-to')).toBe('"/huong-dan/bat-dau"')
+    wrapper.destroy()
+  })
+
+  test.each([
+    ['Basic', true, true],
+    ['Mini', true, true],
+    ['Pro', true, false],
+    ['Pro', false, true],
+    ['Partner', false, true]
+  ])('PlanStatus hides Pro/Partner guidance for plan=%s trial=%s leadCreated=%s', (plan, trial, leadCreated) => {
+    const wrapper = mount(PlanStatus, {
+      propsData: {
+        space: { plan, trial, role: 'owner', ends: '2026-12-30T00:00:00Z' },
+        progress: { milestones: 3, milestonesTotal: 5, leadCreated },
+        canBill: true
+      },
+      stubs: { 'router-link': linkStub }
+    })
+    expect(wrapper.find('[data-testid="trial-onboarding-cta"]').exists()).toBe(false)
+    wrapper.destroy()
+  })
+
+  test('Service progress card renders DT18 sales and onboarding links for Trial Pro/Partner with leadCreated=true', async() => {
+    const wrapper = shallowMount(Service, {
+      sync: false,
+      stubs: {
+        'router-link': linkStub,
+        'service-header': true,
+        'start-steps': true,
+        'plan-status': true,
+        'service-tabs': true,
+        'claim-dialog': true,
+        'el-drawer': true
+      },
+      mocks: { $route: { query: {}}, $router: { replace: jest.fn() }, $message: { success: jest.fn() }}
+    })
+    wrapper.setData({
+      loaded: true,
+      selected: 'w-pro',
+      spaces: [{ id: 'w-pro', plan: 'Pro', trial: true, role: 'owner', ends: '2026-12-30T00:00:00Z' }],
+      details: { orders: [], units: [], claims: [], requests: [], notices: [] },
+      trialProgress: { milestones: 3, milestonesTotal: 5, leadCreated: true, items: [{ key: 'm1', label: 'Mốc 1', done: true }] }
+    })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="trial-onboarding-guidance"]').exists()).toBe(true)
+    expect(JSON.parse(wrapper.find('[data-testid="trial-progress-sales-link"]').attributes('data-to'))).toEqual({
+      path: '/lien-he',
+      query: { plan: 'Pro', source: 'trial-onboarding' }
+    })
+    expect(wrapper.find('[data-testid="trial-progress-doc-link"]').attributes('data-to')).toBe('"/huong-dan/bat-dau"')
+
+    // Switching to Basic must hide the guidance immediately
+    wrapper.setData({
+      spaces: [{ id: 'w-pro', plan: 'Basic', trial: true, role: 'owner', ends: '2026-12-30T00:00:00Z' }]
+    })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="trial-onboarding-guidance"]').exists()).toBe(false)
     wrapper.destroy()
   })
 })
