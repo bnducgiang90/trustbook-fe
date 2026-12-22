@@ -29,15 +29,18 @@
         <button v-if="reference" type="button" class="tb-secondary" @click="setReference('')">{{ ['entries','documents'].includes(view) ? 'Bỏ lọc chứng từ' : 'Bỏ lọc tài khoản ' + reference }}</button>
       </form>
       <p v-if="view==='trial'" class="tb-source">Số dư được tính từ ngày nhập số dư của đơn vị. Dấu - cho biết chưa đủ dữ liệu đầu kỳ.</p>
-      <p v-if="view==='inventory'" class="tb-source">Tồn đầu lấy theo năm trên thẻ vật tư và phát sinh nhập, xuất trước kỳ. Dấu - cho biết thiếu số đầu năm.</p>
+      <p v-if="view==='inventory'" class="tb-source">Tồn đầu lấy theo năm trên thẻ vật tư và phát sinh nhập, xuất trước kỳ. Dấu - cho biết thiếu số đầu năm. <router-link class="tb-link" to="/portal/stock-cost">Mở màn Tính giá vốn</router-link></p>
+      <p v-if="view==='inventory' && hasProvisionalInventory" class="tb-notice" role="status" data-testid="inventory-provisional-notice">
+        Báo cáo Nhập - Xuất - Tồn đang có dòng dùng <strong>Giá tạm</strong> hoặc chưa chốt giá vốn chính thức. Vào <router-link class="tb-link" to="/portal/stock-cost">Tính giá vốn</router-link> để tính và đối soát trước khi khóa kỳ.
+      </p>
       <p v-if="error" class="tb-notice" role="alert">{{ error }} <button @click="load">Thử lại</button></p>
       <template v-else>
         <p v-if="!loading && !rows.length" class="tb-notice">{{ applied.search || reference ? 'Không tìm thấy kết quả theo bộ lọc.' : 'Chưa có dữ liệu trong kỳ hoặc đơn vị này.' }}
           <button v-if="applied.search || reference" type="button" @click="clearFilters">Xóa lọc</button>
           <button v-else-if="spec.period" type="button" @click="$refs.from.focus()">Đổi kỳ</button></p>
         <el-table v-loading="loading" :border="fields.length >= 5 || fields.some(isNumericColumn)" :data="rows" :empty-text="loading ? 'Đang tải…' : '-'">
-          <el-table-column v-for="field in fields" :key="field" :label="columnLabel(view, field)" :align="isNumericColumn(field) ? 'right' : 'left'" :min-width="['description','name','supplier_name','partner','address'].includes(field) ? 210 : 120">
-            <template slot-scope="{ row, $index }"><a v-if="amountLink(row,field)" class="tb-link" :href="$router.resolve(amountLink(row,field)).href" @click.left.exact.prevent="followAmount(row,field,$index)">{{ display(field,row[field]) }}</a><status-text v-else-if="field==='status'" :text="display(field,row[field])" /><template v-else>{{ display(field,row[field]) }}</template><span v-if="['inbox','unlisted'].includes(view) && ['net','tax','gross'].includes(field) && row[field] != null && row[field] !== ''"> ({{ row.currency || 'chưa rõ đơn vị' }})</span></template>
+          <el-table-column v-for="field in fields" :key="field" :label="columnLabel(view, field)" :align="isNumericColumn(field) ? 'right' : 'left'" :min-width="['description','name','supplier_name','partner','address','partner_name','object_name','debit_object_name','credit_object_name'].includes(field) ? 210 : 120">
+            <template slot-scope="{ row, $index }"><a v-if="amountLink(row,field)" class="tb-link" :href="$router.resolve(amountLink(row,field)).href" @click.left.exact.prevent="followAmount(row,field,$index)">{{ display(field,row[field]) }}</a><status-text v-else-if="field==='status'" :text="display(field,row[field])" /><template v-else>{{ display(field,rowValue(field,row)) }}</template><span v-if="['inbox','unlisted'].includes(view) && ['net','tax','gross'].includes(field) && row[field] != null && row[field] !== ''"> ({{ row.currency || 'chưa rõ đơn vị' }})</span></template>
           </el-table-column>
           <el-table-column label="Thao tác" width="84" align="center" fixed="right"><template slot-scope="{ row, $index }"><row-action icon="el-icon-view" label="Chi tiết" :data-detail="$index" @click="open(row,$index)" /></template></el-table-column>
         </el-table>
@@ -49,7 +52,7 @@
         <thead><tr><th>Hàng hóa</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>Thuế suất</th></tr></thead>
         <tbody><tr v-for="(line,i) in JSON.parse(detail.invoice_lines)" :key="i"><td>{{ line.code }} {{ line.name }}</td><td>{{ line.unit }}</td><td>{{ line.quantity }}</td><td>{{ line.price }}</td><td>{{ line.net }}</td><td>{{ line.taxRate }}</td></tr></tbody>
       </table>
-      <dl v-if="detail" class="tb-dl"><template v-for="field in fields"><dt :key="field">{{ columnLabel(view, field, detail) }}</dt><dd :key="field+'-v'">{{ display(field,detail[field]) }}</dd></template></dl>
+      <dl v-if="detail" class="tb-dl"><template v-for="field in fields"><dt :key="field">{{ columnLabel(view, field, detail) }}</dt><dd :key="field+'-v'">{{ display(field,rowValue(field,detail)) }}</dd></template></dl>
       <div class="tb-actions">
         <router-link v-if="detail && detail.document_id && view==='entries'" class="tb-secondary" :to="sourceDocument(detail.document_id)">Xem chứng từ gốc</router-link>
         <router-link v-else-if="detail && detail.document_id" class="tb-secondary" :to="{ path: '/portal/entries', query: { ref: detail.document_id, ...period } }">Xem hạch toán của chứng từ</router-link>
@@ -65,10 +68,11 @@
 import { dayRange } from '@/utils/day-range'
 import TablePager from '@/components/TablePager'
 import request from '@/utils/request'
-import { views, columnLabel, isNumericColumn, displayValue, csvCell } from './catalog'
+import { views, columnLabel, isNumericColumn, displayValue, rowValue, csvCell } from './catalog'
 import { dateToday, saveWork } from './work'
 import { delegatedUnit } from '@/utils/work-unit'
 import { voucherContext } from './voucher-session'
+import { buildExportPackage, isTrialWatermarkRequired } from '@/utils/trial-watermark'
 import DocumentFilter from './DocumentFilter'
 import OpeningWarning from './OpeningWarning'
 import RowAction from '@/components/RowAction'
@@ -78,15 +82,24 @@ const lastRowByView = new Map()
 export default {
   name: 'PortalTable',
   components: { StatusText, RowAction, TablePager, DocumentFilter, OpeningWarning },
-  props: { view: { type: String, required: true } },
+  props: { view: { type: String, required: true }},
   data() {
     return { page: 1, total: 0, rows: [], loading: true, error: '', term: '', start: '', end: '',
-      context: '', applied: {}, period: {}, activeRequest: 0, exporting: false, preparing:false, showDetail: false, detail: null }
+      context: '', applied: {}, period: {}, activeRequest: 0, exporting: false, preparing: false, showDetail: false, detail: null }
   },
   computed: {
     spec() { return views[this.view] },
-    actions() { return (this.spec.actions || []).filter(action=>!delegatedUnit() || action[1].startsWith('/portal/') || this.view==='documents') },
-    fields() { return this.spec.columns.split(' ') },
+    actions() { return (this.spec.actions || []).filter(action => !delegatedUnit() || action[1].startsWith('/portal/') || this.view === 'documents') },
+    fields() {
+      const base = this.spec.columns.split(' ')
+      if (this.view === 'inventory' && this.rows.some(r => r.opening_amount != null || r.incoming_amount != null || r.outgoing_amount != null || r.closing_amount != null || r.unit_cost != null || r.cost_status != null || r.provisional != null)) {
+        return [...base, 'opening_amount', 'incoming_amount', 'outgoing_amount', 'closing_amount', 'unit_cost', 'cost_status']
+      }
+      return base
+    },
+    hasProvisionalInventory() {
+      return this.view === 'inventory' && this.rows.some(r => r.provisional === true || r.cost_status === 'provisional')
+    },
     reference() { return this.$route.query.ref || '' }
   },
   watch: { '$route.fullPath': { immediate: true, handler() {
@@ -95,45 +108,43 @@ export default {
     this.start = this.$route.query.from || ''
     this.end = this.$route.query.to || ''
     this.showDetail = false
-    this.page = Math.max(1,parseInt(this.$route.query.page,10) || 1)
-    this.applied = {search:this.term,from:this.start || undefined,to:this.end || undefined,ref:this.reference}
+    this.page = Math.max(1, parseInt(this.$route.query.page, 10) || 1)
+    this.applied = { search: this.term, from: this.start || undefined, to: this.end || undefined, ref: this.reference }
     this.load()
-  } } },
+  } }},
   beforeDestroy() { this.activeRequest++ },
   methods: {
     display: displayValue,
-    columnLabel, isNumericColumn,
+    columnLabel, isNumericColumn, rowValue,
     navigate(path) { this.$router.push(path) },
-    open(row,index) {
+    open(row, index) {
       this.detail = row; this.showDetail = true
-      this.remember(row,index)
+      this.remember(row, index)
     },
-    sourceDocument(ref) { return {path:'/portal/documents',query:{ref,...this.period}} },
-    followAmount(row,field,index) {
-      this.remember(row,index)
-      this.$router.push(this.amountLink(row,field))
+    sourceDocument(ref) { return { path: '/portal/documents', query: { ref, ...this.period }} },
+    followAmount(row, field, index) {
+      this.remember(row, index)
+      this.$router.push(this.amountLink(row, field))
     },
-    amountLink(row,field) {
-      if (!['debit','credit'].includes(field) || row[field] == null || Number(row[field]) === 0) return
-      if (this.view === 'income' && row.account) return {path:'/portal/ledger',query:{ref:row.account+'*',...this.period}}
-      if (['trial','balance','reconciliation'].includes(this.view) && row.account)
-        return {path:'/portal/ledger',query:{ref:row.account,...this.period}}
-      if (this.view === 'ledger' && row.document_id)
-        return {path:'/portal/entries',query:{ref:row.document_id,...this.period}}
+    amountLink(row, field) {
+      if (!['debit', 'credit'].includes(field) || row[field] == null || Number(row[field]) === 0) return
+      if (this.view === 'income' && row.account) return { path: '/portal/ledger', query: { ref: row.account + '*', ...this.period }}
+      if (['trial', 'balance', 'reconciliation'].includes(this.view) && row.account) { return { path: '/portal/ledger', query: { ref: row.account, ...this.period }} }
+      if (this.view === 'ledger' && row.document_id) { return { path: '/portal/entries', query: { ref: row.document_id, ...this.period }} }
     },
-    remember(row,index) {
-      const position = { route:this.$route.fullPath, scope:JSON.stringify(voucherContext()), index, id:row.document_id }
-      lastRowByView.set(this.view,position)
-      window.history.replaceState({...window.history.state,portalRow:position},'')
+    remember(row, index) {
+      const position = { route: this.$route.fullPath, scope: JSON.stringify(voucherContext()), index, id: row.document_id }
+      lastRowByView.set(this.view, position)
+      window.history.replaceState({ ...window.history.state, portalRow: position }, '')
     },
-    clearFilters(){this.term='';this.updateQuery(1,'')},
+    clearFilters() { this.term = ''; this.updateQuery(1, '') },
     async draftInvoice() {
-      this.preparing=true
+      this.preparing = true
       try {
-        const {seller,series,form,code}=this.detail
-        const draft=await request.post('/portal/inbox/draft',{seller,series,form,number:code},{localErrors:true})
-        this.$router.push({path:'/portal/drafts',query:{id:draft.id}})
-      } catch {this.$message.error('Chưa mở được chứng từ nháp.')} finally {this.preparing=false}
+        const { seller, series, form, code } = this.detail
+        const draft = await request.post('/portal/inbox/draft', { seller, series, form, number: code }, { localErrors: true })
+        this.$router.push({ path: '/portal/drafts', query: { id: draft.id }})
+      } catch { this.$message.error('Chưa mở được chứng từ nháp.') } finally { this.preparing = false }
     },
     async archive() {
       this.exporting = true
@@ -142,27 +153,27 @@ export default {
         let data
         const lines = []
         do {
-          data = await request.get('/portal/reconciliation', { params: { ...this.applied, size:500, page }, localErrors:true })
-          for (const r of data.rows) if (r.status === 'Chênh lệch') lines.push([r.account,r.debit,r.entry_debit,r.credit,r.entry_credit].join(' · '))
+          data = await request.get('/portal/reconciliation', { params: { ...this.applied, size: 500, page }, localErrors: true })
+          for (const r of data.rows) if (r.status === 'Chênh lệch') lines.push([r.account, r.debit, r.entry_debit, r.credit, r.entry_credit].join(' · '))
           page++
-        } while ((page-1)*500 < data.total)
-        await saveWork('reconciliations',{ id:crypto.randomUUID(), version:0,date:dateToday(),title:'Đối chiếu ' + dayRange(data.from, data.to),
-          details:{note: data.total + ' tài khoản · ' + lines.length + ' chênh lệch',lines, search:this.applied.search} })
+        } while ((page - 1) * 500 < data.total)
+        await saveWork('reconciliations', { id: crypto.randomUUID(), version: 0, date: dateToday(), title: 'Đối chiếu ' + dayRange(data.from, data.to),
+          details: { note: data.total + ' tài khoản · ' + lines.length + ' chênh lệch', lines, search: this.applied.search }})
         this.$message.success('Đã lưu vào lịch sử đối chiếu')
-      } catch { this.$message.error('Chưa lưu được kết quả đối chiếu.') } finally { this.exporting=false }
+      } catch { this.$message.error('Chưa lưu được kết quả đối chiếu.') } finally { this.exporting = false }
     },
     setReference(ref) { this.updateQuery(1, ref, this.applied) },
-    changePage(value) { this.updateQuery(value,this.reference,this.applied) },
-    apply() { this.updateQuery(1,this.reference) },
-    updateQuery(page,ref,filters = { search:this.term.trim(), from:this.start, to:this.end }) {
-      const query={}
-      if(filters.search)query.search=filters.search
-      if(this.spec.period && filters.from)query.from=filters.from
-      if(this.spec.period && filters.to)query.to=filters.to
-      if(ref)query.ref=ref
-      if(page>1)query.page=String(page)
-      const target={path:this.$route.path,query}
-      if(this.$router.resolve(target).route.fullPath===this.$route.fullPath)this.load()
+    changePage(value) { this.updateQuery(value, this.reference, this.applied) },
+    apply() { this.updateQuery(1, this.reference) },
+    updateQuery(page, ref, filters = { search: this.term.trim(), from: this.start, to: this.end }) {
+      const query = {}
+      if (filters.search)query.search = filters.search
+      if (this.spec.period && filters.from)query.from = filters.from
+      if (this.spec.period && filters.to)query.to = filters.to
+      if (ref)query.ref = ref
+      if (page > 1)query.page = String(page)
+      const target = { path: this.$route.path, query }
+      if (this.$router.resolve(target).route.fullPath === this.$route.fullPath) this.load()
       else this.$router.replace(target)
     },
     async load() {
@@ -177,15 +188,15 @@ export default {
         this.context = data.mst
         this.start = data.from
         this.end = data.to
-        this.period = {from:data.from,to:data.to}
-        const back=[(window.history.state || {}).portalRow,lastRowByView.get(this.view)].find(position =>
+        this.period = { from: data.from, to: data.to }
+        const back = [(window.history.state || {}).portalRow, lastRowByView.get(this.view)].find(position =>
           position && position.route === this.$route.fullPath && position.scope === JSON.stringify(voucherContext()))
-        if(back){
-          const index=back.id && (!this.rows[back.index] || this.rows[back.index].document_id!==back.id) ? this.rows.findIndex(row=>row.document_id===back.id) : back.index
-          this.$nextTick(()=>{
-            const selector='[data-detail="'+index+'"]'
-            const button=this.$el.querySelector('.el-table__fixed-right '+selector) || this.$el.querySelector(selector)
-            if(button)button.focus()
+        if (back) {
+          const index = back.id && (!this.rows[back.index] || this.rows[back.index].document_id !== back.id) ? this.rows.findIndex(row => row.document_id === back.id) : back.index
+          this.$nextTick(() => {
+            const selector = '[data-detail="' + index + '"]'
+            const button = this.$el.querySelector('.el-table__fixed-right ' + selector) || this.$el.querySelector(selector)
+            if (button)button.focus()
           })
         }
       } catch {
@@ -205,13 +216,20 @@ export default {
         let result
         do {
           result = await request.get('/portal/' + view, { params: { ...params, page }, localErrors: true })
-          for (const row of result.rows) lines.push(fields.map(field => csvCell(row[field])).join(','))
+          for (const row of result.rows) lines.push(fields.map(field => csvCell(field === 'deductible' && row[field] ? displayValue(field, row[field]) : rowValue(field, row))).join(','))
           page++
         } while ((page - 1) * params.size < result.total)
-        const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+        const pkg = await buildExportPackage({
+          baseName: [view, result.mst, result.from, result.to].filter(Boolean).join('-'),
+          csvContent: lines.join('\r\n'),
+          isTrial: isTrialWatermarkRequired(),
+          meta: { mst: result.mst, period: [result.from, result.to].filter(Boolean).join(' - ') }
+        })
+        if (pkg.watermarked && this.$message && this.$message.info) this.$message.info(pkg.notice)
+        const url = URL.createObjectURL(pkg.blob)
         const anchor = document.createElement('a')
         anchor.href = url
-        anchor.download = [view,result.mst,result.from,result.to].join('-') + '.csv'
+        anchor.download = pkg.downloadName
         anchor.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       } catch { this.$message.error('Xuất dữ liệu thất bại. Vui lòng thử lại.') } finally { this.exporting = false }

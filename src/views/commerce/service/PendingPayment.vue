@@ -1,15 +1,19 @@
 <template>
-  <article class="svc-pay" :data-order-id="order.id" :id="'order-' + order.id" aria-labelledby="svc-pay-title">
+  <article :id="'order-' + order.id" class="svc-pay" :data-order-id="order.id" aria-labelledby="svc-pay-title">
     <header class="svc-pay__head">
-      <h2 id="svc-pay-title">{{ confirming ? 'Đang xác nhận thanh toán' : 'Chờ thanh toán' }}</h2>
+      <h2 id="svc-pay-title">{{ pendingActivation ? 'Đã nhận tiền, đang kích hoạt' : confirming ? 'Đang xác nhận thanh toán' : 'Chờ thanh toán' }}</h2>
       <p>Đơn <strong class="mono">{{ order.transfer_code }}</strong>, {{ title }}</p>
     </header>
-    <div v-if="confirming" class="svc-pay__notice" role="status">
+    <div v-if="pendingActivation" class="svc-pay__notice" role="status" data-testid="pending-activation-lock">
+      <p><strong>Đã nhận tiền, đang kích hoạt.</strong> Mã tra cứu: <strong class="mono">{{ order.reference || order.transfer_code }}</strong>.</p>
+      <p>Hệ thống đang kích hoạt gói dịch vụ từ biên nhận đã ghi nhận. Không chuyển khoản lại và không tạo đơn thanh toán thay thế.</p>
+    </div>
+    <div v-else-if="confirming" class="svc-pay__notice" role="status">
       <p><strong>Đã nhận thông tin chuyển khoản.</strong> Bạn báo đã chuyển {{ money(lastClaim.amount) }} lúc {{ time(lastClaim.paid_at) }}.
         Chúng tôi xác nhận {{ company.sla || 'trong giờ làm việc' }}. Giờ làm việc {{ company.hours }}. Ngoài giờ, đơn được xử lý vào đầu giờ làm việc kế tiếp.</p>
       <p>Đơn không tự hết hạn trong lúc chờ xác nhận.</p>
     </div>
-    <div class="svc-pay__grid">
+    <div v-if="!pendingActivation" class="svc-pay__grid" data-testid="pending-payment-qr-grid">
       <figure class="svc-pay__qr">
         <img v-if="qrUrl" :src="qrUrl" :alt="'Mã QR chuyển khoản đơn ' + order.transfer_code" width="220" height="220">
         <p v-else class="svc-pay__noqr">{{ qrNote }}</p>
@@ -27,7 +31,7 @@
           <dt>Hạn thanh toán</dt><dd>{{ time(order.expires) }}<template v-if="!confirming">. <pay-countdown :expires="order.expires" /></template></dd>
         </dl>
         <p class="svc-hint">Ghi đúng nội dung {{ order.transfer_code }} để chúng tôi xác nhận nhanh. Chúng tôi xác nhận {{ company.sla || 'trong giờ làm việc' }}. Giờ làm việc {{ company.hours }}.</p>
-        <div v-if="canBill" class="svc-pay__actions">
+        <div v-if="canBill && !pendingActivation" class="svc-pay__actions">
           <button v-if="!confirming" type="button" class="svc-btn" :disabled="busy" @click="$emit('claim', order)">Tôi đã chuyển khoản</button>
           <button v-else type="button" class="svc-btn svc-btn--ghost" :disabled="busy" @click="$emit('claim', order)">Gửi thêm thông tin</button>
           <button v-if="gatewayEnabled" type="button" class="svc-btn svc-btn--ghost" :disabled="busy" @click="$emit('gateway', order)">Thanh toán qua cổng</button>
@@ -48,6 +52,7 @@ import PayCountdown from '../billing/PayCountdown'
 import OrderTimeline from './OrderTimeline'
 import PaymentFaq from './PaymentFaq'
 import { left, money, orderTitle, time } from './format'
+import { isPaidPendingActivation } from '../trial/trial-policy'
 
 // R2.4, R7.5: the open order with its VietQR, transfer details and copy buttons.
 export default {
@@ -64,6 +69,7 @@ export default {
   },
   data: () => ({ qrUrl: '', qrNote: 'Đang tải mã QR.' }),
   computed: {
+    pendingActivation() { return isPaidPendingActivation(this.order) },
     confirming() { return this.order.state === 'confirming' },
     remaining() { return left(this.order) },
     title() { return orderTitle(this.order) + ', ' + money(this.order.total) },
@@ -77,6 +83,10 @@ export default {
     money, time,
     // The image needs the sign-in token, so it is fetched and shown from memory.
     async loadQr() {
+      if (this.pendingActivation) {
+        this.qrUrl = ''
+        return
+      }
       try {
         const blob = await request.get(this.qrPath, { localErrors: true, responseType: 'blob' })
         if (this.qrUrl) URL.revokeObjectURL(this.qrUrl)

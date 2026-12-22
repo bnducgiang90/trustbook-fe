@@ -58,8 +58,8 @@ test('01/GTGT giữ bảng kê và khấu trừ dương', () => {
   expect(['34', '35', '41', '43'].map(c => row(c).value)).toEqual(['12', '1', '19', '17'])
 })
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
-async function mount() {
-  const wrapper = shallowMount(Reports, { stubs: { 'router-link': true, 'el-dialog': { template: '<div><slot/></div>' }}, mocks: { $route: { query: {}, fullPath: '/reports' }, $message: { success: jest.fn() }}})
+async function mount(propsData = {}) {
+  const wrapper = shallowMount(Reports, { propsData, stubs: { 'router-link': true, 'el-dialog': { template: '<div><slot/></div>' }}, mocks: { $route: { query: {}, fullPath: '/reports' }, $message: { success: jest.fn() }}})
   await flush()
   return wrapper
 }
@@ -206,5 +206,18 @@ test.each(['34', '35'])('01/GTGT giữ %s nhập tay và lấy từ sổ khi tr�
   vm.editLine(detail)
   expect(line).toMatchObject({ value: '0', source: 'Công thức' })
   expect(vm.isFormula(line)).toBe(true)
+  w.destroy()
+})
+
+test('tờ khai lấy [25] từ thuế được khấu trừ, [24] giữ toàn bộ thuế mua vào', async() => {
+  request.get.mockImplementation(async path => path === '/portal/vat'
+    ? { rows: [{ kind: 'Mua vào', net: '3000000', tax: '300000', deductible_tax: '200000' }, { kind: 'Bán ra', net: '5000000', tax: '500000' }] }
+    : { mst: 'a', from: '2026-01-01', to: '2026-12-31', rows: [] })
+  const w = await mount({ tax: true })
+  const vm = w.vm
+  vm.selected = 'tax-vat'
+  await vm.prepare()
+  const value = code => vm.sheet.details.lines.find(line => line.code === code).value
+  expect([value('24'), value('25'), value('36')]).toEqual(['300000', '200000', '300000'])
   w.destroy()
 })

@@ -13,7 +13,7 @@
         :collapse-transition="false"
         mode="vertical"
       >
-        <sidebar-item v-for="route in menu" :key="route.path" :item="route" :base-path="route.path" />
+        <sidebar-item v-for="route in menu" :key="route.path" :item="route" :base-path="route.path" :collapse="isCollapse" />
       </el-menu>
     </el-scrollbar>
   </div>
@@ -25,17 +25,12 @@ import Logo from './Logo'
 import SidebarItem from './SidebarItem'
 import variables from '@/styles/variables.scss'
 import { selectedUnit, delegatedUnit, unassigned } from '@/utils/work-unit'
-import { navigation,navTitle } from './navigation'
+import { navigation, navTitle } from './navigation'
 import request from '@/utils/request'
 
 export default {
   components: { SidebarItem, Logo },
-  data() { return { unitName:'' } },
-  async created() {
-    if (unassigned()) return
-    try { const data=await request.get('/portal/units',{localErrors:true,background:true}); this.unitName=data.rows.length ? data.rows[0].name : '' } catch { this.unitName='' }
-  },
-  methods: { navTitle },
+  data() { return { unitName: '' } },
   computed: {
     ...mapGetters([
       'sidebar'
@@ -62,6 +57,11 @@ export default {
     isCollapse() {
       return !this.sidebar.opened
     }
-  }
+  },
+  async created() {
+    if (unassigned()) return
+    try { const data = await request.get('/portal/units', { localErrors: true, background: true }); this.unitName = data.rows.length ? data.rows[0].name : '' } catch { this.unitName = '' }
+  },
+  methods: { navTitle }
 }
 </script>

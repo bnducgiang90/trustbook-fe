@@ -1,0 +1,141 @@
+// Stock cost calculation preview/apply, reference cost lookup, and period-close blocker helpers (FEAT-BA-1712 · C3 / #20 / #21b).
+import request from '@/utils/request'
+
+function makeUuid() {
+  if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return 'cost-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36)
+}
+
+export const COST_STATUS_LABELS = Object.freeze({
+  reference: 'Giá tham khảo',
+  provisional: 'Giá tạm',
+  official: 'Chính thức',
+  posted: 'Đã ghi sổ',
+  preview: 'Xem trước',
+  applied: 'Đã áp dụng',
+  stale: 'Hết hạn / dữ liệu đổi',
+  failed: 'Lỗi tính giá'
+})
+
+export const COST_ERROR_MESSAGES = Object.freeze({
+  opening_missing: 'Thiếu số dư tồn đầu kỳ đã xác nhận. Hãy khai báo và xác nhận tồn đầu trước khi tính giá vốn.',
+  account_mapping_required: 'Thiếu hoặc mơ hồ tài khoản tồn kho (TK tồn). Kiểm tra danh mục vật tư và chứng từ liên quan.',
+  provisional_cost: 'Còn phát sinh dùng giá tạm do xuất âm hoặc thiếu giá nhập. Chưa thể áp dụng hoặc khóa kỳ khi còn giá tạm.',
+  period_locked: 'Kỳ hoặc năm kế toán đã khóa, không thể thay đổi giá vốn trong kỳ đã chốt.',
+  preview_stale: 'Bản xem trước đã quá hạn 15 phút hoặc dữ liệu nguồn vừa thay đổi. Bấm Xem trước lại để cập nhật.',
+  cost_recalc_required: 'Dữ liệu nhập xuất kho đã thay đổi sau lần tính giá gần nhất. Cần tính lại và đối soát giá vốn trước khi khóa kỳ.',
+  cost_dirty: 'Dữ liệu nhập xuất kho đã thay đổi sau lần tính giá gần nhất. Cần tính lại và đối soát giá vốn trước khi khóa kỳ.',
+  cost_unreconciled: 'Chênh lệch giữa sổ phụ, thẻ kho và sổ cái theo từng TK tồn chưa bằng 0.',
+  cost_run_failed: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.',
+  cost_run_incomplete: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.'
+})
+
+export function costStatusLabel(status, provisional = false) {
+  if (provisional) return COST_STATUS_LABELS.provisional
+  return COST_STATUS_LABELS[status] || status || 'Chưa xác định'
+}
+
+export function previewRemainingMs(expiresAt, now = Date.now()) {
+  if (!expiresAt) return 0
+  const ts = Date.parse(expiresAt)
+  if (Number.isNaN(ts)) return 0
+  return Math.max(0, ts - now)
+}
+
+export function isPreviewExpired(expiresAt, now = Date.now()) {
+  if (!expiresAt) return false
+  const ts = Date.parse(expiresAt)
+  return !Number.isNaN(ts) && ts <= now
+}
+
+export function formatRemainingTime(expiresAt, now = Date.now()) {
+  if (!expiresAt) return ''
+  const ms = previewRemainingMs(expiresAt, now)
+  if (ms <= 0) return 'Đã quá hạn 15 phút (cần xem trước lại)'
+  const totalSec = Math.ceil(ms / 1000)
+  const mins = Math.floor(totalSec / 60)
+  const secs = totalSec % 60
+  return 'Còn ' + mins + ' phút ' + String(secs).padStart(2, '0') + ' giây'
+}
+
+/**
+ * Extracts user-friendly error message and blocker items from cost_close_check_v1 or cost-run API failures.
+ */
+export function parseCostError(err, fallback = 'Chưa thực hiện được thao tác giá vốn. Thử lại sau.') {
+  const data = (err && err.response && err.response.data) || {}
+  const code = data.code || ''
+  const rawBlockers = Array.isArray(data.blockers) ? data.blockers
+    : Array.isArray(data.issues) ? data.issues : []
+  const blockers = rawBlockers.map(item => {
+    if (typeof item === 'string') return { code: '', message: item }
+    const itemCode = item.code || ''
+    return {
+      code: itemCode,
+      message: item.message || COST_ERROR_MESSAGES[itemCode] || itemCode || 'Chặn nghiệp vụ giá vốn',
+      scope: item.scope || item.warehouse || item.account || ''
+    }
+  })
+  const message = data.message || COST_ERROR_MESSAGES[code] || (blockers.length ? blockers[0].message : fallback)
+  const isCostCloseBlocker = Boolean(
+    COST_ERROR_MESSAGES[code] ||
+    blockers.some(b => Boolean(COST_ERROR_MESSAGES[b.code])) ||
+    (data.source === 'cost_close_check_v1')
+  )
+  return { code, message, blockers, isCostCloseBlocker }
+}
+
+/**
+ * Reference cost lookup for TAB StockOut (GET /portal/stock/cost-reference).
+ * Never computes cost on FE; requires explicit warehouse, itemId, account, date.
+ */
+export async function fetchCostReference({ warehouse, itemId, account, date }) {
+  if (!warehouse || !itemId || !account || !date) return null
+  return request.get('/portal/stock/cost-reference', {
+    params: {
+      warehouse: String(warehouse),
+      itemId: String(itemId),
+      account: String(account),
+      date: String(date)
+    },
+    localErrors: true,
+    preserveEditor: true
+  })
+}
+
+/**
+ * Preview a stock cost run (POST /portal/stock/cost-runs/preview).
+ */
+export async function previewCostRun({ from, to, warehouseIds = [], itemIds = [], page = 1, size = 30 }) {
+  return request.post('/portal/stock/cost-runs/preview', {
+    from,
+    to,
+    warehouseIds: (warehouseIds || []).map(String).filter(Boolean),
+    itemIds: (itemIds || []).map(String).filter(Boolean),
+    page,
+    size
+  }, { localErrors: true })
+}
+
+/**
+ * Read a stock cost run with pagination (GET /portal/stock/cost-runs/{id}).
+ */
+export async function readCostRun(id, { page = 1, size = 30 } = {}) {
+  return request.get('/portal/stock/cost-runs/' + encodeURIComponent(String(id)), {
+    params: { page, size },
+    localErrors: true
+  })
+}
+
+/**
+ * Apply a previewed stock cost run (POST /portal/stock/cost-runs/{id}/apply).
+ */
+export async function applyCostRun(id, { requestId, version, sourceVersion, reason = '' }) {
+  return request.post('/portal/stock/cost-runs/' + encodeURIComponent(String(id)) + '/apply', {
+    requestId: requestId || makeUuid(),
+    version,
+    sourceVersion,
+    reason: String(reason || '').trim()
+  }, { localErrors: true })
+}

@@ -2,6 +2,7 @@
 // between the ledger lines and the stock and invoice tabs. Pure functions, so they are unit tested.
 import Big from 'big.js'
 import { parseAmount, moneyText, populated, lineAmount } from './voucher-fields'
+import { allocateLargestRemainder } from './voucher-allocations'
 
 const UNITS = { k: 1e3, nghin: 1e3, 'nghìn': 1e3, ng: 1e3, tr: 1e6, 'triệu': 1e6, trieu: 1e6, m: 1e6, 'tỷ': 1e9, ty: 1e9, b: 1e9 }
 
@@ -167,9 +168,11 @@ export function purchaseGap(data, scale) {
     expected = expected.plus(v)
   }
   for (const row of invoices) {
-    const v = amount(row, 'tienThue', scale)
+    // Tax that cannot be deducted is added to the cost at posting, not to the lines typed here.
+    const blocked = row.khongKhauTru === true
+    const v = blocked ? Big(0) : amount(row, 'tienThue', scale)
     if (!stock.length) {
-      const total = amount(row, 'tongTien', scale)
+      const total = blocked ? null : amount(row, 'tongTien', scale)
       const goods = amount(row, 'tienHang', scale)
       if (!total && !goods) return null
       expected = expected.plus(total || goods.plus(v || 0))
@@ -208,15 +211,24 @@ export function syncTaxEntry(data, invoiceTab, scale, auto) {
   const side = incoming ? 'debit' : 'credit'
   const opposite = incoming ? 'credit' : 'debit'
   const totals = new Map()
+  const blocked = new Set()
   for (const row of (data[invoiceTab] || []).filter(populated)) {
     const code = incoming ? row.tkThueDauVao || '1331' : row.tkThueDauRa || '33311'
     const tax = amount(row, 'tienThue', scale)
-    if (tax) totals.set(code, (totals.get(code) || Big(0)).plus(tax))
+    if (!tax) continue
+    const skip = incoming && row.khongKhauTru === true
+    if (skip) blocked.add(code)
+    totals.set(code, (totals.get(code) || Big(0)).plus(skip ? 0 : tax))
   }
   const actions = []
   for (const [code, total] of totals) {
     const rows = data.entries.filter(r => r[side] === code)
     const value = moneyText(total.toFixed())
+    // No tax is left to deduct, so the tax account must not be debited at all (SPEC G3).
+    if (rows.length && total.eq(0) && blocked.has(code)) {
+      actions.push(rows.length > 1 ? { type: 'warn', code, value: '0' } : { type: 'drop', code, value: '0', rows })
+      continue
+    }
     if (!rows.length) {
       if (total.gt(0)) actions.push({ type: 'add', code, value, side, opposite, account: (data.entries.find(populated) || {})[opposite] || '' })
       continue
@@ -231,4 +243,47 @@ export function syncTaxEntry(data, invoiceTab, scale, auto) {
     }
   }
   return actions
+}
+
+// Tax of the purchase invoices marked as not deductible.
+export function nonDeductibleTax(data, scale) {
+  return (data.invoiceIn || []).filter(row => row.khongKhauTru === true)
+    .reduce((sum, row) => sum.plus(amount(row, 'tienThue', scale) || 0), Big(0))
+}
+export function goodsLines(data, scale) {
+  return (data.stockIn || []).filter(row => populated(row) && (amount(row, 'thanhTien', scale) || Big(0)).gt(0))
+}
+// Debit lines that can take the tax of goods which do not pass through stock, with their line numbers.
+export function expenseLines(data) {
+  return (data.entries || []).filter(populated).map((row, i) => ({ row, n: i + 1 }))
+    .filter(line => line.row.debit && !String(line.row.debit).startsWith('133'))
+}
+/**
+ * SPEC G4 & F-06 (CT08): the tax that cannot be deducted goes to the goods by their amount using
+ * Largest Remainder (ties broken by basis descending, then stable ID descending), or to one chosen
+ * expense line. Always computed from the invoices, so marking twice adds nothing twice.
+ * Returns the [row, value] pairs of `thueKhongKhauTru` that have to change.
+ */
+export function allocateTax(data, scale) {
+  const total = nonDeductibleTax(data, scale)
+  const wanted = new Map()
+  const goods = total.gt(0) ? goodsLines(data, scale) : []
+  if (goods.length) {
+    const targets = goods.map((row, i) => ({
+      id: String(row.lineId || row.key || i),
+      base: amount(row, 'thanhTien', scale)
+    }))
+    const shares = allocateLargestRemainder(total, targets, scale)
+    goods.forEach((row, i) => {
+      const share = Big(shares[i].amount)
+      wanted.set(row, share.gt(0) ? share.toFixed() : '')
+    })
+  } else if (total.gt(0)) {
+    const lines = expenseLines(data)
+    const chosen = lines.find(line => line.row.thueKhongKhauTru) || (lines.length === 1 ? lines[0] : null)
+    if (chosen) wanted.set(chosen.row, total.toFixed())
+  }
+  return (data.entries || []).concat(data.stockIn || [])
+    .map(row => [row, wanted.get(row) || ''])
+    .filter(([row, value]) => (row.thueKhongKhauTru || '') !== value)
 }

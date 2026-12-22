@@ -50,3 +50,15 @@ test('lọc mã ban đầu và bỏ lọc kho', async() => {
   expect(wrapper.emitted('show-all')).toHaveLength(1)
   wrapper.destroy()
 })
+
+test('nút Xem tất cả giữ chữ cũ cho vật tư, đổi được cho đối tác', async() => {
+  const label = async props => {
+    const wrapper = open({ canShowAll: true, ...props })
+    await wrapper.vm.$nextTick()
+    const text = wrapper.findAll('button').wrappers.map(b => b.text()).find(t => t.startsWith('Xem tất cả'))
+    wrapper.destroy()
+    return text
+  }
+  expect(await label()).toBe('Xem tất cả vật tư trong đơn vị')
+  expect(await label({ showAllLabel: 'Xem tất cả đối tác' })).toBe('Xem tất cả đối tác')
+})

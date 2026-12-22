@@ -4,6 +4,13 @@
       <label class="bp-year">Năm<select v-model.number="year" @change="load"><option v-for="y in years" :key="y" :value="y">{{ y }}</option></select></label>
     </header>
     <p v-if="error" role="alert" class="tb-notice">{{ error }}</p>
+    <div v-if="blockers.length" role="alert" class="tb-notice bp-blockers" data-testid="period-close-blockers">
+      <strong>Không thể khóa kỳ do kiểm tra giá vốn:</strong>
+      <ul>
+        <li v-for="(b, idx) in blockers" :key="idx">{{ b.code ? b.code + ': ' : '' }}{{ b.message }}<span v-if="b.scope"> ({{ b.scope }})</span></li>
+      </ul>
+      <router-link class="tb-link" to="/portal/stock-cost">Mở màn Tính giá vốn để xử lý</router-link>
+    </div>
     <p class="tb-help">Tháng đã khóa không nhận thêm, sửa hay xóa chứng từ có ngày trong tháng, ở mọi màn nhập. Chỉ quản trị đơn vị khóa và mở khóa được. Mở khóa cần ghi lý do.</p>
     <section class="tb-panel">
       <table class="tb-grid" data-testid="book-periods">
@@ -44,13 +51,14 @@
 import request from '@/utils/request'
 import RowAction from '@/components/RowAction'
 import StatusText from '@/components/StatusText'
+import { parseCostError } from './stock-cost'
 const local = { localErrors: true }
 
-// Spec P12: monthly lock of the books for the selected unit.
+// Spec P12 & F-08: monthly lock of the books for the selected unit, showing cost_close_check_v1 blockers clearly.
 export default {
-  components: { StatusText, RowAction },
   name: 'BookPeriods',
-  data: () => ({ year: new Date().getFullYear(), months: [], log: [], manager: false, busy: false, error: '', opening: null, reason: '' }),
+  components: { StatusText, RowAction },
+  data: () => ({ year: new Date().getFullYear(), months: [], log: [], manager: false, busy: false, error: '', blockers: [], opening: null, reason: '' }),
   computed: {
     years() { const y = new Date().getFullYear(); return [y - 2, y - 1, y, y + 1].filter((v, i, a) => a.indexOf(v) === i) }
   },
@@ -59,8 +67,13 @@ export default {
     time: v => v ? new Date(v).toLocaleString('vi-VN') : '',
     future(m) { return new Date(m.month + 'T00:00:00') > new Date() },
     async run(work) {
-      this.busy = true; this.error = ''
-      try { await work() } catch (e) { this.error = (e.response && e.response.data && e.response.data.message) || 'Chưa thực hiện được. Thử lại sau.' } finally { this.busy = false }
+      this.busy = true; this.error = ''; this.blockers = []
+      try { await work() } catch (e) {
+        const parsed = parseCostError(e, 'Chưa thực hiện được. Thử lại sau.')
+        this.error = parsed.message
+        if (parsed.blockers.length) this.blockers = parsed.blockers
+        else if (parsed.isCostCloseBlocker) this.blockers = [{ code: parsed.code, message: parsed.message }]
+      } finally { this.busy = false }
     },
     load() {
       return this.run(async() => {
@@ -72,14 +85,16 @@ export default {
       try {
         await this.$confirm('Khóa sổ tháng ' + Number(m.month.slice(5, 7)) + '/' + m.month.slice(0, 4) + '? Không ai thêm, sửa hay xóa chứng từ trong tháng này cho tới khi mở khóa.', 'Khóa sổ', { confirmButtonText: 'Khóa sổ', cancelButtonText: 'Hủy' })
       } catch { return }
-      await this.run(async() => { await request.post('/portal/periods/lock', { month: m.month }, local) })
-      await this.load()
+      let ok = false
+      await this.run(async() => { await request.post('/portal/periods/lock', { month: m.month }, local); ok = true })
+      if (ok) await this.load()
     },
     ask(m) { this.opening = m; this.reason = '' },
     async unlock() {
       const m = this.opening
-      await this.run(async() => { await request.post('/portal/periods/unlock', { month: m.month, reason: this.reason }, local); this.opening = null })
-      await this.load()
+      let ok = false
+      await this.run(async() => { await request.post('/portal/periods/unlock', { month: m.month, reason: this.reason }, local); this.opening = null; ok = true })
+      if (ok) await this.load()
     }
   }
 }

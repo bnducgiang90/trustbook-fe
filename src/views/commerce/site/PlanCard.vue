@@ -29,6 +29,12 @@
         :class="recommended ? 'tb-btn--seal' : 'tb-btn--primary'"
         :to="signedIn ? { path: '/portal/service', query: { plan: plan.key, months: String(months) }} : { path: '/dang-ky', query: { plan: plan.key, months: String(months) }}"
       >Đăng ký {{ plan.key }}</router-link>
+      <router-link
+        v-if="offer"
+        class="tb-btn tb-btn--ghost"
+        data-testid="plan-trial-cta"
+        :to="signedIn ? { path: '/portal/service', query: { plan: plan.key, trial: '1' }} : { path: '/dang-ky', query: { plan: plan.key, trial: '1' }}"
+      >Dùng thử 14 ngày</router-link>
       <button v-if="plan.consult" type="button" class="tb-btn tb-btn--ghost" @click="$emit('consult', plan.key)">
         <plan-icon name="calendar" :size="18" />Đặt lịch tư vấn
       </button>

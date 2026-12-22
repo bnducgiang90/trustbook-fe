@@ -1,5 +1,5 @@
 import Big from 'big.js'
-import { displayValue, vouchers } from './catalog'
+import { displayValue } from './catalog'
 
 const ledger = [
   ['debit', 'TK Nợ', 'accounts'],
@@ -44,6 +44,11 @@ const invoice = role => [
   ['tongTien', 'Tổng tiền', 'money'],
   ['ghiChu', 'Ghi chú']
 ]
+// Purchase invoices can mark their tax as not deductible (SPEC G3).
+function withDeduction(fields) {
+  const at = fields.findIndex(f => f[0] === 'tienThue') + 1
+  return [...fields.slice(0, at), ['khongKhauTru', 'Không khấu trừ', 'flag'], ...fields.slice(at)]
+}
 export const sections = {
   assets: ['Thẻ tài sản', [['code', 'Mã tài sản'], ['account', 'TK tài sản', 'accounts'], ['warehouse', 'Kho', 'warehouses'],
     ['group', 'Nhóm tài sản'], ['quantity', 'Số lượng', 'quantity'], ['value', 'Giá trị biến động', 'money'], ['entry', 'Dòng hạch toán']]],
@@ -59,9 +64,30 @@ export const sections = {
       ['donGiaVon', 'Đơn giá vốn', 'quantity'], ['thanhTien', 'Thành tiền vốn', 'money'],
       ['donGiaBan', 'Đơn giá bán', 'quantity'], ['thanhTienBan', 'Thành tiền bán', 'money'], ...stockTotals]
   ],
-  invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...invoice('bán')]],
+  invoiceIn: ['Hóa đơn mua vào', [['tkThueDauVao', 'TK thuế đầu vào', 'accounts'], ...withDeduction(invoice('bán'))]],
   invoiceOut: ['Hóa đơn bán ra', [['tkThueDauRa', 'TK thuế đầu ra', 'accounts'], ...invoice('mua')]]
 }
+// The voucher kinds of SPEC section B, the same rows as GET /portal/voucher_kinds. Used until that
+// catalog has loaded and when it cannot be loaded, so the menu and the entry screens keep working.
+const declare = ([kind, code, name, menuName, tabs, partnerRole, payment, entryPath], index) => Object.freeze({
+  kind, code, name, menu_name: menuName, tabs, partner_role: partnerRole, default_payment: payment,
+  menu_order: index + 1, entry_path: entryPath
+})
+export const KINDS = Object.freeze([
+  ['phieuthutienmat', 'PT', 'Phiếu thu tiền mặt', 'Phiếu thu tiền mặt', ['stockOut', 'invoiceOut'], 'customer', 'TM', '/nhap/phieuthutienmat'],
+  ['phieuchitienmat', 'PC', 'Phiếu chi tiền mặt', 'Phiếu chi tiền mặt', ['stockIn', 'invoiceIn'], 'supplier', 'TM', '/nhap/phieuchitienmat'],
+  ['chungtunganhang', 'NH', 'Chứng từ ngân hàng', 'Chứng từ ngân hàng', ['invoiceIn'], 'both', 'CK', '/nhap/chungtunganhang'],
+  ['purchase.receipt', 'PN', 'Mua hàng chưa thanh toán', 'Mua hàng chưa thanh toán', [], 'supplier', null, '/mua-hang/nhap-kho'],
+  ['banhangthutiensau', 'BH', 'Bán hàng thu tiền sau', 'Bán hàng thu tiền sau', ['stockOut', 'invoiceOut'], 'customer', 'CK', '/nhap/banhangthutiensau'],
+  ['phieunhapvattucongcu', 'PN', 'Nhập vật tư - công cụ', 'Phiếu nhập vật tư - công cụ', ['stockIn', 'invoiceIn'], 'supplier', 'CK', '/nhap/phieunhapvattucongcu'],
+  ['chungtuluuchuyennoibo', 'LC', 'Lưu chuyển nội bộ', 'Chứng từ lưu chuyển nội bộ', ['stockIn', 'stockOut'], 'none', null, '/nhap/chungtuluuchuyennoibo'],
+  ['tangtaisan', 'TT', 'Tăng tài sản', 'Tăng tài sản - CP trả trước', ['assets', 'invoiceIn'], 'both', 'CK', '/nhap/tangtaisan'],
+  ['giamtaisan', 'GT', 'Giảm tài sản', 'Giảm tài sản - CP trả trước', ['assets', 'invoiceOut'], 'both', 'CK', '/nhap/giamtaisan'],
+  ['chungtughiso', 'GS', 'Chứng từ ghi sổ', 'Chứng từ ghi sổ', ['invoiceIn'], 'both', 'CK', '/nhap/chungtughiso'],
+  ['phieuxuatvattucongcu', 'PX', 'Phiếu xuất kho', 'Phiếu xuất kho', ['stockOut', 'invoiceOut'], 'both', null, '/nhap/phieuxuatvattucongcu'],
+  ['khauhaotaisan', 'KH', 'Khấu hao tài sản', 'Khấu hao & phân bổ tháng', ['assets'], 'none', null, '/nhap/khauhaotaisan']
+].map(declare))
+
 // Codes of the shared payment method list (tbldmhinhthuctt), used until that list has loaded.
 export const paymentMethods = [['TM', 'Tiền mặt'], ['CK', 'Chuyển khoản']]
 // Values an older version of the entry screens saved.
@@ -79,29 +105,32 @@ export const headerFields = [
   ['nganHang', 'Ngân hàng', 'bankNames'],
   ['hinhThucTT', 'Hình thức thanh toán', 'payment'],
   ['tenNguoiGiaoDich', 'Người giao dịch', 'contacts'],
-  ['hienSoChungTu', 'Hiện số chứng từ', 'flag']
+  ['hienSoChungTu', 'In số chứng từ', 'flag']
 ]
-const layouts = {
-  tangtaisan: ['assets'], giamtaisan: ['assets'], khauhaotaisan: ['assets'],
-  phieuthutienmat: ['stockOut', 'invoiceOut'],
-  phieuchitienmat: ['stockIn', 'invoiceIn'],
-  phieunhapvattucongcu: ['stockIn', 'invoiceIn'],
-  banhangthutiensau: ['stockOut', 'invoiceOut'],
-  chungtunganhang: ['invoiceIn'],
-  chungtughiso: ['invoiceIn'],
-  chungtuluuchuyennoibo: ['stockIn', 'stockOut']
+// Drafts keep the voucher name as their key (SPEC B5); older ones wrote it with an en dash.
+export function kindByKey(key, kinds = KINDS) {
+  if (!key) return undefined
+  return kinds.find(k => k.kind === key)
 }
-export function voucherSections(kind) {
-  const pair = vouchers.find((v) => v[0] === kind)
-  return ['entries', ...(pair ? layouts[pair[1].split('/').pop()] : [])]
+export function kindByName(name, kinds = KINDS) {
+  const wanted = String(name || '').replace('\u2013', '-')
+  return kinds.find(k => k.name === wanted) || kinds.find(k => k.menu_name === wanted)
+}
+export function voucherSections(name, kinds = KINDS, kindKey = '') {
+  const kind = kindByKey(kindKey, kinds) || kindByName(name, kinds)
+  return ['entries', ...(kind ? kind.tabs : [])]
 }
 export function blankLine() {
-  return { key: crypto.randomUUID() }
+  const id = crypto.randomUUID()
+  return { key: id, lineId: id }
 }
 export function populated(row) {
+  if (!row || typeof row !== 'object') return false
   return Object.keys(row).some(
     (k) =>
       k !== 'key' &&
+      k !== 'lineId' &&
+      k !== 'allocations' &&
       k !== 'inputAmount' &&
       k !== 'originalAmount' &&
       row[k] !== '' &&
@@ -152,14 +181,13 @@ export function fold(s) {
     .trim()
 }
 
-export function partnerRole(kind) {
-  if (['Phiếu chi tiền mặt', 'Nhập vật tư - công cụ'].includes(kind)) return 'supplier'
-  if (['Phiếu thu tiền mặt', 'Bán hàng thu tiền sau'].includes(kind)) return 'customer'
-  return 'both'
+export function partnerRole(name, kinds = KINDS) {
+  const kind = kindByName(name, kinds)
+  return kind ? kind.partner_role : 'both'
 }
-export function defaultPayment(kind) {
-  if (['Phiếu chi tiền mặt', 'Phiếu thu tiền mặt'].includes(kind)) return 'TM'
-  return ['Chứng từ ngân hàng', 'Nhập vật tư - công cụ', 'Bán hàng thu tiền sau'].includes(kind) ? 'CK' : ''
+export function defaultPayment(name, kinds = KINDS) {
+  const kind = kindByName(name, kinds)
+  return (kind && kind.default_payment) || ''
 }
 export function resolvePaymentCode(target, list = []) {
   const label = legacyPayments[target] || target

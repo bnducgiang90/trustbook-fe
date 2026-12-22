@@ -11,7 +11,7 @@
       <fieldset v-if="settings" class="cb-settings">
         <legend>Hiện trong chuông</legend>
         <label v-for="(label, key) in groups" :key="key"><input type="checkbox" :checked="!muted.includes(key)" @change="toggle(key, $event.target.checked)"> {{ label }}</label>
-        <small>Thư giao dịch qua email vẫn được gửi dù tắt ở đây.</small>
+        <small>Thư giao dịch trả phí qua email vẫn được gửi dù tắt ở đây. Thông báo dùng thử chỉ hiển thị trong ứng dụng (7 mốc).</small>
       </fieldset>
       <p v-if="!items.length" class="cb-muted">Chưa có thông báo.</p>
       <button v-for="(n, i) in items" :key="i" type="button" :class="['cb-item', { unread: n.unread }]" @click="go(n)">

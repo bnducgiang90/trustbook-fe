@@ -9,16 +9,18 @@ describe('Nhập chứng từ', () => {
   beforeAll(() => {
     Object.defineProperty(window, 'crypto', { configurable: true, value: { randomUUID: () => 'line-test' }})
   })
-  test.each([undefined, 1, 2, 3])('stockOut migration for version %s', schemaVersion => {
+  test.each([undefined, 1, 2, 3, 4])('stockOut migration for version %s', schemaVersion => {
     const draft = newDraft(vouchers[3][0], '2026')
-    expect(draft.details.schemaVersion).toBe(3)
+    expect(draft.details.schemaVersion).toBe(4)
+    expect(draft.details.supportsAllocations).toBe(true)
     const saved = storedDraft(draft, '2026')
-    expect(saved.details.schemaVersion).toBe(3)
+    expect(saved.details.schemaVersion).toBe(4)
+    expect(saved.details.supportsAllocations).toBe(true)
     saved.details.schemaVersion = schemaVersion
     saved.details.stockOut = [{ donGiaBan: '10' }, { donGiaBan: '8', thanhTienBan: '16' }, { donGiaBan: '9', donGiaVon: '4' }]
     const rows = editDraft(saved).details.stockOut
-    expect(rows[0].donGiaBan).toBe(schemaVersion === 3 ? '10' : undefined)
-    expect(rows[0].donGiaVon).toBe(schemaVersion === 3 ? undefined : '10')
+    expect(rows[0].donGiaBan).toBe(schemaVersion >= 3 ? '10' : undefined)
+    expect(rows[0].donGiaVon).toBe(schemaVersion >= 3 ? undefined : '10')
     expect(rows[1].donGiaBan).toBe('8')
     expect(rows[2].donGiaVon).toBe('4')
     expect(saved.details.stockOut[0].donGiaBan).toBe('10')
@@ -41,8 +43,10 @@ describe('Nhập chứng từ', () => {
     draft.details.partner = 'Cũ'
     draft.details.header.hinhThucTT = 'CK'
     expect(editDraft(draft).details.header.tenDonVi).toBe('Cũ')
-    expect(storedDraft(draft, '2026').details.header.hinhThucTT).toBe('TM')
-    expect(draft.details.header.hinhThucTT).toBe('CK')
+    // SPEC 1.4, D5: cash vouchers default to cash but the chosen method is kept.
+    expect(newDraft(vouchers[1][0], '2026').details.header.hinhThucTT).toBe('TM')
+    expect(storedDraft(draft, '2026').details.header.hinhThucTT).toBe('CK')
+    expect(storedDraft(draft, '2026').details.kindKey).toBe('phieuchitienmat')
     const rows = [{ code: 'a', year: 2025 }, { code: 'a', year: 2026 }, { code: 'a', year: 2026 }, { code: 'b', year: 2025 }]
     expect(yearItems(rows, '2026')).toEqual([rows[1]])
     expect(yearItems(rows, '2027')).toHaveLength(2)
@@ -52,8 +56,11 @@ describe('Nhập chứng từ', () => {
     expect(isoDate('29/02/2026')).toBe(null)
   })
   test('mỗi phiếu có hạch toán và các tab nghiệp vụ', () => {
-    expect(vouchers).toHaveLength(10)
-    for (const [name] of vouchers.slice(7)) expect(voucherSections(name)).toEqual(['entries', 'assets'])
+    expect(vouchers).toHaveLength(11)
+    expect(voucherSections(vouchers[7][0])).toEqual(['entries', 'assets', 'invoiceIn'])
+    expect(voucherSections(vouchers[8][0])).toEqual(['entries', 'assets', 'invoiceOut'])
+    expect(voucherSections(vouchers[9][0])).toEqual(['entries', 'assets'])
+    expect(voucherSections(vouchers[10][0])).toEqual(['entries', 'stockOut', 'invoiceOut'])
     expect(voucherSections(vouchers[1][0])).toEqual(['entries', 'stockIn', 'invoiceIn'])
     expect(voucherSections(vouchers[6][0])).toEqual(['entries', 'stockIn', 'stockOut'])
     expect(fold('Đầu tư')).toBe('dau tu')
@@ -94,5 +101,48 @@ describe('Nhập chứng từ', () => {
     expect(editDraft(stored).date).toBe('31/02/2026')
     expect(stored.details.invoice.series).toBe('A')
     expect(sameWrite(stored, { ...stored, version: 2 })).toBe(true)
+  })
+
+  test('QA-UAT-79-03: lọc bỏ dòng rỗng chỉ có key/lineId ở TAB ẩn nhưng bảo toàn 100% dữ liệu TAB cũ', () => {
+    // Fresh Phiếu thu tiền mặt (allows stockOut, invoiceOut; hides stockIn, invoiceIn, assets)
+    const pt = newDraft(vouchers[0][0], '2026')
+    pt.title = 'Thu tiền khách lẻ'
+    const storedPt = storedDraft(pt, '2026')
+    expect(storedPt.details.entries).toEqual([])
+    expect(storedPt.details.stockIn).toEqual([])
+    expect(storedPt.details.invoiceIn).toEqual([])
+    expect(storedPt.details.assets).toEqual([])
+    expect(storedPt.details.stockOut).toEqual([])
+    expect(storedPt.details.invoiceOut).toEqual([])
+
+    // Re-open saved draft and re-save: UI blank placeholder rows must still be stripped to []
+    const reopened = editDraft(storedPt)
+    expect(reopened.details.stockIn).toHaveLength(1)
+    const resaved = storedDraft(reopened, '2026')
+    expect(resaved.details.stockIn).toEqual([])
+    expect(resaved.details.invoiceIn).toEqual([])
+    expect(resaved.details.assets).toEqual([])
+
+    // Legacy hidden tab data on Phiếu thu tiền mặt MUST be 100% preserved
+    const withLegacy = editDraft({
+      id: 'legacy-pt-1',
+      version: 2,
+      title: 'Phiếu thu cũ có nhập kho',
+      date: '2026-03-10',
+      details: {
+        kind: vouchers[0][0],
+        entries: [{ lineId: 'e1', debit: '111', credit: '511', amount: '250000' }],
+        stockIn: [{ lineId: 'legacy-si-1', maKhoNhap: 'K1', maVatTu: 'VT01', soLuong: '2', thanhTien: '200000' }],
+        invoiceIn: [],
+        assets: []
+      }
+    })
+    const storedLegacy = storedDraft(withLegacy, '2026')
+    expect(storedLegacy.details.entries).toHaveLength(1)
+    expect(storedLegacy.details.entries[0]).toMatchObject({ lineId: 'e1', debit: '111', credit: '511', amount: '250000' })
+    expect(storedLegacy.details.stockIn).toHaveLength(1)
+    expect(storedLegacy.details.stockIn[0]).toMatchObject({ lineId: 'legacy-si-1', maKhoNhap: 'K1', maVatTu: 'VT01', soLuong: '2', thanhTien: '200000' })
+    expect(storedLegacy.details.invoiceIn).toEqual([])
+    expect(storedLegacy.details.assets).toEqual([])
   })
 })

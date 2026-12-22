@@ -61,6 +61,7 @@ import OpeningWarning from './OpeningWarning'
 import { dateToday, readWork, saveWork, saveFailure } from './work'
 import { parseReportNumber, detectReportMismatches, recalculateReportLines, reportLineLabel, reportLineUnit, incomeStatement, financialPosition, directCashFlow } from './report-values'
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
+import { applyPrintWatermark, isTrialWatermarkRequired } from '@/utils/trial-watermark'
 import RowAction from '@/components/RowAction'
 
 let sourceReturn = null
@@ -259,7 +260,8 @@ export default {
         } else if (form.kind === 'vat') {
           const result = await request.get('/portal/vat', { params: { from: this.start, to: this.end }, localErrors: true })
           for (const row of result.rows) {
-            if (row.kind === 'Mua vào') { amounts['23'] = row.net; amounts['24'] = row.tax }
+            // [25] takes only the deductible tax, [24] all the tax on purchases (SPEC G7).
+            if (row.kind === 'Mua vào') { amounts['23'] = row.net; amounts['24'] = row.tax; amounts['25'] = row.deductible_tax }
             if (row.kind === 'Bán ra') { amounts['34'] = row.net; amounts['35'] = row.tax }
           }
           name = 'Bảng kê hóa đơn'
@@ -303,7 +305,10 @@ export default {
         return true
       } catch (e) { this.error = saveFailure(e); return false } finally { this.busy = false }
     },
-    printSheet() { window.print() }
+    printSheet() {
+      applyPrintWatermark(isTrialWatermarkRequired())
+      window.print()
+    }
   }
 }
 </script>

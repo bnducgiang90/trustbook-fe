@@ -22,7 +22,7 @@ import request from '@/utils/request'
 const STEPS = [
   { key: 'accounts', title: 'Hệ thống tài khoản', text: 'Kiểm tra danh mục tài khoản. Sổ mới được nạp sẵn hệ thống tài khoản theo Thông tư 99.', to: '/dm-tai-khoan', action: 'Mở danh mục tài khoản' },
   { key: 'balances', title: 'Số dư đầu kỳ', text: 'Nhập số dư đầu kỳ nếu đơn vị chuyển từ sổ khác sang.', to: '/dm-tai-khoan/quan-ly', action: 'Nhập số dư', skip: 'Đơn vị mới, không có số dư' },
-  { key: 'partners', title: 'Khách hàng và nhà cung cấp', text: 'Thêm những đối tác thường giao dịch để chọn nhanh khi lập chứng từ.', to: '/dm-khach-hang', action: 'Thêm khách hàng', skip: 'Để sau' },
+  { key: 'partners', title: 'Khách hàng và nhà cung cấp', text: 'Thêm những đối tác thường giao dịch để chọn nhanh khi lập chứng từ.', to: '/dm-doi-tac', action: 'Thêm đối tác', skip: 'Để sau' },
   { key: 'invite', title: 'Mời người cùng làm', text: 'Cấp quyền cho kế toán viên hoặc người duyệt chứng từ.', to: '/portal/people', action: 'Cấp quyền truy cập', skip: 'Tôi làm một mình' },
   { key: 'voucher', title: 'Chứng từ đầu tiên', text: 'Lập phiếu thu, phiếu chi hoặc hóa đơn đầu tiên của kỳ.', to: '/portal/drafts?new=1', action: 'Lập chứng từ' }
 ]

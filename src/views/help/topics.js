@@ -4,7 +4,7 @@ export const TOPICS = {
     title: 'Bắt đầu với sổ mới',
     steps: [
       'Kiểm tra hệ thống tài khoản ở Quản lý danh mục. Sổ mới đã có tài khoản mẫu theo Thông tư 99, thêm tài khoản chi tiết nếu cần.',
-      'Thêm khách hàng, nhà cung cấp, kho và vật tư. Có thể nhập từ Excel bằng tệp mẫu của từng danh mục.',
+      'Thêm đối tác (khách hàng, nhà cung cấp), kho và vật tư. Có thể nhập từ Excel bằng tệp mẫu của từng danh mục.',
       'Nhập số dư đầu kỳ ở Khởi tạo và khóa sổ, Số dư đầu kỳ. Khi tổng Nợ bằng tổng Có và chi tiết khớp, quản trị đơn vị bấm Chốt số dư.',
       'Phân công người lập và người duyệt chứng từ ở Người dùng và quyền truy cập, rồi mở kỳ ghi sổ.',
       'Lập chứng từ đầu tiên ở Sổ chứng từ. Xem đơn vị mẫu nếu muốn thấy một tháng sổ sách hoàn chỉnh trước.'
@@ -13,9 +13,12 @@ export const TOPICS = {
   'chung-tu': {
     title: 'Lập và sửa chứng từ',
     steps: [
-      'Chọn loại chứng từ ở Sổ chứng từ, điền ngày, nội dung và đối tượng.',
+      'Chọn loại chứng từ trong nhóm Sổ chứng từ ở menu, điền ngày, nội dung và tên đối tác. Khách lẻ thì ghi Khách lẻ.',
       'Ở tab Hạch toán, mỗi dòng có tài khoản Nợ, tài khoản Có và số tiền. Dùng phím mũi tên và Enter để chọn nhanh trong danh sách.',
-      'Bấm Ghi và gửi duyệt. Người duyệt ghi sổ hoặc trả lại kèm lý do.',
+      'Bấm Gửi duyệt. Người duyệt ghi sổ hoặc trả lại kèm lý do. Mạng chậm thì bấm Gửi duyệt lại, phiếu không bị tạo hai lần.',
+      'Số chứng từ được cấp khi duyệt hoặc khi lưu nháp lần đầu, tùy Thiết lập chứng từ. Số đã cấp không dùng lại.',
+      'Phiếu xuất kho có cột Tồn. Thuế mua vào không được khấu trừ thì đánh dấu Không khấu trừ trên dòng hóa đơn.',
+      'Đơn vị bật Chờ phát hành thì hóa đơn bán ra được để trống cả số và ngày, điền sau khi ghi sổ ở màn Duyệt chứng từ.',
       'Chứng từ đã ghi vẫn sửa được khi kỳ còn mở. Mỗi lần sửa được lưu, xem ở tab Lịch sử của chứng từ.',
       'Tháng đã khóa sổ không nhận chứng từ mới hay sửa chứng từ cũ.'
     ]
@@ -42,6 +45,8 @@ export const TOPICS = {
     title: 'Danh mục',
     steps: [
       'Mỗi đơn vị có danh mục riêng. Thêm, sửa ngay trên bảng của từng danh mục.',
+      'Khách hàng và nhà cung cấp dùng chung danh mục Đối tác. Một đối tác có thể có cả hai vai trò, dư đầu phải thu và phải trả ghi riêng.',
+      'Có đối tác trùng thì mở Đối tác, chọn Ghép đối tác trùng và so sánh trước khi ghép. Chỉ quản trị đơn vị ghép và hoàn tác được, sổ đã ghi không bị sửa.',
       'Nhập từ Excel: tải tệp mẫu, điền từ dòng thứ hai, chọn tệp và xem trước. Có dòng lỗi thì chưa dòng nào được ghi.',
       'Chép từ đơn vị khác chỉ thêm các dòng còn thiếu và không chép số dư.'
     ]
@@ -75,7 +80,7 @@ export const TOPICS = {
 // Which help page a screen points to.
 export function topicFor(path) {
   const p = String(path || '')
-  if (p.startsWith('/nhap/') || p.startsWith('/portal/documents') || p.startsWith('/portal/voucher-reviews') || p.startsWith('/portal/drafts')) return 'chung-tu'
+  if (p.startsWith('/nhap/') || p.startsWith('/portal/documents') || p.startsWith('/portal/voucher-') || p.startsWith('/portal/drafts')) return 'chung-tu'
   if (p.startsWith('/portal/opening')) return 'so-du-dau-ky'
   if (p.startsWith('/portal/periods')) return 'khoa-so'
   if (p.startsWith('/dm-') || p === '/portal/partners' || p === '/portal/items' || p === '/portal/assets') return 'danh-muc'

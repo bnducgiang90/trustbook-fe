@@ -7,7 +7,7 @@
         </button>
         <h2>{{ doc ? (doc.voucher_number || 'Phiếu nhập kho (chưa cấp số)') : 'Lập phiếu nhập kho' }}</h2>
         <p>
-          Số chứng từ: {{ doc && doc.voucher_number ? doc.voucher_number : 'Chưa cấp (cấp khi duyệt)' }}
+          Số chứng từ: {{ doc && doc.voucher_number ? doc.voucher_number : numberHint }}
           · STT ghi sổ: {{ doc && doc.stt_gs != null ? doc.stt_gs : 'Chưa cấp (cấp khi ghi sổ)' }}
         </p>
       </div>
@@ -62,6 +62,15 @@
           maxlength="150"
           :disabled="!editable"
         ></label>
+        <label class="purchase-nondeductible">
+          <input
+            v-model="form.nonDeductible"
+            type="checkbox"
+            :disabled="!editable"
+            data-testid="purchase-non-deductible"
+          >
+          Thuế GTGT không khấu trừ (cộng vào giá trị nhập kho, không hạch toán Nợ 1331)
+        </label>
       </div>
       <h3>Hàng nhập kho</h3>
       <div class="scroll">
@@ -165,8 +174,12 @@
       >
         ＋ Thêm dòng hàng
       </button>
-      <div class="totals">
-        <span>Tiền hàng (VND) <b>{{ money(totals.net) }}</b></span><span>Thuế GTGT (VND) <b>{{ money(totals.tax) }}</b></span><strong>Phải trả NCC (VND) <b>{{ money(totals.net + totals.tax) }}</b></strong>
+      <div class="totals" data-testid="purchase-totals">
+        <span>Tiền hàng (VND) <b>{{ money(totals.net) }}</b></span>
+        <span>Thuế GTGT khấu trừ 1331 (VND) <b>{{ money(totals.deductibleTax) }}</b></span>
+        <span v-if="form.nonDeductible">Thuế không khấu trừ vào kho (VND) <b>{{ money(totals.nonDeductibleTax) }}</b></span>
+        <span>Giá trị nhập kho (VND) <b>{{ money(totals.stockValue) }}</b></span>
+        <strong>Phải trả NCC (VND) <b>{{ money(totals.payable) }}</b></strong>
       </div>
       <div v-if="open" class="actions">
         <button v-if="editable" type="submit" class="secondary">
@@ -201,6 +214,33 @@
         >
           Ghi sổ
         </button>
+        <button
+          v-if="canReopenDoc"
+          type="button"
+          class="secondary"
+          data-testid="purchase-reopen-open"
+          @click="openReopen"
+        >
+          Mở lại phiếu đã duyệt
+        </button>
+      </div>
+      <div v-if="reopening && canReopenDoc" class="return-box" data-testid="purchase-reopen-box">
+        <p>
+          <strong>Số chứng từ:</strong> {{ doc.voucher_number || 'Chưa cấp' }} ·
+          <strong>Phiên bản:</strong> v{{ doc.version }} ·
+          Mở lại sẽ xóa hiệu lực duyệt/ký, đưa phiếu về Nháp; bắt buộc duyệt và ký lại đúng phiên bản trước khi ghi sổ.
+        </p>
+        <label>Lý do mở lại (1–500 ký tự)<input v-model.trim="reopenReason" maxlength="500" data-testid="purchase-reopen-reason"></label>
+        <button
+          type="button"
+          class="primary"
+          :disabled="!validReopenReason"
+          data-testid="purchase-reopen-submit"
+          @click="confirmReopen"
+        >
+          Xác nhận mở lại
+        </button>
+        <button type="button" class="secondary" @click="reopening = false">Hủy</button>
       </div>
       <div v-if="returning" class="return-box">
         <label>Lý do trả lại<input v-model.trim="reason" maxlength="500"></label><button
@@ -225,6 +265,7 @@
 </template>
 <script>
 import Big from 'big.js'
+import { allocateLargestRemainder } from '@/views/portal/voucher-allocations'
 const labels = {
   DRAFT: 'Nháp',
   PENDING: 'Chờ duyệt',
@@ -256,10 +297,16 @@ export default {
         series: '',
         invoice: '',
         note: '',
+        nonDeductible: false,
         lines: [this.blank()]
       }
+    if (form.nonDeductible === undefined) {
+      form.nonDeductible = Boolean(form.khongKhauTru || (form.lines || []).some(l => l.nonDeductible))
+    }
     form.lines.forEach((l) => {
-      l.key = l.key || this.key()
+      const id = l.lineId || l.key || this.key()
+      l.key = l.key || id
+      l.lineId = id
     })
     return {
       form,
@@ -267,12 +314,16 @@ export default {
       labels,
       returning: false,
       reason: '',
+      reopening: false,
+      reopenReason: '',
+      reopenRequestId: '',
       events: {
         SAVE: 'Lưu nháp',
         SUBMIT: 'Gửi duyệt',
         APPROVE: 'Duyệt',
         RETURN: 'Trả lại',
-        POST: 'Ghi sổ'
+        POST: 'Ghi sổ',
+        REOPEN: 'Mở lại'
       }
     }
   },
@@ -280,28 +331,64 @@ export default {
     status() {
       return this.doc ? this.doc.status : 'DRAFT'
     },
+    numberHint() {
+      const setting = this.$store && this.$store.state && this.$store.state.vouchers && this.$store.state.vouchers.setting
+      return setting && setting.numbering === 'on_create'
+        ? 'Chưa cấp (cấp khi lưu nháp lần đầu)'
+        : 'Chưa cấp (cấp khi duyệt)'
+    },
     editable() {
       return (
         this.open && this.status === 'DRAFT' && (!this.doc || this.doc.mine)
       )
     },
+    canReopenDoc() {
+      return Boolean(this.open && this.doc && !this.doc.mine && this.status === 'APPROVED' && (this.doc.may_reopen || this.doc.can_reopen))
+    },
+    validReopenReason() {
+      const text = String(this.reopenReason || '').trim()
+      return text.length >= 1 && text.length <= 500
+    },
     dirty() {
       return this.original !== JSON.stringify(this.form)
     },
     totals() {
-      return this.form.lines.reduce(
-        (sum, l) => {
-          const net = this.net(l)
-          const tax = Number(
-            Big(net)
-              .times(l.vat || 0)
-              .div(100)
-              .round(0, 1)
-          )
-          return { net: sum.net + net, tax: sum.tax + tax }
-        },
-        { net: 0, tax: 0 }
-      )
+      let netSum = new Big(0)
+      let taxSum = new Big(0)
+      // Group VAT by rate and round HALF_UP per rate group (SPEC G3-G7).
+      const byRate = new Map()
+      for (const l of this.form.lines) {
+        const lineNet = new Big(this.net(l))
+        netSum = netSum.plus(lineNet)
+        const rateKey = String(l.vat || 0)
+        byRate.set(rateKey, (byRate.get(rateKey) || new Big(0)).plus(lineNet))
+      }
+      for (const [rateKey, groupNet] of byRate.entries()) {
+        const groupTax = groupNet.times(new Big(rateKey || 0)).div(100).round(0, Big.roundHalfUp)
+        taxSum = taxSum.plus(groupTax)
+      }
+      const nonDeductible = Boolean(this.form.nonDeductible)
+      const deductibleTax = nonDeductible ? new Big(0) : taxSum
+      const nonDeductibleTax = nonDeductible ? taxSum : new Big(0)
+      const stockValue = netSum.plus(nonDeductibleTax)
+      const payable = netSum.plus(taxSum)
+      return {
+        net: Number(netSum.toFixed(0)),
+        tax: Number(taxSum.toFixed(0)),
+        deductibleTax: Number(deductibleTax.toFixed(0)),
+        nonDeductibleTax: Number(nonDeductibleTax.toFixed(0)),
+        stockValue: Number(stockValue.toFixed(0)),
+        payable: Number(payable.toFixed(0))
+      }
+    },
+    allocatedNonDeductibleByLine() {
+      if (!this.form.nonDeductible || !this.totals.nonDeductibleTax) return new Map()
+      const targets = this.form.lines
+        .map(l => ({ id: String(l.lineId || l.key), base: String(this.net(l)) }))
+        .filter(t => Number(t.base) > 0)
+      if (!targets.length) return new Map()
+      const parts = allocateLargestRemainder(String(this.totals.nonDeductibleTax), targets, 0)
+      return new Map(parts.map(p => [p.id, p.amount]))
     }
   },
   methods: {
@@ -319,8 +406,10 @@ export default {
       return crypto.randomUUID()
     },
     blank() {
+      const id = this.key()
       return {
-        key: this.key(),
+        key: id,
+        lineId: id,
         sku: '',
         warehouse: '',
         group: '',
@@ -339,22 +428,52 @@ export default {
       const [sku, warehouse, group, account] = JSON.parse(key)
       Object.assign(line, { sku, warehouse, group, account })
     },
+    openReopen() {
+      this.reopening = !this.reopening
+      this.reopenReason = ''
+      this.reopenRequestId = this.key()
+    },
+    confirmReopen() {
+      const reason = String(this.reopenReason || '').trim()
+      if (!reason || reason.length > 500) return
+      const requestId = this.reopenRequestId || this.key()
+      this.$emit('command', { action: 'REOPEN', reason, requestId })
+      this.reopening = false
+    },
     act(action, reason) {
       this.$emit('command', { action, reason })
     },
     save() {
+      const allocated = this.allocatedNonDeductibleByLine
+      const nonDeductible = Boolean(this.form.nonDeductible)
       const lines = this.form.lines.map(
-        ({ sku, warehouse, group, account, qty, price, vat }) => ({
-          sku,
-          warehouse,
-          group,
-          account,
-          qty,
-          price,
-          vat
-        })
+        ({ lineId, key, allocations, sku, warehouse, group, account, qty, price, vat }) => {
+          const id = lineId || key
+          const out = {
+            lineId: id,
+            sku,
+            warehouse,
+            group,
+            account,
+            qty,
+            price,
+            vat,
+            nonDeductible
+          }
+          if (allocated.has(String(id))) out.nonDeductibleTax = allocated.get(String(id))
+          if (Array.isArray(allocations) && allocations.length) out.allocations = allocations
+          return out
+        }
       )
-      this.$emit('command', { action: 'SAVE', draft: { ...this.form, lines }})
+      this.$emit('command', {
+        action: 'SAVE',
+        draft: {
+          ...this.form,
+          nonDeductible,
+          khongKhauTru: nonDeductible,
+          lines
+        }
+      })
     }
   }
 }
