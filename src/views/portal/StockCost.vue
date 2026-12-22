@@ -59,6 +59,37 @@
         </ul>
       </div>
 
+      <div v-if="impacts.length" class="sc-next-year" data-testid="cost-next-year">
+        <h3>Tồn đầu năm sau thay đổi ({{ impacts.length }} dòng)</h3>
+        <p class="tb-help">{{ impactHelp }}</p>
+        <div class="sc-table-wrap">
+          <table class="tb-grid">
+            <thead>
+              <tr>
+                <th>Năm</th>
+                <th>Kho</th>
+                <th>Vật tư</th>
+                <th>TK tồn</th>
+                <th class="numeric">Tồn đầu đang ghi (SL / GT)</th>
+                <th class="numeric">Số chuyển mới (SL / GT)</th>
+                <th>Kết quả</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(i, idx) in impacts" :key="idx">
+                <td>{{ i.year }}</td>
+                <td>{{ i.warehouse }}</td>
+                <td>{{ i.itemCode }}</td>
+                <td>{{ i.account }}</td>
+                <td class="numeric">{{ qty(i.oldQty) }} / {{ money(i.oldAmount) }}</td>
+                <td class="numeric">{{ qty(i.newQty) }} / {{ money(i.newAmount) }}</td>
+                <td><status-text :text="impactLabel(i)" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div v-if="summary" class="tb-stats sc-summary">
         <div class="tb-stat"><span>Số phạm vi tính giá</span><strong>{{ summary.scopeCount != null ? summary.scopeCount : (summary.lineCount != null ? summary.lineCount : totalRows) }}</strong></div>
         <div class="tb-stat"><span>Phát sinh / Bút toán</span><strong>{{ summary.movementCount != null ? summary.movementCount : movements.length }} / {{ summary.postingCount != null ? summary.postingCount : postings.length }}</strong></div>
@@ -175,6 +206,9 @@
         <label>Ghi chú áp dụng giá vốn
           <input v-model.trim="applyReason" maxlength="500" placeholder="Ví dụ: Chốt giá vốn tháng 03/2026" data-testid="cost-apply-reason">
         </label>
+        <p v-if="pendingUpdates.length && !blockers.length" class="sc-apply-note" data-testid="cost-next-year-note">
+          Áp dụng sẽ ghi lại tồn đầu năm {{ pendingYears }} cho {{ pendingUpdates.length }} dòng.
+        </p>
         <div class="tb-actions">
           <button type="button" class="tb-secondary" :disabled="busy" @click="runPreview">Xem trước lại</button>
           <button type="submit" class="tb-primary" :disabled="busy || expired || blockers.length > 0" data-testid="cost-apply-btn">
@@ -195,6 +229,8 @@ import { resendOnce } from './voucher-draft'
 import { registerWorkGuard, releaseWorkGuard } from './voucher-session'
 import {
   COST_BLOCKER_HELP,
+  NEXT_YEAR_STATE_LABELS,
+  nextYearImpacts,
   costStatusLabel,
   isPreviewExpired,
   formatRemainingTime,
@@ -255,6 +291,15 @@ export default {
       if (!this.run || !Array.isArray(this.run.blockers)) return []
       return this.run.blockers.map(b => typeof b === 'string' ? { code: '', message: b } : b)
     },
+    impacts() { return nextYearImpacts(this.run) },
+    pendingUpdates() { return this.impacts.filter(i => i.state === 'update') },
+    pendingYears() { return Array.from(new Set(this.pendingUpdates.map(i => i.year))).join(', ') },
+    impactHelp() {
+      if (!this.canApply) return 'Đối chiếu số chuyển sang năm sau của đợt tính này.'
+      return this.blockers.length
+        ? 'Chưa cập nhật được cho đến khi xử lý xong các cảnh báo chặn.'
+        : 'Khi xác nhận áp dụng, tồn đầu năm sau được ghi lại theo cột Số chuyển mới.'
+    },
     provisionalRowsCount() {
       return this.rows.filter(r => r.provisional || r.status === 'provisional').length
     },
@@ -287,6 +332,10 @@ export default {
   },
   methods: {
     help(blocker) { return COST_BLOCKER_HELP[blocker.code] || {} },
+    impactLabel(impact) {
+      if (impact.state === 'update' && this.run && this.run.state === 'applied') return 'Đã cập nhật'
+      return NEXT_YEAR_STATE_LABELS[impact.state] || impact.state
+    },
     money(v) { return displayValue('amount', v) },
     qty(v) { return displayValue('quantity', v) },
     rowStatusLabel(row) {
@@ -393,6 +442,9 @@ export default {
 .sc-scopes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; font-size: 13.5px; }
 .sc-chip { padding: 2px 10px; border: 1px solid var(--tb-line); border-radius: 999px; background: var(--tb-tint); }
 .sc-blockers ul { margin: 6px 0 0; padding-left: 18px; }
+.sc-next-year { padding: 8px 20px; }
+.sc-next-year h3 { margin: 0 0 4px; font-size: 15px; }
+.sc-apply-note { flex-basis: 100%; margin: 0; font-weight: 600; }
 .sc-ok { color: var(--tb-ok); font-weight: 600; }
 .sc-table-wrap { overflow-x: auto; }
 .sc-apply { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--tb-line); }
