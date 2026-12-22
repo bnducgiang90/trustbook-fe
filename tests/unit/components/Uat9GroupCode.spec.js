@@ -24,7 +24,7 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 const GROUP = 'b3c1a1de-6c0a-4f6e-9a55-0c2f6f2b7d11'
 const GONE = '11111111-2222-3333-4444-555555555555'
 const GROUPS = [{ id: GROUP, code: 'G1', name: 'Nguyên liệu' }]
-// The shape of GET /portal/items: group id only, no warehouse.
+// The shape of GET /portal/items: no warehouse. The UAT-9 backend adds groupCode/category next to the group id.
 const CARD = { id: 'i1', code: 'VT1', name: 'Thép cuộn', groupId: GROUP, uom: 'kg', accounts: ['152'] }
 const CARD2 = { id: 'i2', code: 'VT2', name: 'Cát xây', groupId: GROUP, uom: 'm3', accounts: ['152'] }
 
@@ -150,6 +150,22 @@ describe('UAT-9 BUG-07/BUG-03: phiếu kho dùng mã nhóm, không dùng UUID', 
     for (const row of vm.data.stockIn) vm.$set(row, 'soLuong', '1')
     expect(await stockIssues(vm)).toEqual([])
     expect(vm.catalogs.items.map(item => item.code)).toEqual(['VT1', 'VT2'])
+  })
+
+  test('vật tư nhiều TK kho: tra cứu theo TK thứ hai vẫn thấy, TK ngoài danh sách bị báo đúng ô', async() => {
+    const vm = await mount()
+    const card = normalizeItem({ ...CARD, groupCode: 'G1', category: 'G1', accounts: ['152', '1561'] })
+    const row = vm.data.stockIn[0]
+    Object.assign(row, { maKhoNhap: 'K1', tkNhap: '1561' })
+    expect(vm.matchesItem(row, card)).toBe(true)
+    vm.fillItem(row, card)
+    expect(row).toMatchObject({ tkNhap: '1561', maNhom: 'G1' })
+    vm.$set(row, 'soLuong', '1')
+    vm.$set(vm.catalogs, 'items', [card])
+    const tkIssues = async() => (await vm.validateForSubmit()).filter(issue => issue.tab === 'stockIn' && issue.fieldKey === 'tkNhap')
+    expect(await tkIssues()).toEqual([])
+    vm.$set(row, 'tkNhap', '156')
+    expect((await tkIssues()).map(issue => issue.message)).toEqual(['TK kho không thuộc vật tư đã chọn'])
   })
 
   test('nháp cũ lưu UUID: mở ra hiện mã nhóm, không thành "đã sửa", gửi đúng mã', async() => {

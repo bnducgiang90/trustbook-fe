@@ -27,6 +27,12 @@ export function groupCodeFor(value, groups = []) {
 // Cards of the shared item list belong to the whole unit, so a card without a warehouse serves all of them.
 export const servesWarehouse = (item, warehouse) => !warehouse || !item.warehouse || warehouse === item.warehouse
 
+// The stock account of a line has to be one of the card's accounts. A card that lists none accepts any.
+export function holdsAccount(item, account) {
+  const accounts = item.accounts && item.accounts.length ? item.accounts : [item.account].filter(Boolean)
+  return !account || !accounts.length || accounts.includes(account)
+}
+
 export function normalizeItem(raw, groups = []) {
   if (!raw || typeof raw !== 'object') return null
   const accounts = Array.isArray(raw.accounts)

@@ -483,7 +483,7 @@ import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
 import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
-import { quickCreateItem, normalizeItem, openingStatusText, groupCodeFor, isUuid, servesWarehouse, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
+import { quickCreateItem, normalizeItem, openingStatusText, groupCodeFor, isUuid, servesWarehouse, holdsAccount, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
 import { SERVER_ERROR_TEXT } from '@/utils/server-error'
 import { fetchCostReference } from './stock-cost'
 import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
@@ -1075,7 +1075,7 @@ export default {
       this.$set(targetRow, 'tenVatTu', item.name)
       this.$set(targetRow, 'dvt', item.uom || item.unit || '')
       if (item.groupId || item.category) this.$set(targetRow, 'maNhom', item.category)
-      if ((!targetRow[accountKey] || this.isAuto(targetRow, accountKey)) && item.account) {
+      if ((!targetRow[accountKey] || (this.isAuto(targetRow, accountKey) && !holdsAccount(item, targetRow[accountKey]))) && item.account) {
         this.putAuto(targetRow, accountKey, item.account)
       }
       if (this.catalogs.items) {
@@ -1390,13 +1390,13 @@ export default {
     itemFilters(row) { return [row.tkNhap || row.tkXuat, row.maKhoNhap || row.maKhoXuat, row.maNhom] },
     matchesItem(row, item) {
       const [account, warehouse, group] = this.itemFilters(row)
-      return (!account || account === item.account) && servesWarehouse(item, warehouse) && (!group || group === item.category)
+      return holdsAccount(item, account) && servesWarehouse(item, warehouse) && (!group || group === item.category)
     },
     fillItem(row, item) {
       const suffix = this.data.stockIn.includes(row) ? 'Nhap' : 'Xuat'
       const account = 'tk' + suffix
       const cardAccount = item.account || (Array.isArray(item.accounts) && item.accounts[0]) || ''
-      if (!row[account] || this.isAuto(row, account)) this.putAuto(row, account, cardAccount)
+      if (!row[account] || (this.isAuto(row, account) && !holdsAccount(item, row[account]))) this.putAuto(row, account, cardAccount)
       const values = {
         maVatTu: item.code,
         tenVatTu: item.name,
@@ -1679,7 +1679,12 @@ export default {
             if (missing(warehouse)) issue(warehouse, 'Chọn kho')
             if (missing('maVatTu')) issue('maVatTu', 'Chọn vật tư')
             else if (isUuid(row.maNhom)) issue('maNhom', 'Chọn lại nhóm vật tư')
-            else if (this.catalogs.items && !this.catalogs.items.some(item => item.code === row.maVatTu && servesWarehouse(item, row[warehouse]) && (item.category || '') === (row.maNhom || ''))) issue('maVatTu', 'Mã vật tư không khớp kho và nhóm')
+            else if (this.catalogs.items) {
+              const cards = this.catalogs.items.filter(item => item.code === row.maVatTu && servesWarehouse(item, row[warehouse]) && (item.category || '') === (row.maNhom || ''))
+              const account = tab === 'stockIn' ? 'tkNhap' : 'tkXuat'
+              if (!cards.length) issue('maVatTu', 'Mã vật tư không khớp kho và nhóm')
+              else if (!cards.some(item => holdsAccount(item, row[account]))) issue(account, 'TK kho không thuộc vật tư đã chọn')
+            }
             const qty = parseAmount(row.soLuong, 8)
             if (!qty || !Big(qty).gt(0)) issue('soLuong', 'Số lượng phải lớn hơn 0')
             const link = row.dongHachToan == null ? '' : String(row.dongHachToan).trim()
