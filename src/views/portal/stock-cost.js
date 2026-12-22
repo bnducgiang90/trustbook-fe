@@ -54,14 +54,12 @@ export const NEXT_YEAR_STATE_LABELS = Object.freeze({
   locked: 'Năm đã khóa, không cập nhật'
 })
 
-// The earliest movement still waiting for a cost, as yyyy-mm-dd. The server only states it inside the
-// sentence of each cost_recalc_required blocker; '' when no sentence carries a date.
+// The earliest movement still waiting for a cost: `date` (yyyy-mm-dd) of the cost_recalc_required
+// blockers, '' when the server sends none.
 export function recalcFromDate(blockers) {
   const dates = (blockers || [])
-    .filter(b => b.code === 'cost_recalc_required')
-    .map(b => /phát sinh ngày (\d{2})\/(\d{2})\/(\d{4})/.exec(b.message || ''))
-    .filter(Boolean)
-    .map(m => m[3] + '-' + m[2] + '-' + m[1])
+    .filter(b => b.code === 'cost_recalc_required' && /^\d{4}-\d{2}-\d{2}$/.test(b.date))
+    .map(b => b.date)
   return dates.sort()[0] || ''
 }
 
