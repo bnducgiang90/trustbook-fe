@@ -1,5 +1,6 @@
 // Stock cost calculation preview/apply, reference cost lookup, and period-close blocker helpers (FEAT-BA-1712 · C3 / #20 / #21b).
 import request from '@/utils/request'
+import { SERVER_ERROR_TEXT, isServerError } from '@/utils/server-error'
 
 function makeUuid() {
   if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
@@ -29,8 +30,35 @@ export const COST_ERROR_MESSAGES = Object.freeze({
   cost_dirty: 'Dữ liệu nhập xuất kho đã thay đổi sau lần tính giá gần nhất. Cần tính lại và đối soát giá vốn trước khi khóa kỳ.',
   cost_unreconciled: 'Chênh lệch giữa sổ phụ, thẻ kho và sổ cái theo từng TK tồn chưa bằng 0.',
   cost_run_failed: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.',
-  cost_run_incomplete: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.'
+  cost_run_incomplete: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.',
+  transfer_cycle: 'Các phiếu điều chuyển giữa các kho tạo thành vòng nên chưa tính được giá vốn.',
+  invalid_transfer: 'Phiếu điều chuyển thiếu vế xuất hoặc nhập, hoặc trùng kho đi và kho đến.',
+  next_year_opening_conflict: 'Tồn đầu năm sau đã khác số chuyển từ năm này nên không được ghi đè.',
+  next_year_locked: 'Năm sau đã khóa kỳ hoặc đã chốt tồn đầu nên không cập nhật được số chuyển.',
+  next_year_needs_full_year: 'Cần tính đến ngày 31/12 để cập nhật số chuyển sang năm sau.'
 })
+
+// What the accountant reads instead of the server code, with the next step.
+export const COST_BLOCKER_HELP = Object.freeze({
+  transfer_cycle: { title: 'Điều chuyển vòng giữa các kho', action: 'Kiểm tra ngày và kho của các phiếu điều chuyển, sửa phiếu sai rồi bấm Xem trước lại.' },
+  invalid_transfer: { title: 'Phiếu điều chuyển chưa đúng', action: 'Bổ sung đủ vế xuất, vế nhập và chọn hai kho khác nhau rồi bấm Xem trước lại.' },
+  next_year_opening_conflict: { title: 'Tồn đầu năm sau đang khác số chuyển', action: 'Đối chiếu tồn đầu năm sau với tồn cuối năm này, chỉnh cho khớp rồi bấm Xem trước lại.' },
+  next_year_locked: { title: 'Năm sau đã khóa', action: 'Mở khóa kỳ hoặc tồn đầu của năm sau rồi bấm Xem trước lại.' },
+  next_year_needs_full_year: { title: 'Cần chọn đến hết năm', action: 'Chọn Đến ngày là 31/12 rồi bấm Xem trước lại.' }
+})
+
+export const NEXT_YEAR_STATE_LABELS = Object.freeze({
+  update: 'Sẽ cập nhật khi áp dụng',
+  conflict: 'Khác số chuyển, không ghi đè',
+  locked: 'Năm đã khóa, không cập nhật'
+})
+
+// A preview lists them at the top level; a run that is read again only has them in its summary.
+export function nextYearImpacts(run) {
+  if (!run) return []
+  const list = run.nextYearImpacts || (run.summary && run.summary.nextYearImpacts)
+  return Array.isArray(list) ? list : []
+}
 
 export function costStatusLabel(status, provisional = false) {
   if (provisional) return COST_STATUS_LABELS.provisional
@@ -77,7 +105,8 @@ export function parseCostError(err, fallback = 'Chưa thực hiện được tha
       scope: item.scope || item.warehouse || item.account || ''
     }
   })
-  const message = data.message || COST_ERROR_MESSAGES[code] || (blockers.length ? blockers[0].message : fallback)
+  const message = data.message || COST_ERROR_MESSAGES[code] || (blockers.length ? blockers[0].message : null) ||
+    (isServerError(err) ? SERVER_ERROR_TEXT : fallback)
   const isCostCloseBlocker = Boolean(
     COST_ERROR_MESSAGES[code] ||
     blockers.some(b => Boolean(COST_ERROR_MESSAGES[b.code])) ||
