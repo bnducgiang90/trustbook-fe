@@ -264,6 +264,51 @@ describe('UAT-9 BUG-01: blocker điều chuyển đọc được bằng tiếng 
   })
 })
 
+describe('FIX-A: còn phát sinh chưa tính giá vốn trước Từ ngày', () => {
+  beforeEach(() => jest.clearAllMocks())
+
+  // Sentence built by portal_v2.cost_pending_before.
+  const pending = (day, item) => ({ code: 'cost_recalc_required', warehouse: 'K1', itemCode: item, account: '156',
+    message: 'Kho K1, mã ' + item + ' còn phát sinh ngày ' + day + ' chưa tính giá vốn. Hãy chọn Từ ngày không muộn hơn ngày đó.' })
+  const open = async blockers => {
+    request.post.mockResolvedValueOnce({ id: 'run-p', state: 'preview', version: 1, sourceVersion: 'src-p', rows: [], blockers })
+    const wrapper = shallowMount(StockCost, {
+      stubs: ['router-link', 'status-text', 'table-pager'],
+      mocks: { $route: { query: {}, path: '/portal/stock-cost' }}
+    })
+    await wrapper.vm.runPreview()
+    return wrapper
+  }
+
+  test('đọc được, nút đặt Từ ngày sớm nhất rồi xem trước lại', async() => {
+    const wrapper = await open([pending('12/02/2026', 'VT2'), pending('20/01/2026', 'VT1')])
+    const box = wrapper.find('[data-testid="cost-blockers"]').text()
+    expect(box).toContain('Còn phát sinh chưa tính giá vốn')
+    expect(box).not.toContain('cost_recalc_required')
+    // The server sentence already says what to do; the button does it.
+    expect(box).not.toContain('Chọn Từ ngày sớm hơn')
+    expect(wrapper.vm.filters.from).toBe('2026-03-01')
+
+    const button = wrapper.find('[data-testid="cost-recalc-btn"]')
+    expect(button.text()).toBe('Xem trước lại từ ngày 20/01/2026')
+    request.post.mockResolvedValueOnce({ id: 'run-q', state: 'preview', version: 1, sourceVersion: 'src-q', rows: [], blockers: [] })
+    button.trigger('click')
+    await flush()
+    expect(request.post).toHaveBeenLastCalledWith('/portal/stock/cost-runs/preview',
+      expect.objectContaining({ from: '2026-01-20', to: '2026-03-15' }), { localErrors: true })
+    expect(wrapper.vm.filters.from).toBe('2026-01-20')
+    expect(wrapper.find('[data-testid="cost-blockers"]').exists()).toBe(false)
+    wrapper.destroy()
+  })
+
+  test('máy chủ không nêu ngày thì chỉ hiện hướng dẫn', async() => {
+    const wrapper = await open([{ code: 'cost_recalc_required', message: 'Cần tính lại giá vốn.' }])
+    expect(wrapper.find('[data-testid="cost-blockers"]').text()).toContain('Chọn Từ ngày sớm hơn')
+    expect(wrapper.find('[data-testid="cost-recalc-btn"]').exists()).toBe(false)
+    wrapper.destroy()
+  })
+})
+
 describe('UAT-9 BUG-02: số chuyển sang năm sau', () => {
   beforeEach(() => jest.clearAllMocks())
 

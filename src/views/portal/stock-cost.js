@@ -40,6 +40,7 @@ export const COST_ERROR_MESSAGES = Object.freeze({
 
 // What the accountant reads instead of the server code, with the next step.
 export const COST_BLOCKER_HELP = Object.freeze({
+  cost_recalc_required: { title: 'Còn phát sinh chưa tính giá vốn', action: 'Chọn Từ ngày sớm hơn để tính cả phát sinh cũ, rồi bấm Xem trước lại.' },
   transfer_cycle: { title: 'Điều chuyển vòng giữa các kho', action: 'Kiểm tra ngày và kho của các phiếu điều chuyển, sửa phiếu sai rồi bấm Xem trước lại.' },
   invalid_transfer: { title: 'Phiếu điều chuyển chưa đúng', action: 'Bổ sung đủ vế xuất, vế nhập và chọn hai kho khác nhau rồi bấm Xem trước lại.' },
   next_year_opening_conflict: { title: 'Tồn đầu năm sau đang khác số chuyển', action: 'Đối chiếu tồn đầu năm sau với tồn cuối năm này, chỉnh cho khớp rồi bấm Xem trước lại.' },
@@ -52,6 +53,17 @@ export const NEXT_YEAR_STATE_LABELS = Object.freeze({
   conflict: 'Khác số chuyển, không ghi đè',
   locked: 'Năm đã khóa, không cập nhật'
 })
+
+// The earliest movement still waiting for a cost, as yyyy-mm-dd. The server only states it inside the
+// sentence of each cost_recalc_required blocker; '' when no sentence carries a date.
+export function recalcFromDate(blockers) {
+  const dates = (blockers || [])
+    .filter(b => b.code === 'cost_recalc_required')
+    .map(b => /phát sinh ngày (\d{2})\/(\d{2})\/(\d{4})/.exec(b.message || ''))
+    .filter(Boolean)
+    .map(m => m[3] + '-' + m[2] + '-' + m[1])
+  return dates.sort()[0] || ''
+}
 
 // A preview lists them at the top level; a run that is read again only has them in its summary.
 export function nextYearImpacts(run) {

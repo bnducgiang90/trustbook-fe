@@ -226,12 +226,14 @@ export default {
       this.costNotice = ''
       await this.run(async() => {
         let markedDirty = false
-        for (const entry of itemOpenings.values()) {
-          const res = await saveItemOpening(entry)
-          if (res && (res.costDirty || res.cost_dirty)) markedDirty = true
-        }
+        // Imports overwrite and can be sent again. Item openings carry a version, so they go last: a refused
+        // import (opening_parent_balance) must not leave them saved while the screen still holds the old version.
         for (const [tab, rows] of Object.entries(byTab)) {
           const res = await request.post('/portal/opening/' + tab + '/import', { mode: 'update', dryRun: false, rows }, local)
+          if (res && (res.costDirty || res.cost_dirty)) markedDirty = true
+        }
+        for (const entry of itemOpenings.values()) {
+          const res = await saveItemOpening(entry)
           if (res && (res.costDirty || res.cost_dirty)) markedDirty = true
         }
         this.changes = {}
