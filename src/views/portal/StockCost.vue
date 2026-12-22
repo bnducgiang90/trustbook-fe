@@ -70,7 +70,7 @@
                 <th>Kho</th>
                 <th>Vật tư</th>
                 <th>TK tồn</th>
-                <th class="numeric">Tồn đầu đang ghi (SL / GT)</th>
+                <th class="numeric">{{ canApply ? 'Tồn đầu đang ghi' : 'Tồn đầu trước khi áp dụng' }} (SL / GT)</th>
                 <th class="numeric">Số chuyển mới (SL / GT)</th>
                 <th>Kết quả</th>
               </tr>
