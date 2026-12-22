@@ -217,7 +217,7 @@
 import { selectedUnit } from '@/utils/work-unit'
 import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request';
-import { firstYearNote } from '@/utils/opening-year'
+import { assetFirstYearNote } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
@@ -302,7 +302,7 @@ export default {
   },
   computed: {
     lockNote() {
-      return firstYearNote(this.lockedToYear)
+      return assetFirstYearNote(this.lockedToYear)
     },
     // A new asset is a normal purchase in any year; only an existing one keeps its opening figures.
     openingReadOnly() {

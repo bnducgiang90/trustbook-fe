@@ -606,7 +606,7 @@ import AccountSelect from '@/components/AccountSelect'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
-import { firstYearNote, loadLockedFirstYear } from '@/utils/opening-year'
+import { assetFirstYearNote, loadLockedFirstYear } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
   components: { AccountSelect, TablePager, CatalogRowActions },
@@ -743,7 +743,7 @@ export default {
   },
   computed: {
     lockNote() {
-      return firstYearNote(this.lockedToYear)
+      return assetFirstYearNote(this.lockedToYear)
     },
     openingReadOnly() {
       return this.taiSanDrawer.isEdit && Boolean(this.lockedToYear)
