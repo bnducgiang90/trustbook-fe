@@ -302,6 +302,7 @@ describe('UAT-9 BUG-02: số chuyển sang năm sau', () => {
     const box = wrapper.find('[data-testid="cost-blockers"]').text()
     expect(box).toContain(title)
     expect(box).not.toContain(code)
+    expect(wrapper.vm.impactLabel(impact)).toBe('Chưa cập nhật')
     expect(wrapper.find('[data-testid="cost-next-year-note"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="cost-apply-btn"]').attributes('disabled')).toBeTruthy()
     wrapper.destroy()

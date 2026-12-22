@@ -168,6 +168,17 @@ describe('UAT-9 BUG-07/BUG-03: phiếu kho dùng mã nhóm, không dùng UUID', 
     expect((await tkIssues()).map(issue => issue.message)).toEqual(['TK kho không thuộc vật tư đã chọn'])
   })
 
+  test('nhóm để trống được chấp nhận khi mã chỉ thuộc một nhóm, buộc chọn khi thuộc hai nhóm', async() => {
+    const vm = await mount()
+    const row = vm.data.stockIn[0]
+    Object.assign(row, { maKhoNhap: 'K1', maNhom: '', maVatTu: 'VT1', soLuong: '1' })
+    const one = normalizeItem({ ...CARD, groupCode: 'DEFAULT' })
+    vm.$set(vm.catalogs, 'items', [one])
+    expect(await stockIssues(vm)).toEqual([])
+    vm.$set(vm.catalogs, 'items', [one, normalizeItem({ ...CARD, id: 'i9', groupCode: 'G2' })])
+    expect((await stockIssues(vm)).map(issue => [issue.fieldKey, issue.message])).toEqual([['maNhom', 'Chọn Nhóm vật tư']])
+  })
+
   test('nháp cũ lưu UUID: mở ra hiện mã nhóm, không thành "đã sửa", gửi đúng mã', async() => {
     const vm = await mount()
     vm.install(savedDraft(GROUP))

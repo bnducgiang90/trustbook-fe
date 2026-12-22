@@ -1680,9 +1680,11 @@ export default {
             if (missing('maVatTu')) issue('maVatTu', 'Chọn vật tư')
             else if (isUuid(row.maNhom)) issue('maNhom', 'Chọn lại nhóm vật tư')
             else if (this.catalogs.items) {
-              const cards = this.catalogs.items.filter(item => item.code === row.maVatTu && servesWarehouse(item, row[warehouse]) && (item.category || '') === (row.maNhom || ''))
+              // An empty group is accepted as long as the code belongs to one group only.
+              const cards = this.catalogs.items.filter(item => item.code === row.maVatTu && servesWarehouse(item, row[warehouse]) && (!row.maNhom || item.category === row.maNhom))
               const account = tab === 'stockIn' ? 'tkNhap' : 'tkXuat'
               if (!cards.length) issue('maVatTu', 'Mã vật tư không khớp kho và nhóm')
+              else if (!row.maNhom && new Set(cards.map(item => item.category || '')).size > 1) issue('maNhom', 'Chọn Nhóm vật tư')
               else if (!cards.some(item => holdsAccount(item, row[account]))) issue(account, 'TK kho không thuộc vật tư đã chọn')
             }
             const qty = parseAmount(row.soLuong, 8)

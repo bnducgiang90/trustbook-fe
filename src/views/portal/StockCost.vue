@@ -334,6 +334,7 @@ export default {
     help(blocker) { return COST_BLOCKER_HELP[blocker.code] || {} },
     impactLabel(impact) {
       if (impact.state === 'update' && this.run && this.run.state === 'applied') return 'Đã cập nhật'
+      if (impact.state === 'update' && this.blockers.length) return 'Chưa cập nhật'
       return NEXT_YEAR_STATE_LABELS[impact.state] || impact.state
     },
     money(v) { return displayValue('amount', v) },
