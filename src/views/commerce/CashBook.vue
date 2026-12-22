@@ -24,9 +24,18 @@
 import request from '@/utils/request'
 import {money} from './offers'
 import YearReminder from '@/views/portal/YearReminder'
+import { selectedUnit, selectedYear } from '@/utils/work-unit'
+// Today, unless this unit is being worked on in another year: then the end of a past year or the start of a later one.
+function workingDay(mst) {
+  const today = new Date().toLocaleDateString('sv-SE')
+  const year = selectedUnit() === mst && selectedYear()
+  if (!year || today.startsWith(year)) return today
+  return year + (year < today.slice(0, 4) ? '-12-31' : '-01-01')
+}
 export default {
   components: { YearReminder },
-  data(){const day=this.$route.query.day || new Date().toLocaleDateString('sv-SE')
+  data() {
+    const day = this.$route.query.day || workingDay(this.$route.params.mst)
     return {day,dues:[],dueId:'',dueKey:null,dueDirection:'receipt',dueDay:day,dueAmount:null,partner:'',month:day.slice(0,7), direction:'receipt',amount:null,memo:'',id:null,rows:[],busy:false,loaded:false,error:'',sequence:0}},
   computed:{mst(){return this.$route.params.mst},url(){return '/commerce/cash/'+encodeURIComponent(this.mst)},
     received(){return this.sum('receipt')},spent(){return this.sum('expense')}},

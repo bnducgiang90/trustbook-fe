@@ -1,7 +1,7 @@
 // FEAT-FISCAL-YEAR-01: the responses below follow PLAN sections 3 to 5; the server side is mocked.
 jest.mock('@/utils/request', () => ({ get: jest.fn(), post: jest.fn() }))
 jest.mock('@/utils/work-unit', () => ({
-  setUnit: jest.fn(), selectedUnit: jest.fn(() => '9900000001'), selectedYear: () => '2025', unassigned: () => false,
+  setUnit: jest.fn(), selectedUnit: jest.fn(() => '9900000001'), selectedYear: jest.fn(() => '2025'), unassigned: () => false,
   defaultYear: jest.requireActual('@/utils/work-unit').defaultYear
 }))
 jest.mock('@/views/commerce/trial/sample-context', () => ({ getSampleContext: jest.fn(() => null), getSampleHeaderToken: () => '' }))
@@ -12,7 +12,7 @@ jest.mock('@/utils/auth', () => ({ getToken: jest.fn(), getUser: jest.fn(), setT
 
 import { mount, shallowMount } from '@vue/test-utils'
 import request from '@/utils/request'
-import { setUnit, selectedUnit, defaultYear } from '@/utils/work-unit'
+import { setUnit, selectedUnit, selectedYear, defaultYear } from '@/utils/work-unit'
 import { getSampleContext } from '@/views/commerce/trial/sample-context'
 import { mayLeaveWork } from '@/views/portal/voucher-session'
 import { getFinancialYears, login } from '@/api/user'
@@ -28,6 +28,8 @@ import SubAccountForm from '@/views/danhmucchung/dm-taikhoan-chitiet/components/
 import AccountList from '@/views/danhmucchung/dm-taikhoan/index.vue'
 import AssetForm from '@/views/danhmucchung/dm-taisan/components/AssetForm.vue'
 import WarehouseGroups from '@/views/danhmucchung/dm-khohang/NhomHangList.vue'
+import Service from '@/views/commerce/Service.vue'
+import CashBook from '@/views/commerce/CashBook.vue'
 
 const flush = () => new Promise(resolve => setTimeout(resolve))
 const unit = extra => ({ mst: '9900000001', role: 'manager', mode: 'sme', uses_review: true, book_status: 'active',
@@ -41,6 +43,7 @@ beforeEach(() => {
   request.post.mockReset()
   getSampleContext.mockReturnValue(null)
   selectedUnit.mockReturnValue('9900000001')
+  selectedYear.mockReturnValue('2025')
 })
 
 describe('năm mặc định (FY12, FY13, FY42)', () => {
@@ -61,6 +64,34 @@ describe('năm mặc định (FY12, FY13, FY42)', () => {
     expect(setUnit).toHaveBeenLastCalledWith('9900000001', 2026)
     await open(unit({ mode: 'household', years: null, default_year: null }))
     expect(setUnit).toHaveBeenLastCalledWith('9900000001', undefined)
+  })
+
+  test.each([
+    ['trùng năm mở sổ thì giữ ngày mở', 2025, 2025, { day: '2025-06-15' }],
+    ['khác năm mở sổ thì bỏ ngày', 2026, 2026, {}],
+    ['chưa có năm thì không gửi năm, bỏ ngày', null, undefined, {}]
+  ])('hộ vào sổ từ Gói dịch vụ: %s', async(name, serverYear, year, query) => {
+    const push = jest.fn()
+    request.get.mockResolvedValueOnce([unit({ mode: 'household', default_year: serverYear })])
+    await Service.methods.openBook.call({ $router: { push }}, { mst: '9900000001', mode: 'household', opened: '2025-06-15' })
+    expect(setUnit).toHaveBeenLastCalledWith('9900000001', year)
+    expect(push).toHaveBeenCalledWith({ path: '/portal/thu-chi/9900000001', query })
+  })
+
+  test('sổ thu chi không có ngày trên đường dẫn thì chọn ngày trong năm đang làm', () => {
+    const open = (query = {}) => CashBook.data.call({ $route: { query, params: { mst: '9900000001' }}})
+    const today = new Date().toLocaleDateString('sv-SE')
+    expect(open()).toMatchObject({ day: '2025-12-31', dueDay: '2025-12-31', month: '2025-12' })
+    selectedYear.mockReturnValue('2999')
+    expect(open().day).toBe('2999-01-01')
+    selectedYear.mockReturnValue(today.slice(0, 4))
+    expect(open().day).toBe(today)
+    selectedYear.mockReturnValue(null)
+    expect(open().day).toBe(today)
+    selectedYear.mockReturnValue('2025')
+    expect(open({ day: '2025-03-02' }).day).toBe('2025-03-02')
+    selectedUnit.mockReturnValue('9900000002')
+    expect(open().day).toBe(today)
   })
 
   test('form đăng nhập chọn data.default_year thay vì năm lớn nhất', async() => {
