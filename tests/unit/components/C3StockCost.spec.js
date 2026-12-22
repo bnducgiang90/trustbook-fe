@@ -241,3 +241,70 @@ describe('C3 BookPeriods cost_close_check_v1 blockers (GV09, R3-16)', () => {
     wrapper.destroy()
   })
 })
+
+describe('UAT-9 BUG-01: blocker điều chuyển đọc được bằng tiếng Việt', () => {
+  beforeEach(() => jest.clearAllMocks())
+
+  test('transfer_cycle hiện tiêu đề, hướng xử lý và chặn áp dụng', async() => {
+    request.post.mockResolvedValueOnce({
+      id: 'run-9', state: 'preview', version: 1, sourceVersion: 'src-9', rows: [],
+      blockers: [{ code: 'transfer_cycle', message: 'Phát hiện vòng lặp điều chuyển kho không xác định được giá vốn.' }]
+    })
+    const wrapper = shallowMount(StockCost, {
+      stubs: ['router-link', 'status-text', 'table-pager'],
+      mocks: { $route: { query: {}, path: '/portal/stock-cost' }}
+    })
+    await wrapper.vm.runPreview()
+    const box = wrapper.find('[data-testid="cost-blockers"]').text()
+    expect(box).toContain('Điều chuyển vòng giữa các kho')
+    expect(box).toContain('Xem trước lại')
+    expect(box).not.toContain('transfer_cycle')
+    expect(wrapper.find('[data-testid="cost-apply-btn"]').attributes('disabled')).toBeTruthy()
+    wrapper.destroy()
+  })
+})
+
+describe('UAT-9 BUG-02: số chuyển sang năm sau', () => {
+  beforeEach(() => jest.clearAllMocks())
+
+  const impact = { warehouse: 'K1', itemCode: 'VT1', account: '152', year: 2027, oldQty: '5', oldAmount: '500000', newQty: '15', newAmount: '2250000', state: 'update' }
+  const open = async result => {
+    request.post.mockResolvedValueOnce({ id: 'run-n', state: 'preview', version: 1, sourceVersion: 'src-n', rows: [], blockers: [], ...result })
+    const wrapper = shallowMount(StockCost, {
+      stubs: ['router-link', 'table-pager'],
+      mocks: { $route: { query: {}, path: '/portal/stock-cost' }}
+    })
+    await wrapper.vm.runPreview()
+    return wrapper
+  }
+
+  test('state=update: hiện số cũ, số mới và nhắc ngay cạnh nút Áp dụng', async() => {
+    const wrapper = await open({ nextYearImpacts: [impact], summary: { nextYearImpacts: [impact] }})
+    const box = wrapper.find('[data-testid="cost-next-year"]').text()
+    expect(box).toContain('1 dòng')
+    expect(box).toContain('2027')
+    expect(box).toContain('2.250.000')
+    expect(wrapper.find('[data-testid="cost-next-year-note"]').text()).toContain('tồn đầu năm 2027 cho 1 dòng')
+    expect(wrapper.find('[data-testid="cost-apply-btn"]').attributes('disabled')).toBeFalsy()
+    // Reading the run again only brings the summary.
+    request.get.mockResolvedValueOnce({ id: 'run-n', state: 'preview', version: 1, sourceVersion: 'src-n', rows: [], blockers: [], summary: { nextYearImpacts: [impact] }})
+    await wrapper.vm.changePage(2)
+    expect(wrapper.find('[data-testid="cost-next-year"]').exists()).toBe(true)
+    wrapper.destroy()
+  })
+
+  test.each([
+    ['next_year_opening_conflict', 'Tồn đầu năm sau đang khác số chuyển'],
+    ['next_year_locked', 'Năm sau đã khóa'],
+    ['next_year_needs_full_year', 'Cần chọn đến hết năm']
+  ])('%s chặn áp dụng, đọc được, không nhắc là sẽ ghi', async(code, title) => {
+    const wrapper = await open({ blockers: [{ code, message: 'Lời máy chủ' }], nextYearImpacts: [impact] })
+    const box = wrapper.find('[data-testid="cost-blockers"]').text()
+    expect(box).toContain(title)
+    expect(box).not.toContain(code)
+    expect(wrapper.vm.impactLabel(impact)).toBe('Chưa cập nhật')
+    expect(wrapper.find('[data-testid="cost-next-year-note"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="cost-apply-btn"]').attributes('disabled')).toBeTruthy()
+    wrapper.destroy()
+  })
+})

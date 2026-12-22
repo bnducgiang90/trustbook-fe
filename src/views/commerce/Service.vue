@@ -168,6 +168,7 @@ import {
   fetchTrialProgress
 } from './trial/trial-policy'
 import { switchSampleMode } from './trial/sample-context'
+import { SERVER_ERROR_TEXT, isServerError } from '@/utils/server-error'
 import ServiceHeader from './service/ServiceHeader'
 import StartSteps from './service/StartSteps'
 import PlanStatus from './service/PlanStatus'
@@ -350,7 +351,8 @@ export default {
           ? costParsed.message + (costParsed.blockers.length > 1 ? ' (' + costParsed.blockers.map(b => b.message).join('; ') + ')' : '')
           : trialParsed.code && trialParsed.message
             ? trialParsed.message
-            : (e.response && e.response.data && e.response.data.message) || 'Không thể hoàn tất. Kiểm tra quyền, dữ liệu và trạng thái đơn.'
+            : (e.response && e.response.data && e.response.data.message) ||
+              (isServerError(e) ? SERVER_ERROR_TEXT : 'Không thể hoàn tất. Kiểm tra quyền, dữ liệu và trạng thái đơn.')
       } finally { this.busy = false }
     },
     // spaces is passed when the caller already asked for the list together with its other requests.
