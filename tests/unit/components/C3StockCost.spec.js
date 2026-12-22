@@ -241,3 +241,25 @@ describe('C3 BookPeriods cost_close_check_v1 blockers (GV09, R3-16)', () => {
     wrapper.destroy()
   })
 })
+
+describe('UAT-9 BUG-01: blocker điều chuyển đọc được bằng tiếng Việt', () => {
+  beforeEach(() => jest.clearAllMocks())
+
+  test('transfer_cycle hiện tiêu đề, hướng xử lý và chặn áp dụng', async() => {
+    request.post.mockResolvedValueOnce({
+      id: 'run-9', state: 'preview', version: 1, sourceVersion: 'src-9', rows: [],
+      blockers: [{ code: 'transfer_cycle', message: 'Phát hiện vòng lặp điều chuyển kho không xác định được giá vốn.' }]
+    })
+    const wrapper = shallowMount(StockCost, {
+      stubs: ['router-link', 'status-text', 'table-pager'],
+      mocks: { $route: { query: {}, path: '/portal/stock-cost' }}
+    })
+    await wrapper.vm.runPreview()
+    const box = wrapper.find('[data-testid="cost-blockers"]').text()
+    expect(box).toContain('Điều chuyển vòng giữa các kho')
+    expect(box).toContain('Xem trước lại')
+    expect(box).not.toContain('transfer_cycle')
+    expect(wrapper.find('[data-testid="cost-apply-btn"]').attributes('disabled')).toBeTruthy()
+    wrapper.destroy()
+  })
+})

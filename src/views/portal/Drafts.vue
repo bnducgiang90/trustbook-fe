@@ -436,7 +436,7 @@
         <label>Nhóm vật tư
           <select v-if="itemGroups.length" v-model="quickItem.groupId" required data-testid="quick-item-group">
             <option value="" disabled>Chọn nhóm vật tư</option>
-            <option v-for="g in itemGroups" :key="g.id || g.code" :value="g.id || g.code">{{ g.code ? g.code + ' - ' + g.name : g.name }}</option>
+            <option v-for="g in itemGroups" :key="g.id || g.code" :value="g.code || g.id">{{ g.code ? g.code + ' - ' + g.name : g.name }}</option>
           </select>
           <input v-else v-model.trim="quickItem.groupId" maxlength="50" required data-testid="quick-item-group">
         </label>
@@ -483,7 +483,8 @@ import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
 import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
-import { quickCreateItem, normalizeItem, openingStatusText, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
+import { quickCreateItem, normalizeItem, openingStatusText, groupCodeFor, isUuid, servesWarehouse, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
+import { SERVER_ERROR_TEXT } from '@/utils/server-error'
 import { fetchCostReference } from './stock-cost'
 import { paymentMethods, legacyPayments, defaultPayment, resolvePaymentCode, partnerRole, yearItems } from './voucher-fields'
 import {
@@ -740,8 +741,8 @@ export default {
       }
       if (source === 'itemGroups') {
         const warehouse = row.maKhoNhap || row.maKhoXuat
-        const groups = all.filter(i => !warehouse || warehouse === i.warehouse).map(i => i.category).filter(Boolean)
-        return Array.from(new Set(groups), code => this.option(code, code))
+        const groups = all.filter(i => servesWarehouse(i, warehouse)).map(i => i.category).filter(Boolean)
+        return Array.from(new Set(groups), code => this.option(code, (this.itemGroups.find(g => g.code === code) || {}).name || code))
       }
       if (source === 'items' && !this.lookup.all) return all.filter(i => this.matchesItem(row, i))
       if (['partners', 'customers', 'suppliers'].includes(source)) return ofSide
@@ -833,6 +834,8 @@ export default {
     // Values the helper filled, per line key and column; the user's own input is never overwritten.
     this.inFlight = new Map()
     this.droppedTax = new Map()
+    // The catalog object whose item list is only the filtered batch of a warehouse lookup.
+    this.partialItems = null
     this.auto = new Map()
     this.suggestions = new Map()
     registerWorkGuard(this.mayLeave)
@@ -1032,13 +1035,14 @@ export default {
       if (!row || (this.tab !== 'stockIn' && this.tab !== 'stockOut')) return
       const isCode = /^[A-Za-z0-9._-]+$/.test(String(initialTerm || '').trim())
       const defaultAcc = row.tkNhap || row.tkXuat || '1561'
+      const firstGroup = this.itemGroups[0]
       this.quickItem = {
         row,
         rowIndex,
         tab: this.tab,
         code: isCode ? String(initialTerm).trim() : '',
         name: isCode ? '' : String(initialTerm || '').trim(),
-        groupId: row.maNhom || (this.itemGroups[0] ? (this.itemGroups[0].id || this.itemGroups[0].code) : ''),
+        groupId: groupCodeFor(row.maNhom, this.itemGroups) || (firstGroup ? (firstGroup.code || firstGroup.id) : ''),
         uom: row.dvt || '',
         account: defaultAcc,
         accountsText: defaultAcc,
@@ -1070,7 +1074,7 @@ export default {
       this.$set(targetRow, 'maVatTu', item.code)
       this.$set(targetRow, 'tenVatTu', item.name)
       this.$set(targetRow, 'dvt', item.uom || item.unit || '')
-      if (item.groupId || item.category) this.$set(targetRow, 'maNhom', item.groupId || item.category)
+      if (item.groupId || item.category) this.$set(targetRow, 'maNhom', item.category)
       if ((!targetRow[accountKey] || this.isAuto(targetRow, accountKey)) && item.account) {
         this.putAuto(targetRow, accountKey, item.account)
       }
@@ -1108,7 +1112,8 @@ export default {
           groupId: form.groupId,
           uom: form.uom,
           accounts: form.accountsText,
-          requestId: form.requestId
+          requestId: form.requestId,
+          groups: this.itemGroups
         })
         // WH04: ignore stale response if MST/year/draft changed while request was in flight.
         if (this._isDestroyed || signature(voucherContext()) !== contextSnap || this.draft !== draftSnap || !this.sameContext()) {
@@ -1123,11 +1128,11 @@ export default {
         const data = (e.response && e.response.data) || {}
         if (status === 409 && data.code === 'item_exists') {
           form.error = data.message || 'Mã vật tư đã tồn tại trong đơn vị.'
-          if (data.existing || data.item) form.existing = normalizeItem(data.existing || data.item)
+          if (data.existing || data.item) form.existing = normalizeItem(data.existing || data.item, this.itemGroups)
         } else if (status === 403) {
           form.error = data.message || 'Bạn không có quyền thêm mới vật tư vào danh mục.'
         } else {
-          form.error = data.message || e.message || 'Chưa lưu được vật tư mới. Bản nháp vẫn được giữ nguyên.'
+          form.error = data.message || (status >= 500 ? SERVER_ERROR_TEXT : e.message) || 'Chưa lưu được vật tư mới. Bản nháp vẫn được giữ nguyên.'
         }
       } finally {
         if (form) form.busy = false
@@ -1385,7 +1390,7 @@ export default {
     itemFilters(row) { return [row.tkNhap || row.tkXuat, row.maKhoNhap || row.maKhoXuat, row.maNhom] },
     matchesItem(row, item) {
       const [account, warehouse, group] = this.itemFilters(row)
-      return (!account || account === item.account) && (!warehouse || warehouse === item.warehouse) && (!group || group === item.category)
+      return (!account || account === item.account) && servesWarehouse(item, warehouse) && (!group || group === item.category)
     },
     fillItem(row, item) {
       const suffix = this.data.stockIn.includes(row) ? 'Nhap' : 'Xuat'
@@ -1396,7 +1401,7 @@ export default {
         maVatTu: item.code,
         tenVatTu: item.name,
         dvt: item.unit || item.uom,
-        maNhom: item.category || item.groupId
+        maNhom: item.category
       }
       if (item.warehouse) values['maKho' + suffix] = String(item.warehouse)
       for (const [k, v] of Object.entries(values)) this.$set(row, k, v || '')
@@ -1409,7 +1414,7 @@ export default {
       if (this.lookup || row.maVatTu !== code || this.tab !== tab || !this.lines.includes(row) || !this.sameContext()) return
       const [, warehouse, group] = this.itemFilters(row)
       const matches = (this.catalogs.items || []).filter(i => fold(i.code) === fold(code) &&
-        (!warehouse || warehouse === i.warehouse) && (!group || group === i.category))
+        servesWarehouse(i, warehouse) && (!group || group === i.category))
       if (matches.length === 1) this.fillItem(row, matches[0])
       else if (matches.length > 1) this.showLookup(row, 'maVatTu', 'items', el, code)
     },
@@ -1493,6 +1498,21 @@ export default {
         }
       }
       this.$nextTick(() => { if (this.$refs.transaction) this.$refs.transaction.open = true })
+      this.repairGroupCodes()
+    },
+    // Drafts saved before the fix hold the group id. Show and send the group code; an unknown id is kept as it is.
+    async repairGroupCodes() {
+      const draft = this.draft
+      const rows = [...(draft.details.stockIn || []), ...(draft.details.stockOut || [])].filter(row => isUuid(row.maNhom))
+      if (!rows.length) return
+      await this.fetchCatalog('items', true)
+      if (this.draft !== draft) return
+      const clean = !this.dirty
+      for (const row of rows) {
+        const code = groupCodeFor(row.maNhom, this.itemGroups)
+        if (code) this.$set(row, 'maNhom', code)
+      }
+      if (clean) this.baseline = signature(this.draft)
     },
     async startNew() {
       if (await this.mayLeave()) this.fresh(this.routeKind || vouchers[1][0])
@@ -1658,7 +1678,8 @@ export default {
             const warehouse = tab === 'stockIn' ? 'maKhoNhap' : 'maKhoXuat'
             if (missing(warehouse)) issue(warehouse, 'Chọn kho')
             if (missing('maVatTu')) issue('maVatTu', 'Chọn vật tư')
-            else if (this.catalogs.items && !this.catalogs.items.some(item => item.code === row.maVatTu && item.warehouse === row[warehouse] && (item.category || '') === (row.maNhom || ''))) issue('maVatTu', 'Mã vật tư không khớp kho và nhóm')
+            else if (isUuid(row.maNhom)) issue('maNhom', 'Chọn lại nhóm vật tư')
+            else if (this.catalogs.items && !this.catalogs.items.some(item => item.code === row.maVatTu && servesWarehouse(item, row[warehouse]) && (item.category || '') === (row.maNhom || ''))) issue('maVatTu', 'Mã vật tư không khớp kho và nhóm')
             const qty = parseAmount(row.soLuong, 8)
             if (!qty || !Big(qty).gt(0)) issue('soLuong', 'Số lượng phải lớn hơn 0')
             const link = row.dongHachToan == null ? '' : String(row.dongHachToan).trim()
@@ -1706,6 +1727,7 @@ export default {
       this.deriveForReview()
       this.error = ''
       this.validating = true
+      await this.repairGroupCodes()
       const before = signature(this.draft)
       try { this.issues = await this.validateForSubmit() } finally { this.validating = false }
       if (!this.sameContext()) return
@@ -2171,7 +2193,7 @@ export default {
             if (Array.isArray(r && r.groups) && r.groups.length) this.itemGroups = r.groups
             const batch = Array.isArray(r) ? r : (r && (r.items || r.rows)) || []
             const mapped = batch.map(raw => {
-              const norm = normalizeItem(raw)
+              const norm = normalizeItem(raw, this.itemGroups)
               return {
                 ...raw,
                 ...norm,
@@ -2182,6 +2204,7 @@ export default {
               }
             })
             this.$set(this.catalogs, 'items', Object.freeze(mapped))
+            this.partialItems = this.catalogs
           } catch {
             if (lookup === this.lookup) this.lookupError = 'Chưa tải được danh mục vật tư theo kho.'
           } finally {
@@ -2201,7 +2224,7 @@ export default {
       if (!this.sameContext()) return
       const cache = this.catalogs
       const source = this.catalogKey(lookupSource)
-      if (this.catalogs[source]) {
+      if (this.catalogs[source] && !(source === 'items' && this.partialItems === cache)) {
         if (!quiet) {
           this.lookupBusy = false
           this.lookupError = ''
@@ -2234,7 +2257,7 @@ export default {
             if (source === 'items' && Array.isArray(r && r.groups) && r.groups.length) {
               this.itemGroups = r.groups
               if (this.quickItem && !this.quickItem.groupId && r.groups[0]) {
-                this.quickItem.groupId = r.groups[0].id || r.groups[0].code || ''
+                this.quickItem.groupId = r.groups[0].code || r.groups[0].id || ''
               }
             }
             items.push(...batch)
@@ -2246,7 +2269,8 @@ export default {
         if (cache !== this.catalogs || !this.sameContext()) return
         if (source === 'partner_banks') items = items.map(a => ({ ...a, hint: (a.is_default === 'true' ? 'Mặc định · ' : '') + 'MST ' + a.partner }))
         if (source === 'partners') items = items.map(p => ({ ...p, hint: [p.partner_code, p.kind].filter(Boolean).join(', ') }))
-        if (source === 'items') items = yearItems(items, this.context.year).map(raw => ({ ...raw, ...normalizeItem(raw), year: raw.year }))
+        if (source === 'items') items = yearItems(items, this.context.year).map(raw => ({ ...raw, ...normalizeItem(raw, this.itemGroups), year: raw.year }))
+        if (source === 'items') this.partialItems = null
         if (source === 'taxableGoods') items = items.map(item => ({ ...item, hint: this.goodsRate(item) }))
         this.$set(
           this.catalogs,

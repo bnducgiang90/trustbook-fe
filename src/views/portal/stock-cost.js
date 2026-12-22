@@ -1,5 +1,6 @@
 // Stock cost calculation preview/apply, reference cost lookup, and period-close blocker helpers (FEAT-BA-1712 · C3 / #20 / #21b).
 import request from '@/utils/request'
+import { SERVER_ERROR_TEXT, isServerError } from '@/utils/server-error'
 
 function makeUuid() {
   if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
@@ -29,7 +30,15 @@ export const COST_ERROR_MESSAGES = Object.freeze({
   cost_dirty: 'Dữ liệu nhập xuất kho đã thay đổi sau lần tính giá gần nhất. Cần tính lại và đối soát giá vốn trước khi khóa kỳ.',
   cost_unreconciled: 'Chênh lệch giữa sổ phụ, thẻ kho và sổ cái theo từng TK tồn chưa bằng 0.',
   cost_run_failed: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.',
-  cost_run_incomplete: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.'
+  cost_run_incomplete: 'Đợt tính giá vốn chưa hoàn tất hoặc gặp lỗi. Cần hoàn thành tính giá trước khi khóa kỳ.',
+  transfer_cycle: 'Các phiếu điều chuyển giữa các kho tạo thành vòng nên chưa tính được giá vốn.',
+  invalid_transfer: 'Phiếu điều chuyển thiếu vế xuất hoặc nhập, hoặc trùng kho đi và kho đến.'
+})
+
+// What the accountant reads instead of the server code, with the next step.
+export const COST_BLOCKER_HELP = Object.freeze({
+  transfer_cycle: { title: 'Điều chuyển vòng giữa các kho', action: 'Kiểm tra ngày và kho của các phiếu điều chuyển, sửa phiếu sai rồi bấm Xem trước lại.' },
+  invalid_transfer: { title: 'Phiếu điều chuyển chưa đúng', action: 'Bổ sung đủ vế xuất, vế nhập và chọn hai kho khác nhau rồi bấm Xem trước lại.' }
 })
 
 export function costStatusLabel(status, provisional = false) {
@@ -77,7 +86,8 @@ export function parseCostError(err, fallback = 'Chưa thực hiện được tha
       scope: item.scope || item.warehouse || item.account || ''
     }
   })
-  const message = data.message || COST_ERROR_MESSAGES[code] || (blockers.length ? blockers[0].message : fallback)
+  const message = data.message || COST_ERROR_MESSAGES[code] || (blockers.length ? blockers[0].message : null) ||
+    (isServerError(err) ? SERVER_ERROR_TEXT : fallback)
   const isCostCloseBlocker = Boolean(
     COST_ERROR_MESSAGES[code] ||
     blockers.some(b => Boolean(COST_ERROR_MESSAGES[b.code])) ||

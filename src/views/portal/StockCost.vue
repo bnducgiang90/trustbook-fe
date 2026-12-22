@@ -53,7 +53,8 @@
         <strong>Cảnh báo chặn áp dụng ({{ blockers.length }}):</strong>
         <ul>
           <li v-for="(b, idx) in blockers" :key="idx">
-            <strong>{{ b.code || 'BLOCKER' }}</strong>: {{ b.message }}<span v-if="b.scope"> ({{ b.scope }})</span>
+            <strong>{{ help(b).title || b.code || 'BLOCKER' }}</strong>: {{ b.message }}<span v-if="b.scope"> ({{ b.scope }})</span>
+            <p v-if="help(b).action" class="tb-help">{{ help(b).action }}</p>
           </li>
         </ul>
       </div>
@@ -193,6 +194,7 @@ import { dateToday } from './work'
 import { resendOnce } from './voucher-draft'
 import { registerWorkGuard, releaseWorkGuard } from './voucher-session'
 import {
+  COST_BLOCKER_HELP,
   costStatusLabel,
   isPreviewExpired,
   formatRemainingTime,
@@ -284,6 +286,7 @@ export default {
     if (this.timer) clearInterval(this.timer)
   },
   methods: {
+    help(blocker) { return COST_BLOCKER_HELP[blocker.code] || {} },
     money(v) { return displayValue('amount', v) },
     qty(v) { return displayValue('quantity', v) },
     rowStatusLabel(row) {
