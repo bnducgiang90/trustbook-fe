@@ -3,6 +3,7 @@
                           <div v-if="peopleMode && manager" class="tb-actions"><button class="tb-secondary" @click="dialog='grant'">Cấp quyền truy cập</button><button class="tb-primary" @click="dialog='user'">Tạo người dùng</button></div>
                           <button v-else-if="!peopleMode && current && current.create_unit" class="tb-primary" @click="dialog='create'">Tạo đơn vị</button></header>
     <p v-if="notice" class="tb-notice" role="alert" data-testid="unit-notice">{{ notice }}</p>
+    <year-reminder v-if="!peopleMode && !noUnit" :unit="current" />
     <p v-if="error" class="tb-notice" role="alert">{{ error }} <button @click="load">Tải lại</button></p>
     <section v-if="peopleMode" class="tb-panel"><el-table v-loading="busy" :data="people"><el-table-column prop="username" label="Tên đăng nhập" /><el-table-column prop="fullname" label="Họ tên" /><el-table-column prop="email" label="Email" min-width="200" /><el-table-column label="Quyền truy cập"><template slot-scope="{row}">{{ roleName(row.role) }}</template></el-table-column>
                                                   <el-table-column v-if="current && current.mode!=='household'" label="Phân công chứng từ" min-width="150"><template slot-scope="{row}">{{ duty(row) }}</template></el-table-column>
@@ -28,6 +29,7 @@
       <el-table-column label="Năm tài chính"><template slot-scope="{row}"><select v-if="row.years" v-model="years[row.mst]" :aria-label="'Năm của ' + row.mst"><option v-for="y in row.years.split(',')" :key="y">{{ y }}</option></select></template></el-table-column>
       <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{row}"><row-action v-if="row.mst===active && years[row.mst]===activeYear" icon="el-icon-circle-check" label="Đang làm việc" tone="current" disabled /><row-action v-else :icon="canEnter(row) ? 'el-icon-right' : 'el-icon-lock'" :tone="canEnter(row) ? '' : 'danger'" :label="canEnter(row) ? 'Áp dụng' : 'Hết hạn truy cập sổ'" :disabled="switching" @click="choose(row)" /></template></el-table-column>
     </el-table></section>
+    <unit-years v-if="!peopleMode && !noUnit && current" :unit="current" @changed="load" />
     <unit-workload v-if="!peopleMode && activeYear && !noUnit && current && canEnter(current)" :year="activeYear" />
     <section v-if="!peopleMode && current" class="tb-panel"><div class="tb-section"><h2>Không gian làm việc của đơn vị</h2></div>
       <form v-if="manager" class="tb-form" @submit.prevent="saveMode"><label>Loại hình<select v-model="mode" required><option disabled value="">Chọn loại hình</option><option v-for="(label,key) in modes" :key="key" :value="key">{{ label }}</option></select></label><button class="tb-primary" :disabled="saving">Lưu cấu hình</button></form>
@@ -62,12 +64,14 @@
 <script>
 import { bookAccessInfo, verifyUnitEntry } from '@/utils/unit-switch'
 import request from '@/utils/request'
-import { selectedUnit, selectedYear, setUnit, unassigned } from '@/utils/work-unit'
+import { selectedUnit, selectedYear, setUnit, unassigned, defaultYear } from '@/utils/work-unit'
+import UnitYears from './UnitYears'
+import YearReminder from './YearReminder'
 import UnitWorkload from './UnitWorkload'
 import AccessChanges from './AccessChanges'
 import RowAction from '@/components/RowAction'
 export default {
-  components: { RowAction, UnitWorkload, AccessChanges },
+  components: { RowAction, UnitWorkload, AccessChanges, UnitYears, YearReminder },
   props: { peopleMode: Boolean },
   data() {
     return { active: selectedUnit(), notice: '', switching: false, units: [], people: [], term: '', busy: true, saving: false, dialog: '', error: '',
@@ -121,9 +125,15 @@ export default {
         this.mode = this.current && this.current.mode || ''
         const session = this.$store.state.user.user.user
         this.activeYear = String(selectedYear() || session.financialYear || '')
-        for (const u of this.units) this.$set(this.years, u.mst, u.mst === this.active && this.activeYear ? this.activeYear : (u.years || '').split(',')[0])
+        for (const u of this.units) {
+          const keep = u.mst === this.active && this.activeYear && (!u.years || u.years.split(',').includes(this.activeYear))
+          this.$set(this.years, u.mst, keep ? this.activeYear : String(defaultYear(u) || ''))
+        }
         if (this.peopleMode) {
           this.people = await request.get('/portal/access/people', { localErrors: true })
+          // The link after adding a year opens the periods of that year.
+          const asked = this.$route && this.$route.query.year
+          if (this.yearList.includes(asked) && !this.periodYear) this.periodYear = asked
           if (!this.yearList.includes(this.periodYear)) this.periodYear = this.yearList.includes(this.activeYear) ? this.activeYear : (this.yearList[0] || '')
           if (this.current && this.current.mode !== 'household') await this.loadPeriods()
         }
@@ -142,7 +152,7 @@ export default {
           for (const u of result.units) {
             const available = (u.years || '').split(',')
             const selected = u.mst === targetMst ? chosenYear : this.years[u.mst]
-            years[u.mst] = available.includes(selected) ? selected : available[0]
+            years[u.mst] = available.includes(selected) ? selected : String(defaultYear(u) || '')
           }
           this.units = result.units
           this.years = years

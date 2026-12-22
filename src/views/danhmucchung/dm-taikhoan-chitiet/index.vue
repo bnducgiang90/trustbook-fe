@@ -68,6 +68,7 @@
         :visible.sync="formVisible"
         :is-edit="isEdit"
         :account-data="currentRecord"
+        :locked-to-year="lockedToYear"
         @success="handleFormSuccess"
       />
       <!-- Popup for detail -->
@@ -87,6 +88,7 @@ import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 // Import popup components (to be created)
+import { loadLockedFirstYear } from '@/utils/opening-year'
 import TaiKhoanChiTietForm from './components/TaiKhoanChiTietForm.vue';
 import TaiKhoanChiTietDetail from './components/TaiKhoanChiTietDetail.vue';
 
@@ -113,6 +115,7 @@ export default {
       isEdit: false,
       currentRecord: {},
       detailVisible: false,
+      lockedToYear: null
     };
   },
   methods: {
@@ -255,6 +258,7 @@ export default {
   },
   created() {
     this.fetchAccounts();
+    loadLockedFirstYear().then(year => { this.lockedToYear = year })
   },
 };
 </script>

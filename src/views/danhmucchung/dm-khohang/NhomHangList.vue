@@ -557,14 +557,33 @@
               </el-col>
             </el-row>
             <el-form-item label="Số lượng đầu kỳ" prop="soluong_dauky">
-              <el-input-number v-model="taiSanDrawer.formData.soluong_dauky" :min="0" style="width: 100%" placeholder="0" />
+              <el-input-number
+                v-model="taiSanDrawer.formData.soluong_dauky"
+                :disabled="openingReadOnly"
+                :min="0"
+                style="width: 100%"
+                placeholder="0"
+              />
             </el-form-item>
             <el-form-item label="Nguyên giá (VND)" prop="nguyengia">
-              <el-input-number v-model="taiSanDrawer.formData.nguyengia" :min="0" style="width: 100%" placeholder="0" />
+              <el-input-number
+                v-model="taiSanDrawer.formData.nguyengia"
+                :disabled="openingReadOnly"
+                :min="0"
+                style="width: 100%"
+                placeholder="0"
+              />
             </el-form-item>
             <el-form-item label="Hao mòn lũy kế (VND)" prop="haomon_luyke">
-              <el-input-number v-model="taiSanDrawer.formData.haomon_luyke" :min="0" style="width: 100%" placeholder="0" />
+              <el-input-number
+                v-model="taiSanDrawer.formData.haomon_luyke"
+                :disabled="openingReadOnly"
+                :min="0"
+                style="width: 100%"
+                placeholder="0"
+              />
             </el-form-item>
+            <p v-if="openingReadOnly" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
             <el-form-item label="Giá trị còn lại (VND)" prop="giatri_conlai">
               <el-input-number v-model="taiSanDrawer.formData.giatri_conlai" :min="0" style="width: 100%" placeholder="0" />
             </el-form-item>
@@ -587,6 +606,7 @@ import AccountSelect from '@/components/AccountSelect'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
+import { firstYearNote, loadLockedFirstYear } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
   components: { AccountSelect, TablePager, CatalogRowActions },
@@ -597,6 +617,7 @@ export default {
   },
   data() {
     return {
+      lockedToYear: null,
       nhomList: [],
       loading: false,
       searchQuery: '',
@@ -721,6 +742,12 @@ export default {
     }
   },
   computed: {
+    lockNote() {
+      return firstYearNote(this.lockedToYear)
+    },
+    openingReadOnly() {
+      return this.taiSanDrawer.isEdit && Boolean(this.lockedToYear)
+    },
     tableDataWithAddRow() {
             if (this.isAdding) {
         return [...this.nhomList, this.editForm]
@@ -1167,6 +1194,7 @@ export default {
     // Tài sản methods
     openTaiSanDrawer(row) {
       this.taiSanDrawer.visible = true;
+      loadLockedFirstYear().then(year => { this.lockedToYear = year })
       this.taiSanDrawer.ten_nhom = row.ten_nhom;
       this.taiSanDrawer.ma_nhom = row.ma_nhom;
       this.taiSanDrawer.ma_kho = row.ma_kho;

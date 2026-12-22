@@ -144,19 +144,38 @@
       </el-row>
       <el-form-item label="Số lượng đầu kỳ" prop="soluong_dauky">
         <el-input-number
-              :controls="false"
-              class="catalog-number" v-model="formData.soluong_dauky" :min="0" style="width: 100%" placeholder="0" />
+          v-model="formData.soluong_dauky"
+          :controls="false"
+          :disabled="openingReadOnly"
+          :min="0"
+          class="catalog-number"
+          style="width: 100%"
+          placeholder="0"
+        />
       </el-form-item>
       <el-form-item label="Nguyên giá (VND)" prop="nguyengia">
         <el-input-number
-              :controls="false"
-              class="catalog-number" v-model="formData.nguyengia" :min="0" style="width: 100%" placeholder="0" />
+          v-model="formData.nguyengia"
+          :controls="false"
+          :disabled="openingReadOnly"
+          :min="0"
+          class="catalog-number"
+          style="width: 100%"
+          placeholder="0"
+        />
       </el-form-item>
       <el-form-item label="Hao mòn lũy kế (VND)" prop="haomon_luyke">
         <el-input-number
-              :controls="false"
-              class="catalog-number" v-model="formData.haomon_luyke" :min="0" style="width: 100%" placeholder="0" />
+          v-model="formData.haomon_luyke"
+          :controls="false"
+          :disabled="openingReadOnly"
+          :min="0"
+          class="catalog-number"
+          style="width: 100%"
+          placeholder="0"
+        />
       </el-form-item>
+      <p v-if="openingReadOnly" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
       <el-form-item label="Giá trị còn lại (VND)" prop="giatri_conlai">
         <el-input-number
               :controls="false"
@@ -198,6 +217,7 @@
 import { selectedUnit } from '@/utils/work-unit'
 import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request';
+import { firstYearNote } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
@@ -211,6 +231,10 @@ export default {
     isEdit: {
       type: Boolean,
       default: false
+    },
+    lockedToYear: {
+      type: [Number, String],
+      default: null
     },
     assetData: {
       type: Object,
@@ -277,6 +301,13 @@ export default {
     };
   },
   computed: {
+    lockNote() {
+      return firstYearNote(this.lockedToYear)
+    },
+    // A new asset is a normal purchase in any year; only an existing one keeps its opening figures.
+    openingReadOnly() {
+      return this.isEdit && Boolean(this.lockedToYear)
+    },
     dialogVisible: {
       get() {
         return this.visible;

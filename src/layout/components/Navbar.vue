@@ -52,7 +52,14 @@ export default {
     year() { return String(selectedYear() || this.session.financialYear || '') },
     helpTopic() { return topicFor(this.$route.path) }
   },
-  created() { if (this.mst && !this.noUnit) this.loadYears(); this.checkOperator(); loadProfile().catch(() => {}) },
+  created() {
+    if (this.mst && !this.noUnit) this.loadYears()
+    this.checkOperator()
+    loadProfile().catch(() => {})
+    // A year added on the units screen shows in the year list without reloading the page.
+    this.$root.$on('tb-years-changed', this.loadYears)
+  },
+  beforeDestroy() { this.$root.$off('tb-years-changed', this.loadYears) },
   methods: {
     retryYears() { if (this.yearsFailed) this.loadYears() },
     // BA spec G12: only operators see the console link. The answer is kept for the browser session.

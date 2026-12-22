@@ -228,11 +228,12 @@ export default {
           }
         })
 
-        // Tự động chọn năm có giá trị lớn nhất nếu chưa có selection
+        // Chọn năm mặc định của máy chủ, máy chủ cũ không trả thì lấy năm lớn nhất
+        const preferred = Number(response && response.data && response.data.default_year)
         if (this.financialYears.length > 0) {
           if (!this.loginForm.financialYear || !this.financialYears.find(y => y.value === this.loginForm.financialYear)) {
-            this.loginForm.financialYear = this.financialYears.reduce((latest, year) =>
-              Number(year.value) > Number(latest.value) ? year : latest).value
+            this.loginForm.financialYear = (this.financialYears.find(y => Number(y.value) === preferred) ||
+              this.financialYears.reduce((latest, year) => Number(year.value) > Number(latest.value) ? year : latest)).value
           }
         } else {
           this.loginForm.financialYear = null

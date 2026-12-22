@@ -1,6 +1,8 @@
 <template>
   <main class="cashbook"><router-link to="/portal/service">Gói dịch vụ</router-link><h1>Sổ thu chi của hộ</h1>
-    <p>Đơn vị {{ mst }}</p><label>Tháng <input v-model="month" type="month" @change="load"></label>
+    <p>Đơn vị {{ mst }}</p>
+    <year-reminder :mst="mst" />
+    <label>Tháng <input v-model="month" type="month" @change="load"></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="loaded">Tổng thu {{ money(received) }} · Tổng chi {{ money(spent) }} · Chênh lệch {{ money(received-spent) }}</p>
     <form @submit.prevent="save"><label>Loại phiếu<select v-model="direction"><option value="receipt">Thu tiền</option><option value="expense">Chi tiền</option></select></label>
@@ -21,7 +23,9 @@
 <script>
 import request from '@/utils/request'
 import {money} from './offers'
+import YearReminder from '@/views/portal/YearReminder'
 export default {
+  components: { YearReminder },
   data(){const day=this.$route.query.day || new Date().toLocaleDateString('sv-SE')
     return {day,dues:[],dueId:'',dueKey:null,dueDirection:'receipt',dueDay:day,dueAmount:null,partner:'',month:day.slice(0,7), direction:'receipt',amount:null,memo:'',id:null,rows:[],busy:false,loaded:false,error:'',sequence:0}},
   computed:{mst(){return this.$route.params.mst},url(){return '/commerce/cash/'+encodeURIComponent(this.mst)},

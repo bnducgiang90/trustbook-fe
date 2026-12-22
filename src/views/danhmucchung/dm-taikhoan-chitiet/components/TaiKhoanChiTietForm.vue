@@ -40,15 +40,16 @@
       <el-row :gutter="20">
         <el-col :span="12">
           <el-form-item label="Dư nợ đầu kỳ (VND)" prop="du_no_dau_ky">
-            <el-input-number v-model="formData.du_no_dau_ky" :precision="0" :step="1000" :min="0" style="width: 100%" placeholder="0" />
+            <el-input-number v-model="formData.du_no_dau_ky" :disabled="Boolean(lockedToYear)" :precision="0" :step="1000" :min="0" style="width: 100%" placeholder="0" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item label="Dư có đầu kỳ (VND)" prop="du_co_dau_ky">
-            <el-input-number v-model="formData.du_co_dau_ky" :precision="0" :step="1000" :min="0" style="width: 100%" placeholder="0" />
+            <el-input-number v-model="formData.du_co_dau_ky" :disabled="Boolean(lockedToYear)" :precision="0" :step="1000" :min="0" style="width: 100%" placeholder="0" />
           </el-form-item>
         </el-col>
       </el-row>
+      <p v-if="lockedToYear" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
       <el-form-item label="Trạng thái" prop="trang_thai">
         <el-switch v-model="formData.trang_thai" :active-value="1" :inactive-value="0" active-text="Hoạt động" inactive-text="Vô hiệu" />
       </el-form-item>
@@ -72,6 +73,7 @@
 
 <script>
 import service from '@/utils/request';
+import { firstYearNote } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
@@ -84,6 +86,10 @@ export default {
     isEdit: {
       type: Boolean,
       default: false
+    },
+    lockedToYear: {
+      type: [Number, String],
+      default: null
     },
     accountData: {
       type: Object,
@@ -120,6 +126,9 @@ export default {
     };
   },
   computed: {
+    lockNote() {
+      return firstYearNote(this.lockedToYear)
+    },
     dialogVisible: {
       get() {
         return this.visible;
