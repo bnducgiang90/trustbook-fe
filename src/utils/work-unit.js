@@ -34,6 +34,12 @@ export function selectedYear() {
   const user = identity()
   return user && sessionStorage.getItem('tb-year-' + user.uId + '-' + selectedUnit())
 }
+// FEAT-FISCAL-YEAR-01: the server picks the default year of a unit, null when it has none yet, so no year is sent.
+// A server without default_year keeps the old choice, the newest year of the list.
+export function defaultYear(unit) {
+  const year = unit.default_year !== undefined ? unit.default_year : String(unit.years || '').split(',')[0]
+  return year ? Number(year) : undefined
+}
 export function setUnit(mst,year) {
   const user = identity()
   if (user) {

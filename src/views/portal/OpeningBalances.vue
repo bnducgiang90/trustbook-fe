@@ -2,7 +2,7 @@
   <main class="tb-page">
     <header class="tb-heading ob-head">
       <div><h1>Số dư đầu kỳ</h1>
-        <p class="tb-help">Năm bắt đầu ghi sổ {{ state.year }}<span v-if="state.openingDate">, ngày nhập số dư {{ day(state.openingDate) }}</span>.</p></div>
+        <p class="tb-help">Năm bắt đầu ghi sổ {{ state.firstYear || state.year }}<span v-if="state.openingDate">, ngày nhập số dư {{ day(state.openingDate) }}</span>.</p></div>
       <div class="ob-status" data-testid="opening-status">
         <strong>Năm {{ state.year }}: {{ state.locked ? 'Đã chốt số dư' : 'Đang nhập số dư' }}</strong>
         <span v-if="state.locked">{{ state.lockedBy }}, {{ time(state.lockedAt) }}</span>
@@ -10,6 +10,7 @@
     </header>
     <p v-if="error" role="alert" class="tb-notice">{{ error }}</p>
     <p v-if="costNotice" role="status" class="tb-notice" data-testid="opening-cost-notice">{{ costNotice }}</p>
+    <p v-if="laterYear" class="tb-notice" data-testid="opening-first-year">Số dư tài khoản năm {{ state.year }} được tính từ số dư ban đầu năm {{ laterYear }} và phát sinh các năm trước. Chỉ cần khai tồn kho cho năm {{ state.year }}.</p>
 
     <section class="tb-panel ob-check" aria-labelledby="ob-check-title">
       <div class="tb-section"><h2 id="ob-check-title">Kiểm tra trước khi chốt</h2>
@@ -19,7 +20,7 @@
         </span>
       </div>
       <ul v-if="state.issues.length" class="ob-issues" data-testid="opening-issues"><li v-for="(m, i) in state.issues" :key="i">{{ m }}</li></ul>
-      <p v-else class="ob-ok">Tổng Nợ bằng tổng Có, chi tiết khớp tài khoản tổng hợp.</p>
+      <p v-else class="ob-ok">{{ laterYear ? 'Chốt số dư năm ' + state.year + ' chỉ chốt tồn kho.' : 'Tổng Nợ bằng tổng Có, chi tiết khớp tài khoản tổng hợp.' }}</p>
       <p v-if="!state.manager" class="tb-help ob-pad">Chỉ quản trị đơn vị chốt và mở lại được số dư.</p>
       <p v-if="dirty" class="tb-help ob-pad">Có thay đổi chưa lưu. Lưu trước khi chốt.</p>
     </section>
@@ -29,9 +30,9 @@
         <button v-for="t in TABS" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key ? 'true' : 'false'" :class="{ 'is-on': tab === t.key }" @click="tab = t.key">{{ t.label }}</button>
       </div>
       <div class="ob-tools">
-        <catalog-transfer :key="tab" :catalog="tab" api="/portal/opening/" fixed-mode="update" :can-import="!state.locked" @done="load" />
+        <catalog-transfer :key="tab" :catalog="tab" api="/portal/opening/" fixed-mode="update" :can-import="!state.locked && !readOnlyTab" @done="load" />
         <label class="ob-find">Tìm<input v-model.trim="term" type="search" placeholder="Số hiệu, mã hoặc tên"></label>
-        <button v-if="!state.locked" type="button" class="tb-primary" :disabled="busy || !dirty" @click="save">Lưu thay đổi</button>
+        <button v-if="!state.locked && (!readOnlyTab || dirty)" type="button" class="tb-primary" :disabled="busy || !dirty" @click="save">Lưu thay đổi</button>
       </div>
       <div class="ob-table-wrap">
         <table class="tb-grid ob-table" :data-testid="'opening-' + tab">
@@ -80,6 +81,7 @@ import request from '@/utils/request'
 import CatalogTransfer from '@/components/CatalogTransfer'
 import { saveItemOpening } from './item-warehouse'
 import { registerWorkGuard, releaseWorkGuard } from './voucher-session'
+import { lockedFirstYear } from '@/utils/opening-year'
 const local = { localErrors: true }
 
 export const TABS = [
@@ -113,11 +115,22 @@ export function parseAmount(text) {
 export default {
   name: 'OpeningBalances',
   components: { CatalogTransfer },
-  data: () => ({ TABS, tab: 'accounts', term: '', busy: false, error: '', costNotice: '', reopen: false, reason: '', changes: {},
-    state: { locked: false, manager: false, issues: [], log: [], accounts: [], details: [], stock: [], assets: [], year: '' }}),
+  data() {
+    // The link after adding a year opens the stock tab.
+    const asked = this.$route && this.$route.query.tab
+    return { TABS, tab: TABS.some(t => t.key === asked) ? asked : 'accounts', term: '', busy: false, error: '', costNotice: '', reopen: false, reason: '', changes: {},
+      state: { locked: false, manager: false, issues: [], log: [], accounts: [], details: [], stock: [], assets: [], year: '' }}
+  },
   computed: {
     columns() { return COLUMNS[this.tab] },
-    empty() { return EMPTY[this.tab] },
+    // FEAT-FISCAL-YEAR-01: after the first book year only the stock tab is entered.
+    laterYear() { return lockedFirstYear(this.state) },
+    readOnlyTab() { return Boolean(this.laterYear) && this.tab !== 'stock' },
+    empty() {
+      if (this.laterYear && this.tab === 'details') return 'Chưa có số dư chi tiết.'
+      if (this.laterYear && this.tab === 'stock') return 'Chưa có vật tư trong danh mục.'
+      return EMPTY[this.tab]
+    },
     dirty() { return Object.keys(this.changes).length > 0 },
     filtered() {
       const q = this.term.toLowerCase()
@@ -147,7 +160,7 @@ export default {
       if (this.tab === 'stock') return String(r.warehouse || '') + '|' + String(r.code || '') + '|' + String(r.account || '')
       return r.code
     },
-    editable(r) { return !this.state.locked && (this.tab !== 'accounts' || r.leaf) },
+    editable(r) { return !this.state.locked && !this.readOnlyTab && (this.tab !== 'accounts' || r.leaf) },
     value(r, key) { const c = this.changes[this.tab + ':' + this.rowKey(r)]; return c && c[key] !== undefined ? c[key] : Number(r[key]) || 0 },
     confirmedValue(r) {
       const c = this.changes[this.tab + ':' + this.rowKey(r)]
@@ -226,12 +239,14 @@ export default {
       this.costNotice = ''
       await this.run(async() => {
         let markedDirty = false
-        for (const entry of itemOpenings.values()) {
-          const res = await saveItemOpening(entry)
-          if (res && (res.costDirty || res.cost_dirty)) markedDirty = true
-        }
+        // Imports overwrite and can be sent again. Item openings carry a version, so they go last: a refused
+        // import (opening_parent_balance) must not leave them saved while the screen still holds the old version.
         for (const [tab, rows] of Object.entries(byTab)) {
           const res = await request.post('/portal/opening/' + tab + '/import', { mode: 'update', dryRun: false, rows }, local)
+          if (res && (res.costDirty || res.cost_dirty)) markedDirty = true
+        }
+        for (const entry of itemOpenings.values()) {
+          const res = await saveItemOpening(entry)
           if (res && (res.costDirty || res.cost_dirty)) markedDirty = true
         }
         this.changes = {}

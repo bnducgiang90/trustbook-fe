@@ -54,9 +54,12 @@
         <ul>
           <li v-for="(b, idx) in blockers" :key="idx">
             <strong>{{ help(b).title || b.code || 'BLOCKER' }}</strong>: {{ b.message }}<span v-if="b.scope"> ({{ b.scope }})</span>
-            <p v-if="help(b).action" class="tb-help">{{ help(b).action }}</p>
+            <p v-if="help(b).action && !(recalcFrom && b.code === 'cost_recalc_required')" class="tb-help">{{ help(b).action }}</p>
           </li>
         </ul>
+        <button v-if="recalcFrom" type="button" class="tb-secondary" :disabled="busy" data-testid="cost-recalc-btn" @click="previewFrom(recalcFrom)">
+          Xem trước lại từ ngày {{ recalcFrom.split('-').reverse().join('/') }}
+        </button>
       </div>
 
       <div v-if="impacts.length" class="sc-next-year" data-testid="cost-next-year">
@@ -231,6 +234,7 @@ import {
   COST_BLOCKER_HELP,
   NEXT_YEAR_STATE_LABELS,
   nextYearImpacts,
+  recalcFromDate,
   costStatusLabel,
   isPreviewExpired,
   formatRemainingTime,
@@ -291,6 +295,7 @@ export default {
       if (!this.run || !Array.isArray(this.run.blockers)) return []
       return this.run.blockers.map(b => typeof b === 'string' ? { code: '', message: b } : b)
     },
+    recalcFrom() { return recalcFromDate(this.blockers) },
     impacts() { return nextYearImpacts(this.run) },
     pendingUpdates() { return this.impacts.filter(i => i.state === 'update') },
     pendingYears() { return Array.from(new Set(this.pendingUpdates.map(i => i.year))).join(', ') },
@@ -376,6 +381,10 @@ export default {
         this.busy = false
       }
     },
+    previewFrom(date) {
+      this.filters.from = date
+      return this.runPreview()
+    },
     async openExisting() {
       if (this.busy || !this.lookupRunId) return
       this.busy = true
@@ -443,6 +452,7 @@ export default {
 .sc-scopes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; font-size: 13.5px; }
 .sc-chip { padding: 2px 10px; border: 1px solid var(--tb-line); border-radius: 999px; background: var(--tb-tint); }
 .sc-blockers ul { margin: 6px 0 0; padding-left: 18px; }
+.sc-blockers button { margin-top: 10px; }
 .sc-next-year { padding: 8px 20px; }
 .sc-next-year h3 { margin: 0 0 4px; font-size: 15px; }
 .sc-apply-note { flex-basis: 100%; margin: 0; font-weight: 600; }

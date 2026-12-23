@@ -227,6 +227,47 @@ describe('C2 OpeningBalances (F-07, WH05, R3-13, R3-14)', () => {
     expect(vm.costNotice).toContain('giá vốn')
     wrapper.destroy()
   })
+
+  test('409 opening_parent_balance: hiện nguyên câu báo, giữ dữ liệu, chưa ghi tồn vật tư nên lưu lại được', async() => {
+    const message = 'Tài khoản cha đang giữ số dư đầu kỳ riêng, cần phân bổ đúng số này vào các tài khoản chi tiết trong cùng lần lưu: TK 111: Nợ 1000000.'
+    request.get.mockResolvedValue({
+      year: '2026', locked: false, manager: true, issues: [], log: [], details: [], assets: [],
+      accounts: [{ account: '1111', name: 'Tiền Việt Nam', debit: 0, credit: 0, leaf: true }],
+      stock: [{ itemId: 'item-1', warehouse: 'K1', code: 'VT1', name: 'Thép', account: '152', quantity: 1, amount: 100, confirmed: true, version: 2 }]
+    })
+    request.put.mockResolvedValue({ version: 3 })
+    request.post.mockRejectedValueOnce({ response: { status: 409, data: { code: 'opening_parent_balance', message, errors: [] }}})
+
+    const wrapper = shallowMount(OpeningBalances, {
+      stubs: ['catalog-transfer', 'el-dialog'],
+      mocks: { $message: { success: jest.fn(), error: jest.fn() }}
+    })
+    await flush()
+    const vm = wrapper.vm
+    // Stock is typed first, so it would have been saved first.
+    vm.tab = 'stock'
+    await vm.$nextTick()
+    vm.edit(vm.state.stock[0], 'quantity', '5')
+    vm.tab = 'accounts'
+    await vm.$nextTick()
+    vm.edit(vm.state.accounts[0], 'debit', '500.000')
+
+    await vm.save()
+    await vm.$nextTick()
+    expect(wrapper.find('[role="alert"]').text()).toBe(message)
+    expect(vm.value(vm.state.accounts[0], 'debit')).toBe(500000)
+    expect(Object.keys(vm.changes).length).toBe(2)
+    expect(request.put).not.toHaveBeenCalled()
+    expect(request.get).toHaveBeenCalledTimes(1)
+
+    vm.edit(vm.state.accounts[0], 'debit', '1.000.000')
+    request.post.mockResolvedValueOnce({ ok: true })
+    await vm.save()
+    expect(request.put).toHaveBeenCalledWith('/portal/item-openings/K1/item-1', expect.objectContaining({ version: 2 }), { localErrors: true })
+    expect(vm.error).toBe('')
+    expect(vm.dirty).toBe(false)
+    wrapper.destroy()
+  })
 })
 
 describe('C2 Purchases non-deductible VAT (WH06, G3-G7, C1-C6)', () => {

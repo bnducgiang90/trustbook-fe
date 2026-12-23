@@ -199,6 +199,7 @@
 
     <!-- Account Form Dialog -->
     <AccountForm
+      :locked-to-year="lockedToYear"
       :visible.sync="formDialog.visible"
       :is-edit="formDialog.isEdit"
       :account-data="formDialog.accountData"
@@ -336,15 +337,16 @@
             <el-row :gutter="20">
               <el-col :span="12">
                 <el-form-item label="Dư nợ đầu kỳ (VND)" prop="du_no_dau_ky">
-                  <el-input-number v-model="subAccountDrawer.formData.du_no_dau_ky" :precision="0" :step="1000" :min="0" style="width: 100%" placeholder="0" />
+                  <el-input-number v-model="subAccountDrawer.formData.du_no_dau_ky" :disabled="Boolean(lockedToYear)" :precision="0" :step="1000" :min="0" style="width: 100%" placeholder="0" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
                 <el-form-item label="Dư có đầu kỳ (VND)" prop="du_co_dau_ky">
-                  <el-input-number v-model="subAccountDrawer.formData.du_co_dau_ky" :precision="0" :step="1000" :min="0" style="width: 100%" placeholder="0" />
+                  <el-input-number v-model="subAccountDrawer.formData.du_co_dau_ky" :disabled="Boolean(lockedToYear)" :precision="0" :step="1000" :min="0" style="width: 100%" placeholder="0" />
                 </el-form-item>
               </el-col>
             </el-row>
+            <p v-if="lockedToYear" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
             <el-form-item label="Trạng thái" prop="trang_thai">
               <el-switch v-model="subAccountDrawer.formData.trang_thai" :active-value="1" :inactive-value="0" active-text="Hoạt động" inactive-text="Hủy kích hoạt" />
             </el-form-item>
@@ -371,6 +373,7 @@ import StatusText from '@/components/StatusText'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import AccountForm from './components/AccountForm.vue';
+import { firstYearNote, loadLockedFirstYear, storedBalances } from '@/utils/opening-year'
 import AccountDetail from './components/AccountDetail.vue';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
@@ -388,6 +391,7 @@ export default {
       searchQuery: '',
       accounts: [],
       loading: false,
+      lockedToYear: null,
       pagination: {
         page: 1,
         pageSize: 10,
@@ -698,6 +702,7 @@ export default {
           };
           // Convert boolean fields to 1/0 if needed
           payload.trang_thai = this.subAccountDrawer.formData.trang_thai ? 1 : 0;
+          if (this.subAccountDrawer.isEdit && this.lockedToYear) Object.assign(payload, storedBalances(this.subAccountDrawer.currentRecord))
           await service.post(`${baseUrl}/dm/upsert`, payload);
           this.$message.success(this.subAccountDrawer.isEdit ? 'Cập nhật thành công' : 'Thêm mới thành công');
           this.subAccountDrawer.showForm = false;
@@ -715,6 +720,9 @@ export default {
     },
     // Thêm method updateMainAccountBalance để cập nhật dư nợ/có đầu kỳ của tài khoản chính
     async updateMainAccountBalance() {
+      // After the first book year the parent keeps its opening balance; the server refuses any change.
+      await this.lockReady
+      if (this.lockedToYear) return
       // Lấy tổng dư nợ/có đầu kỳ từ subAccountDrawer.totalDuNoDauKy và totalDuCoDauKy
       const totalDuNo = this.subAccountDrawer.totalDuNoDauKy;
       const totalDuCo = this.subAccountDrawer.totalDuCoDauKy;
@@ -828,12 +836,15 @@ export default {
     }
   },
   computed: {
+    lockNote() {
+      return firstYearNote(this.lockedToYear)
+    },
     // Tổng đã lưu, cộng chênh lệch của dòng đang nhập. Chỉ dòng đang hoạt động được cộng, như máy chủ.
     shownTotals() {
       const drawer = this.subAccountDrawer;
       const stored = { debit: Number(drawer.totalDuNoDauKy) || 0, credit: Number(drawer.totalDuCoDauKy) || 0 };
       if (!drawer.showForm) return { ...stored, unsaved: false };
-      const form = drawer.formData;
+      const form = drawer.isEdit && this.lockedToYear ? { ...drawer.formData, ...storedBalances(drawer.currentRecord) } : drawer.formData
       // Máy chủ lưu theo mã chi tiết: trùng mã là ghi đè dòng cũ, mã mới là thêm dòng.
       const old = [drawer.currentRecord, ...drawer.accounts].find(row => row && row.ma_chitiet && row.ma_chitiet === form.ma_chitiet);
       const part = (row, key) => row && Number(row.trang_thai) === 1 ? Number(row[key]) || 0 : 0;
@@ -850,6 +861,7 @@ export default {
   },
   created() {
     this.fetchAccounts();
+    this.lockReady = loadLockedFirstYear().then(year => { this.lockedToYear = year })
   }
 };
 </script>

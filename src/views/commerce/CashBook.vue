@@ -1,6 +1,8 @@
 <template>
   <main class="cashbook"><router-link to="/portal/service">Gói dịch vụ</router-link><h1>Sổ thu chi của hộ</h1>
-    <p>Đơn vị {{ mst }}</p><label>Tháng <input v-model="month" type="month" @change="load"></label>
+    <p>Đơn vị {{ mst }}</p>
+    <year-reminder :mst="mst" />
+    <label>Tháng <input v-model="month" type="month" @change="load"></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="loaded">Tổng thu {{ money(received) }} · Tổng chi {{ money(spent) }} · Chênh lệch {{ money(received-spent) }}</p>
     <form @submit.prevent="save"><label>Loại phiếu<select v-model="direction"><option value="receipt">Thu tiền</option><option value="expense">Chi tiền</option></select></label>
@@ -21,8 +23,21 @@
 <script>
 import request from '@/utils/request'
 import {money} from './offers'
+import YearReminder from '@/views/portal/YearReminder'
+import { selectedUnit, selectedYear } from '@/utils/work-unit'
+// Today, unless the top bar shows another year for this unit (the chosen one, else the year of the sign-in):
+// then the end of a past year or the start of a later one.
+function workingDay(mst, session) {
+  const today = new Date().toLocaleDateString('sv-SE')
+  const year = selectedUnit() === mst ? String(selectedYear() || session.financialYear || '') : ''
+  if (!year || today.startsWith(year)) return today
+  return year + (year < today.slice(0, 4) ? '-12-31' : '-01-01')
+}
 export default {
-  data(){const day=this.$route.query.day || new Date().toLocaleDateString('sv-SE')
+  components: { YearReminder },
+  data() {
+    const session = (this.$store.state.user.user || {}).user || {}
+    const day = this.$route.query.day || workingDay(this.$route.params.mst, session)
     return {day,dues:[],dueId:'',dueKey:null,dueDirection:'receipt',dueDay:day,dueAmount:null,partner:'',month:day.slice(0,7), direction:'receipt',amount:null,memo:'',id:null,rows:[],busy:false,loaded:false,error:'',sequence:0}},
   computed:{mst(){return this.$route.params.mst},url(){return '/commerce/cash/'+encodeURIComponent(this.mst)},
     received(){return this.sum('receipt')},spent(){return this.sum('expense')}},

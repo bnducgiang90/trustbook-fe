@@ -101,7 +101,7 @@ describe('P14 dùng thử', () => {
   })
 
   test('gói dùng thử ghi rõ giới hạn và nút Mua gói', () => {
-    const wrapper = mount(PlanStatus, { propsData: { space: { plan: 'Basic', trial: true, role: 'owner', ends: '2026-12-23T00:00:00Z' }, expired: false, canBill: true }})
+    const wrapper = mount(PlanStatus, { propsData: { space: { plan: 'Basic', trial: true, role: 'owner', ends: new Date(Date.now() + 10 * 86400000).toISOString() }, expired: false, canBill: true }})
     expect(wrapper.text()).toMatch('Basic, dùng thử')
     expect(wrapper.find('[data-testid="trial-note"]').text()).toMatch('1 đơn vị và 2 người dùng')
     expect(wrapper.find('.svc-btn').text()).toBe('Mua gói')
