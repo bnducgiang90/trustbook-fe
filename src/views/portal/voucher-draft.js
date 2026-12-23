@@ -1,5 +1,10 @@
 import { dateToday } from './work'
-import { defaultPayment, kindByKey, kindByName, blankLine, populated, isoDate, localDate, moneyText, lineAmount, sections } from './voucher-fields'
+import { defaultPayment, kindByKey, kindByName, blankLine, populated, isoDate, localDate, moneyText, lineAmount, parseAmount, sections } from './voucher-fields'
+
+// A stored draft of this version holds plain numbers in the detail tabs. The old screen writes 4 back when it saves,
+// so whatever it stored is read as typed text again.
+const PLAIN_NUMBERS = 5
+const numberCells = section => section === 'entries' ? [] : sections[section][1].filter(f => f[2] === 'money' || f[2] === 'quantity')
 
 export function isPopulatedDraftLine(row) {
   if (!row || typeof row !== 'object') return false
@@ -42,11 +47,21 @@ export function editDraft(row) {
   data.header = { hienSoChungTu: true, ...data.header }
   data.header.tenDonVi = data.header.tenDonVi || data.partner || ''
   data.partner = data.header.tenDonVi
+  // Plain numbers: saved by this version, through the API or by the server (no inputDate). Otherwise typed text.
+  const plain = data.schemaVersion >= PLAIN_NUMBERS || data.inputDate === undefined
   for (const section of Object.keys(sections)) {
     data[section] = (data[section] || []).map((line) => {
       const id = line.lineId || line.key || crypto.randomUUID()
       const next = { ...line, key: line.key || id, lineId: id }
       if (Array.isArray(line.allocations)) next.allocations = line.allocations.map(a => ({ ...a }))
+      if (plain) {
+        for (const [field] of numberCells(section)) {
+          if (/^-?\d+(\.\d+)?$/.test(String(next[field]))) next[field] = moneyText(String(next[field]))
+        }
+      }
+      // Text that could not be read at save time goes back into its cell.
+      for (const [field, text] of Object.entries(next.inputValues || {})) if (!next[field]) next[field] = text
+      delete next.inputValues
       return next
     })
     if (!data[section].length) data[section].push(blankLine())
@@ -65,6 +80,17 @@ export function editDraft(row) {
   }
   return item
 }
+// The server reads plain numbers. Text that cannot be read stays beside an empty cell and is never sent as a number.
+function toPlain(line, section, scale) {
+  const unread = {}
+  for (const [field,, type] of numberCells(section)) {
+    if (line[field] == null || line[field] === '') continue
+    const number = parseAmount(line[field], type === 'quantity' ? 8 : scale)
+    if (number === null) unread[field] = line[field]
+    line[field] = number === null ? '' : number
+  }
+  if (Object.keys(unread).length) line.inputValues = unread
+}
 export function storedDraft(editor, year) {
   const item = JSON.parse(JSON.stringify(editor))
   const data = item.details
@@ -77,7 +103,7 @@ export function storedDraft(editor, year) {
   if (data.header.soTaiKhoan) data.header.luuTaiKhoan = data.header.luuTaiKhoan === 'true' ? 'true' : 'false'
   else delete data.header.luuTaiKhoan
   data.partner = data.header.tenDonVi || ''
-  data.schemaVersion = 4
+  data.schemaVersion = PLAIN_NUMBERS
   data.supportsAllocations = true
   // The server numbers a draft at save time only when the client names the kind (SPEC 4.2).
   const kind = kindByKey(data.kindKey) || kindByName(data.kind)
@@ -88,6 +114,7 @@ export function storedDraft(editor, year) {
     data[section] = (data[section] || [])
       .filter(isPopulatedDraftLine)
       .map(line => (!line.lineId && line.key ? { ...line, lineId: line.key } : line))
+    for (const line of data[section]) toPlain(line, section, data.currency === 'VND' ? 0 : 2)
   }
   data.year = String(year)
   data.inputTitle = item.title

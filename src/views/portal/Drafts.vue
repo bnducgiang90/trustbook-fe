@@ -945,8 +945,9 @@ export default {
           account: item.account || (entry && (entry.debit || entry.credit)) || '',
           subjectId: item.subjectId || (entry && (entry.chiTietNo || entry.chiTietCo)) || '',
           currency: item.currency || this.currencyCode,
-          amount: String(item.amount || '').trim(),
-          baseAmount: String(item.baseAmount || '').trim()
+          // Held as plain numbers, the way the checks and the server read them.
+          amount: parseAmount(item.amount, this.scale) || String(item.amount || '').trim(),
+          baseAmount: parseAmount(item.baseAmount, 0) || String(item.baseAmount || '').trim()
         }
       })
       if (cleaned.length) this.$set(row, 'allocations', cleaned)
@@ -1764,12 +1765,10 @@ export default {
             for (const key of ['key', 'inputAmount', 'originalAmount', 'owner', 'mst', ...numberFields]) delete body[key]
             if (tab === 'invoiceIn' || tab === 'invoiceOut') body.thueSuat = serializeTaxRate(body.thueSuat)
             if (tab !== 'entries') {
-              for (const [field, label, type] of fields) {
-                if (!['money', 'quantity'].includes(type) || !body[field]) continue
-                const number = parseAmount(body[field], type === 'quantity' ? 8 : this.scale)
-                if (number === null) throw new Error('Kiểm tra ' + label)
-                body[field] = number
-              }
+              // storedDraft already made the numbers plain. Reading 1.234 (one and 234 thousandths) again would give 1234.
+              const unread = fields.find(([field]) => body.inputValues && body.inputValues[field])
+              if (unread) throw new Error('Kiểm tra ' + unread[1])
+              delete body.inputValues
             }
             return body
           })
