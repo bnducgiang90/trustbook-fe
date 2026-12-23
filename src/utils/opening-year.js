@@ -23,7 +23,3 @@ export function storedBalances(row) {
 export function firstYearNote(year) {
   return 'Số dư tài khoản chỉ sửa được ở năm đầu ghi sổ ' + year + '.'
 }
-
-export function assetFirstYearNote(year) {
-  return 'Giá trị đầu kỳ của tài sản chỉ sửa được ở năm đầu ghi sổ ' + year + '.'
-}

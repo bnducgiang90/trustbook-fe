@@ -117,7 +117,7 @@
       </el-table>
       <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
     <AssetForm
-      :locked-to-year="lockedToYear"
+      :opening-figures="openingFigures"
       :visible.sync="formDialog.visible"
       :is-edit="formDialog.isEdit"
       :asset-data="formDialog.assetData"
@@ -140,7 +140,6 @@ import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import AssetForm from './components/AssetForm.vue';
 import AssetDetail from './components/AssetDetail.vue';
-import { loadLockedFirstYear } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
@@ -157,7 +156,7 @@ export default {
       searchQuery: '',
       assets: [],
       loading: false,
-      lockedToYear: null,
+      openingFigures: null,
       pagination: {
         page: 1,
         pageSize: 10,
@@ -189,6 +188,7 @@ export default {
         const res = await service.post(`${baseUrl}/dm/search`, payload);
         console.log('API result:', res);
         this.assets = (res.data.items || []);
+        this.openingFigures = res.data.openingFigures || null
         this.pagination.total = res.data.total || 0;
       } catch (e) {
         console.error('Error fetching data:', e);
@@ -323,7 +323,6 @@ export default {
   },
   created() {
     this.fetchAssets();
-    loadLockedFirstYear().then(year => { this.lockedToYear = year })
   },
 };
 </script>

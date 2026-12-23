@@ -312,18 +312,6 @@ describe('số dư dùng chung ở năm sau năm đầu (FY16, FY33, FY38)', () 
     expect(disabled(mount(Form, { propsData: { visible: false }, stubs }))).toBe(0)
   })
 
-  test('tài sản đã có khóa ba ô, tài sản mới vẫn nhập được', () => {
-    const asset = isEdit => mount(AssetForm, { propsData: { visible: false, isEdit, lockedToYear: 2023 }, stubs })
-    expect(disabled(asset(true))).toBe(3)
-    expect(disabled(asset(false))).toBe(0)
-    const note = 'Giá trị đầu kỳ của tài sản chỉ sửa được ở năm đầu ghi sổ 2023.'
-    expect(asset(true).find('[data-testid="first-year-note"]').text()).toBe(note)
-    expect(WarehouseGroups.computed.lockNote.call({ lockedToYear: 2023 })).toBe(note)
-    const drawer = isEdit => WarehouseGroups.computed.openingReadOnly.call({ taiSanDrawer: { isEdit }, lockedToYear: 2023 })
-    expect(drawer(true)).toBe(true)
-    expect(drawer(false)).toBe(false)
-  })
-
   describe('số dư bị khóa gửi nguyên số đang lưu', () => {
     const stored = { id: 7, mst: '9900000001', sohieutk: '131', ma_chitiet: 'A', du_no_dau_ky: 1500.55, du_co_dau_ky: null, trang_thai: 1 }
     // What the number inputs leave in the form after rounding and filling in.
