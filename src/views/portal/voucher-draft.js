@@ -87,7 +87,8 @@ function toPlain(line, section, scale) {
     if (line[field] == null || line[field] === '') continue
     const number = parseAmount(line[field], type === 'quantity' ? 8 : scale)
     if (number === null) unread[field] = line[field]
-    line[field] = number === null ? '' : number
+    // A tab still running the old screen reads "1.234" as 1234. A fourth decimal makes it report the cell instead.
+    line[field] = number === null ? '' : /^-?\d{1,3}\.\d{3}$/.test(number) ? number + '0' : number
   }
   if (Object.keys(unread).length) line.inputValues = unread
 }

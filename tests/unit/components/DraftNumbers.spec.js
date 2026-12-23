@@ -5,6 +5,7 @@ import { editDraft, storedDraft, signature } from '@/views/portal/voucher-draft'
 import { voucherContext } from '@/views/portal/voucher-session'
 import request from '@/utils/request'
 import { readWork, saveWork } from '@/views/portal/work'
+import { parseAmount } from '@/views/portal/voucher-fields'
 import { voucherStore } from '../voucher-store'
 
 jest.mock('@/utils/request', () => ({ get: jest.fn(), post: jest.fn() }))
@@ -52,7 +53,7 @@ test('purchase voucher: invoice and stock figures are sent as plain numbers', as
   await vm.save()
   const details = sent().details
   expect(details.invoiceIn[0]).toMatchObject({ tienHang: '1000000', tienThue: '100000', tongTien: '1100000', khongKhauTru: true })
-  expect(details.stockIn[0]).toMatchObject({ soLuong: '1.234', donGiaBan: '810372.77', thanhTien: '1000000', thueKhongKhauTru: '100000' })
+  expect(details.stockIn[0]).toMatchObject({ soLuong: '1.2340', donGiaBan: '810372.77', thanhTien: '1000000', thueKhongKhauTru: '100000' })
   expect(details.schemaVersion).toBe(5)
   expect(vm.data.invoiceIn[0].tienHang).toBe('1.000.000')
   expect(vm.dirty).toBe(false)
@@ -112,7 +113,7 @@ test('a draft saved through the API holds plain numbers and is shown the usual w
   const stored = storedDraft(shown, '2026').details
   // The screen has no cell for a reduction: it goes back to the server as it came.
   expect(stored.invoiceIn[0]).toMatchObject({ tienHang: '1000000', tienThue: '99.99', tongTien: '99.99', giamTru: '100000' })
-  expect(stored.stockIn[0].soLuong).toBe('1.234')
+  expect(stored.stockIn[0].soLuong).toBe('1.2340')
 })
 
 test('a draft the server built from an XML invoice keeps its comma decimals', () => {
@@ -153,7 +154,7 @@ test('submit still sends the same numbers, without the draft helpers', async() =
   const [url, body] = request.post.mock.calls[0]
   expect(url).toBe('/portal/voucher-reviews')
   expect(body.payload.invoiceIn[0].tienHang).toBe('1000000')
-  expect(body.payload.stockIn[0]).toMatchObject({ soLuong: '1.234', donGiaBan: '1234.56' })
+  expect(body.payload.stockIn[0]).toMatchObject({ soLuong: '1.2340', donGiaBan: '1234.56' })
   expect(body.payload.stockIn[0].inputValues).toBeUndefined()
   expect(body.payload.schemaVersion).toBe(4)
 })
@@ -178,4 +179,15 @@ test('a lost answer followed by a second save is still recognised as the same wr
   expect(vm.conflict).toBeFalsy()
   expect(saveWork).toHaveBeenCalledTimes(3)
   expect(sent(2).details.invoiceIn[0].tienHang).toBe('1000000')
+})
+
+// A tab still running the old screen reads "1.234" as 1234. With a fourth decimal it reports the cell instead.
+test.each([['1,234', '1.2340'], ['0,125', '0.1250'], ['-12,500', '-12.5'], ['-12,345', '-12.3450'], ['999,001', '999.0010']])('quantity %s is stored so the old screen cannot read it as a grouped number', async(typed, plain) => {
+  voucher('phieunhapvattucongcu', { stockIn: { soLuong: typed }})
+  await vm.save()
+  const stored = sent().details.stockIn[0].soLuong
+  expect(stored).toBe(plain)
+  expect(parseAmount(stored, 8)).toBeNull()
+  expect(Number(stored)).toBe(Number(typed.replace(',', '.')))
+  expect(storedDraft(reopened(sent()), '2026').details.stockIn[0].soLuong).toBe(plain)
 })
