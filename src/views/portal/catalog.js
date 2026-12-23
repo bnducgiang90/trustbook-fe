@@ -10,7 +10,7 @@ export const labels = {
   object_name: 'Tên đối tượng', debit_object_name: 'Tên đối tượng Nợ', credit_object_name: 'Tên đối tượng Có', partner_name: 'Tên đối tác', partner_tax_code: 'MST đối tác',
   invoices: 'Số hóa đơn', deductible: 'Khấu trừ', rate: 'Tỷ giá', entry_debit: 'Nợ theo chứng từ', entry_credit: 'Có theo chứng từ',
   status: 'Kết quả', warehouse_debit: 'Kho bên Nợ', warehouse_credit: 'Kho bên Có', opening: 'Đầu kỳ · Nợ − Có', closing: 'Cuối kỳ · Nợ − Có',
-  opening_qty: 'Tồn đầu', incoming: 'Nhập', outgoing: 'Xuất', closing_qty: 'Tồn cuối', supplier_name: 'Tên hồ sơ NCC',
+  available: 'Tồn', opening_qty: 'Tồn đầu', incoming: 'Nhập', outgoing: 'Xuất', closing_qty: 'Tồn cuối', supplier_name: 'Tên hồ sơ NCC',
   opening_amount: 'Giá trị tồn đầu', incoming_amount: 'Giá trị nhập', outgoing_amount: 'Giá trị xuất', closing_amount: 'Giá trị tồn cuối',
   unit_cost: 'Đơn giá vốn', cost_status: 'Trạng thái giá vốn', source_version: 'Phiên bản nguồn',
   customer_debit: 'Nợ theo KH', customer_credit: 'Có theo KH', supplier_debit: 'Nợ theo NCC', supplier_credit: 'Có theo NCC'
@@ -33,7 +33,7 @@ export const views = {
     // The figures on the cards are those at the start of bookkeeping, not today's.
     labels: { cost: 'Nguyên giá đầu kỳ', accumulated: 'Hao mòn đầu kỳ', residual: 'Giá trị còn lại đầu kỳ' }, actions: [['Quản lý tài sản', '/dm-tai-san'], ['Quản lý chi phí trả trước', '/dm-chiphi-tratruoc']] },
   warehouses: { title: 'Danh mục kho', columns: 'code name account', actions: [['Quản lý kho', '/dm-kho-hang']] },
-  items: { title: 'Vật tư hàng hóa', columns: 'code name warehouse category account unit year quantity amount', actions: [['Quản lý vật tư', '/dm-vatu-hanghoa']] },
+  items: { title: 'Vật tư hàng hóa', columns: 'code name category account unit available', actions: [['Quản lý vật tư', '/dm-vatu-hanghoa']] },
   stock: { title: 'Sổ giao dịch vật tư', period: true, columns: 'date code name warehouse_debit warehouse_credit unit quantity amount' },
   inventory: { title: 'Nhập - xuất - tồn', period: true, columns: 'code name warehouse opening_qty incoming outgoing closing_qty', actions: [['Tính giá vốn', '/portal/stock-cost']] },
   assetmoves: { title: 'Tăng giảm tài sản', period: true, columns: 'date kind code name quantity amount' },
@@ -77,7 +77,7 @@ export function columnLabel(view, field, row) {
   return label + ' (' + unit + ')'
 }
 
-const numericColumns = new Set([...bookAmounts, 'opening_qty', 'incoming', 'outgoing', 'closing_qty', 'quantity', 'rate', 'invoices'])
+const numericColumns = new Set([...bookAmounts, 'available', 'opening_qty', 'incoming', 'outgoing', 'closing_qty', 'quantity', 'rate', 'invoices'])
 export function isNumericColumn(field) {
   return numericColumns.has(field)
 }
@@ -94,6 +94,11 @@ export function displayValue(field, value) {
     return integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fraction ? ',' + fraction : '')
   }
   return String(value)
+}
+
+// A card of GET /api/portal/items as a table row. Without a confirmed opening balance the stock is not known.
+export function itemRow({ code, name, category, accounts, uom, available, openingKnown }) {
+  return { code, name, category, account: (accounts || []).join(', '), unit: uom, available: openingKnown ? available : null }
 }
 
 // The name next to an object code. A code the server could not tie to anyone says so (SPEC D2), and stays in the totals.
