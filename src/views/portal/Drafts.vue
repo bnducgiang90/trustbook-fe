@@ -15,6 +15,11 @@
       Chưa tải được danh mục loại chứng từ, đang dùng danh mục có sẵn.
       <button type="button" class="tb-link" @click="$store.dispatch('vouchers/loadKinds', true)">Tải lại</button>
     </p>
+    <p v-if="otherYearDraft && !draft" class="tb-notice" role="status" data-testid="draft-other-year">
+      Phiếu "{{ otherYearDraft.title }}" lập khi đang chọn năm làm việc {{ otherYearDraft.details.year }}, {{ context.year ? 'bạn đang ở năm ' + context.year : 'bạn chưa chọn năm làm việc' }}.
+      <button v-if="hasYear(otherYearDraft)" type="button" class="tb-primary" @click="openInYear(otherYearDraft)">Chuyển sang năm {{ otherYearDraft.details.year }} và mở</button>
+      <template v-else>Chưa mở được: đơn vị không có năm này hoặc bạn không còn quyền ở năm đó. Liên hệ quản trị đơn vị.</template>
+    </p>
     <section v-if="draft" class="tb-panel entry-panel">
       <form ref="form" novalidate @submit.prevent="save()" @keydown="editorKey">
         <p v-if="data.invoice" class="tb-source">
@@ -63,7 +68,7 @@
         </div>
         <p v-if="foreign && !rateValue" class="issue">Nhập tỷ giá quy đổi {{ currencyCode }} sang VND. Số tiền nhập theo {{ currencyCode }}, sổ ghi theo VND.</p>
         <p v-if="context.year && validDate && validDate.slice(0, 4) !== context.year" class="issue">
-          Ngày chứng từ thuộc năm khác năm đang làm việc.<template v-if="voucherNumber"> Phiếu đã có số nên không chuyển sang năm khác được.</template>
+          Ngày chứng từ thuộc năm khác năm đang làm việc. Nháp vẫn lưu được và nằm ở năm làm việc {{ context.year }}; muốn gửi duyệt thì ngày phải trong năm {{ context.year }}.<template v-if="voucherNumber"> Phiếu đã có số nên không chuyển sang năm khác được.</template>
         </p>
         <p v-if="voucherNumber && !routeKind" class="tb-source kind-locked">
           Phiếu đã có số nên không đổi được loại. Cần loại khác thì {{ canDelete ? 'xóa bản nháp này và lập phiếu mới' : 'lập phiếu mới' }}.
@@ -354,6 +359,16 @@
         <button class="tb-link" @click="openSaved(r)">{{ r.title }}</button><span>{{ r.details.kind }}</span>
         <span>{{ rowTotal(r) }}</span><small>{{ r.details.savedAt ? localTime(r.details.savedAt) : '' }}</small>
       </div>
+      <template v-if="visibleOtherRows.length">
+        <p class="tb-source">Bản nháp lập ở năm làm việc khác: {{ visibleOtherRows.length }}</p>
+        <div v-for="r in visibleOtherRows" :key="r.id" class="tb-listrow" data-testid="other-year-row">
+          <span>{{ r.details.inputDate || r.date }}</span>
+          <span>{{ r.title }}</span><span>{{ r.details.kind }}</span>
+          <span>{{ rowTotal(r) }}</span><small>Lập ở năm {{ r.details.year }}</small>
+          <button v-if="hasYear(r)" type="button" class="tb-link" @click="openInYear(r)">Chuyển sang năm {{ r.details.year }} và mở</button>
+          <small v-else>Không mở được vì đơn vị không có năm này hoặc bạn không còn quyền</small>
+        </div>
+      </template>
     </section>
     <el-dialog
       :visible="!!leaveDecision"
@@ -506,6 +521,7 @@ import {
 import { newDraft, editDraft, storedDraft, isPopulatedDraftLine, signature, sameWrite, resendOnce, noAnswer } from './voucher-draft'
 import { profile, loadProfile, displayName } from '@/utils/profile'
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
+import { setUnit } from '@/utils/work-unit'
 
 export default {
   name: 'VoucherDrafts',
@@ -518,7 +534,10 @@ export default {
       issues: [], conflicts: [], paymentManual: false, validating: false, detailsCache: {},
       context: voucherContext(),
       unitName: '',
+      unitYears: [],
       rows: [],
+      otherRows: [],
+      otherYearDraft: null,
       draft: null,
       reviewMeta: null,
       // True once it is known whether this draft has a review; only drafts without one can be deleted.
@@ -570,10 +589,8 @@ export default {
     }
   },
   computed: {
-    visibleRows() {
-      const { from, to } = this.$route.query
-      return this.rows.filter(row => (!from || row.date >= from) && (!to || row.date <= to))
-    },
+    visibleRows() { return this.inPeriod(this.rows) },
+    visibleOtherRows() { return this.inPeriod(this.otherRows) },
     data() {
       return this.draft && this.draft.details
     },
@@ -1430,21 +1447,41 @@ export default {
           readWork('vouchers'),
           request.get('/portal/access/units', { localErrors: true, preserveEditor: true })
         ])
-        this.rows = rows.filter((row) => !row.details.year || String(row.details.year) === this.context.year)
-        this.unitName = (units.find((r) => r.mst === this.context.mst) || {}).name || ''
+        this.rows = rows.filter(row => !this.ofOtherYear(row))
+        this.otherRows = rows.filter(row => this.ofOtherYear(row))
+        const unit = units.find((r) => r.mst === this.context.mst) || {}
+        this.unitName = unit.name || ''
+        this.unitYears = String(unit.years || '').split(',')
       } catch {
         this.error = 'Chưa tải được danh sách nháp hoặc đơn vị.'
       } finally {
         this.loading = false
       }
     },
+    inPeriod(rows) {
+      const { from, to } = this.$route.query
+      return rows.filter(row => (!from || row.date >= from) && (!to || row.date <= to))
+    },
+    // A draft belongs to the working year it was saved under, whatever date it carries. Without one it opens anywhere.
+    ofOtherYear(row) { return Boolean(row.details.year) && String(row.details.year) !== this.context.year },
+    hasYear(row) { return this.unitYears.includes(String(row.details.year)) },
+    // The same switch as the year selector of the top bar, landing on the draft. The draft keeps its year.
+    async openInYear(row) {
+      if (!this.hasYear(row) || !await this.mayLeave()) return
+      const next = this.$router.resolve({ path: '/portal/drafts', query: { id: row.id }})
+      window.history.replaceState(window.history.state, '', next.href)
+      setUnit(this.context.mst, String(row.details.year))
+      window.location.reload()
+    },
     applyRoute() {
       this.draft = null
+      this.otherYearDraft = null
       const q = this.$route.query
       if (q.id) {
         const row = this.rows.find((r) => r.id === q.id)
+        this.otherYearDraft = this.otherRows.find((r) => r.id === q.id) || null
         if (row) this.install(editDraft(row))
-        else this.error = 'Không tìm thấy bản nháp trong đơn vị và năm đã chọn.'
+        else if (!this.otherYearDraft) this.error = 'Không tìm thấy bản nháp trong đơn vị và năm đã chọn.'
       } else if (this.routeKind || q.new || q.kind) { this.fresh(this.routeKind || (vouchers.find((v) => v[1].endsWith('/' + q.kind)) || vouchers[1])[0]) }
     },
     fresh(kind, date) {
@@ -1468,6 +1505,7 @@ export default {
       }
     },
     install(draft) {
+      this.otherYearDraft = null
       this.reviewMeta = null
       this.reviewChecked = !draft.version
       this.authorFilled = ''
@@ -1937,7 +1975,14 @@ export default {
     },
     replaceConflict() {
       this.$confirm('Mở bản đã lưu và bỏ các thay đổi đang nhập?', 'Mở bản nháp')
-        .then(() => this.install(editDraft(this.conflict)))
+        .then(() => {
+          if (!this.ofOtherYear(this.conflict)) return this.install(editDraft(this.conflict))
+          // Saving it from here would move it into this year.
+          this.otherYearDraft = this.conflict
+          this.draft = null
+          this.conflict = null
+          this.error = ''
+        })
         .catch(() => {})
     },
     shortcut(e) {
