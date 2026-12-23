@@ -28,6 +28,7 @@
         <el-button type="primary" native-type="submit" :disabled="loading"><i class="el-icon-search" aria-hidden="true" /> Tìm kiếm</el-button>
         <button v-if="reference" type="button" class="tb-secondary" @click="setReference('')">{{ ['entries','documents'].includes(view) ? 'Bỏ lọc chứng từ' : 'Bỏ lọc tài khoản ' + reference }}</button>
       </form>
+      <p v-if="view==='items'" class="tb-source">Cột Tồn là số còn lại của các kho bạn được xem. Dấu - cho biết vật tư chưa có số tồn đầu năm.</p>
       <p v-if="view==='trial'" class="tb-source">Số dư được tính từ ngày nhập số dư của đơn vị. Dấu - cho biết chưa đủ dữ liệu đầu kỳ.</p>
       <p v-if="view==='inventory'" class="tb-source">Tồn đầu lấy theo năm trên thẻ vật tư và phát sinh nhập, xuất trước kỳ. Dấu - cho biết thiếu số đầu năm. <router-link class="tb-link" to="/portal/stock-cost">Mở màn Tính giá vốn</router-link></p>
       <p v-if="view==='inventory' && hasProvisionalInventory" class="tb-notice" role="status" data-testid="inventory-provisional-notice">
@@ -68,7 +69,7 @@
 import { dayRange } from '@/utils/day-range'
 import TablePager from '@/components/TablePager'
 import request from '@/utils/request'
-import { views, columnLabel, isNumericColumn, displayValue, rowValue, csvCell } from './catalog'
+import { views, columnLabel, isNumericColumn, displayValue, rowValue, csvCell, itemRow } from './catalog'
 import { dateToday, saveWork } from './work'
 import { delegatedUnit } from '@/utils/work-unit'
 import { voucherContext } from './voucher-session'
@@ -181,7 +182,7 @@ export default {
       this.loading = true
       this.error = ''
       try {
-        const data = await request.get('/portal/' + this.view, { params: { ...this.applied, page: this.page }, localErrors: true })
+        const data = await this.fetchPage(this.view, this.applied, this.page)
         if (id !== this.activeRequest) return
         this.rows = data.rows
         this.total = data.total
@@ -205,20 +206,31 @@ export default {
         if (id === this.activeRequest) this.loading = false
       }
     },
+    async fetchPage(view, filters, page, size) {
+      if (view !== 'items') return request.get('/portal/' + view, { params: { ...filters, size, page }, localErrors: true })
+      // Item cards have their own endpoint: q and size (100 at most) in, {total, page, size, items} out.
+      const { mst, year } = voucherContext()
+      const params = { q: filters.search, page, size: size || 25 }
+      // The stock of an earlier working year runs to its last day, not to today.
+      if (year && Number(year) < new Date().getFullYear()) params.date = year + '-12-31'
+      const data = await request.get('/portal/items', { params, localErrors: true })
+      return { mst, total: data.total, rows: data.items.map(itemRow) }
+    },
     async download() {
       this.exporting = true
       const view = this.view
-      const params = { ...this.applied, size: 500 }
+      const filters = { ...this.applied }
+      const size = view === 'items' ? 100 : 500
       const fields = this.fields
       const lines = [fields.map(field => csvCell(columnLabel(view, field))).join(',')]
       try {
         let page = 1
         let result
         do {
-          result = await request.get('/portal/' + view, { params: { ...params, page }, localErrors: true })
+          result = await this.fetchPage(view, filters, page, size)
           for (const row of result.rows) lines.push(fields.map(field => csvCell(field === 'deductible' && row[field] ? displayValue(field, row[field]) : rowValue(field, row))).join(','))
           page++
-        } while ((page - 1) * params.size < result.total)
+        } while ((page - 1) * size < result.total)
         const pkg = await buildExportPackage({
           baseName: [view, result.mst, result.from, result.to].filter(Boolean).join('-'),
           csvContent: lines.join('\r\n'),
