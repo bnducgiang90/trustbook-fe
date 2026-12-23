@@ -64,10 +64,10 @@
       </section>
       <section v-if="space.trial && trialProgress" class="svc-invite" data-testid="trial-progress-card">
         <h2>Tiến độ dùng thử ({{ trialMilestonesDone }}/{{ trialProgress.milestonesTotal || 5 }} mốc)</h2>
-        <p v-if="trialProgress.nextStep">Bước tiếp theo: <strong>{{ trialProgress.nextStep }}</strong></p>
+        <p v-if="trialNextStep(trialProgress)">Bước tiếp theo: <strong>{{ trialNextStep(trialProgress) }}</strong></p>
         <ul v-if="Array.isArray(trialProgress.items) && trialProgress.items.length" data-testid="trial-milestone-items">
           <li v-for="item in trialProgress.items" :key="item.key">
-            <strong>{{ item.done ? '[Xong]' : '[Chưa]' }}</strong> {{ item.label }}
+            <strong>{{ item.done ? '[Xong]' : '[Chưa]' }}</strong> {{ trialItemLabel(item) }}
           </li>
         </ul>
         <div v-if="showTrialOnboardingGuide" class="svc-trial-guide" data-testid="trial-onboarding-guidance">
@@ -165,7 +165,9 @@ import {
   trialPhase,
   requestTrialExtension,
   changeTrialPlan,
-  fetchTrialProgress
+  fetchTrialProgress,
+  trialNextStep,
+  trialItemLabel
 } from './trial/trial-policy'
 import { switchSampleMode } from './trial/sample-context'
 import { SERVER_ERROR_TEXT, isServerError } from '@/utils/server-error'
@@ -293,6 +295,8 @@ export default {
   created() { this.reload(); this.fitDrawer(); window.addEventListener('resize', this.fitDrawer) },
   beforeDestroy() { window.removeEventListener('resize', this.fitDrawer) },
   methods: {
+    trialNextStep,
+    trialItemLabel,
     fitDrawer() { this.drawerSize = window.innerWidth < 640 ? '100%' : '560px' },
     setTab(tab) { if (this.$route.query.tab !== tab) replaceQuery(this.$router, { ...this.$route.query, tab }) },
     tabChanged() { this.error = '' },

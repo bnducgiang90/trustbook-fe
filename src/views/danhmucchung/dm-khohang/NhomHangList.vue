@@ -607,6 +607,7 @@ import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
 import { assetFirstYearNote, loadLockedFirstYear } from '@/utils/opening-year'
+import { openNumbers, sendEmptyNumbers } from '../asset-numbers'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
   components: { AccountSelect, TablePager, CatalogRowActions },
@@ -1258,7 +1259,6 @@ export default {
           hang_taisan: row.hang_taisan || '',
           congsuat_thietke: row.congsuat_thietke || '',
           nuoc_sanxuat: row.nuoc_sanxuat || '',
-          nam_sanxuat: row.nam_sanxuat || undefined,
           hientrang: row.hientrang || '',
           donvi_quanly: row.donvi_quanly || '',
           ten_donvi_quanly: row.ten_donvi_quanly || '',
@@ -1267,18 +1267,13 @@ export default {
           ngay_bienban_bangiao: row.ngay_bienban_bangiao || '',
           ngay_dieuchinh: row.ngay_dieuchinh || '',
           lydo_dieuchinh: row.lydo_dieuchinh || '',
-          soluong_dauky: row.soluong_dauky || 0,
-          nguyengia: row.nguyengia || 0,
-          haomon_luyke: row.haomon_luyke || 0,
-          giatri_conlai: row.giatri_conlai || 0,
-          so_nam_phanbo: row.so_nam_phanbo || 0,
           ky_phanbo: row.ky_phanbo || '',
           trang_thai: row.trang_thai != null ? row.trang_thai : 1,
           // No input here for these four; they go back as stored so that saving does not clear them.
-          sothang_phanbo: row.sothang_phanbo,
           taikhoan_phanbo: row.taikhoan_phanbo,
           chitiet_taikhoan_phanbo: row.chitiet_taikhoan_phanbo,
-          congdoan_sanxuat: row.congdoan_sanxuat
+          congdoan_sanxuat: row.congdoan_sanxuat,
+          ...openNumbers(row)
         };
       } else {
         this.taiSanDrawer.formData = {
@@ -1329,7 +1324,10 @@ export default {
             table_code: 'tbldmtaisan',
             ...this.taiSanDrawer.formData
           };
-          if (this.taiSanDrawer.isEdit) payload.is_new = false
+          if (this.taiSanDrawer.isEdit) {
+            payload.is_new = false
+            sendEmptyNumbers(payload)
+          }
           await service.post(`${baseUrl}/dm/upsert`, payload, { localErrors: true })
           this.$message.success(this.taiSanDrawer.isEdit ? 'Cập nhật thành công' : 'Thêm mới thành công');
           this.taiSanDrawer.showForm = false;

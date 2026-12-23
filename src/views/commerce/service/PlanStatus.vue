@@ -32,7 +32,7 @@
         <button v-if="space.trial && canExtendTrial" type="button" class="svc-btn svc-btn--ghost" :disabled="hasOpenOrder" data-testid="trial-extend-btn" @click="$emit('extend-trial')">Xin gia hạn +7 ngày</button>
         <button v-if="space.trial && canSwitchTrial" type="button" class="svc-btn svc-btn--ghost" :disabled="hasOpenOrder" data-testid="trial-switch-btn" @click="$emit('change-trial-plan')">Đổi gói dùng thử</button>
         <button v-else-if="!space.trial" type="button" class="svc-btn svc-btn--ghost" @click="$emit('change')">Đổi gói</button>
-        <button v-if="space.trial && !isArchived" type="button" class="svc-btn svc-btn--ghost" data-testid="trial-sample-btn" @click="$emit('sample')">Dùng dữ liệu mẫu</button>
+        <button v-if="sampleEntry && space.trial && !isArchived" type="button" class="svc-btn svc-btn--ghost" data-testid="trial-sample-btn" @click="$emit('sample')">Dùng dữ liệu mẫu</button>
         <p v-if="hasOpenOrder" class="svc-plan__note">{{ pendingActivationOrder ? 'Đơn đã nhận tiền, đang kích hoạt.' : 'Đang có đơn chờ thanh toán.' }}</p>
       </div>
     </template>
@@ -52,7 +52,7 @@
 <script>
 import UsageMeter from '../billing/UsageMeter'
 import { time } from './format'
-import { trialLimitSummary, trialPhase } from '../trial/trial-policy'
+import { TRIAL_SAMPLE, trialLimitSummary, trialPhase } from '../trial/trial-policy'
 
 // R7.2, F-04, F-10/Q06: current plan status, trial T/E/A phase, limits, and paid early renewal.
 export default {
@@ -70,6 +70,7 @@ export default {
   },
   computed: {
     info() { return this.trialInfo || this.space.trialInfo || this.space.trial_info || null },
+    sampleEntry() { return TRIAL_SAMPLE.entry },
     phase() { return trialPhase({ ...this.space, trialInfo: this.info }) },
     expired() { return Boolean(this.space.ends) && Date.parse(this.space.ends) <= Date.now() },
     isArchived() { return this.space.trial && this.phase === 'archived' },

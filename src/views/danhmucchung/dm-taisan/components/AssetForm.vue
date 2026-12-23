@@ -218,6 +218,7 @@ import { selectedUnit } from '@/utils/work-unit'
 import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request';
 import { assetFirstYearNote } from '@/utils/opening-year'
+import { openNumbers, sendEmptyNumbers } from '../../asset-numbers'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
@@ -331,8 +332,7 @@ export default {
           ...this.formData,
           ...this.assetData,
           trang_thai: this.assetData.trang_thai != null ? this.assetData.trang_thai : 1,
-          // The number input would turn a missing year into 1900 and save it.
-          nam_sanxuat: this.assetData.nam_sanxuat || undefined,
+          ...openNumbers(this.assetData),
           ma_kho: this.assetData.ma_kho || '',
           ma_nhom: this.assetData.ma_nhom || ''
         };
@@ -396,7 +396,10 @@ export default {
           payload[field] = this.formData[field] ? 1 : 0;
         });
         // Assets have no id: the server finds the row by the code fields, which are locked while editing.
-        if (this.isEdit) payload.is_new = false
+        if (this.isEdit) {
+          payload.is_new = false
+          sendEmptyNumbers(payload)
+        }
         await service.post(`${baseUrl}/dm/upsert`, payload, { localErrors: true })
         this.$emit('success', this.formData);
         this.dialogVisible = false;
