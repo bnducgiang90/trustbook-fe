@@ -144,19 +144,38 @@
       </el-row>
       <el-form-item label="Số lượng đầu kỳ" prop="soluong_dauky">
         <el-input-number
-              :controls="false"
-              class="catalog-number" v-model="formData.soluong_dauky" :min="0" style="width: 100%" placeholder="0" />
+          v-model="formData.soluong_dauky"
+          :controls="false"
+          :disabled="openingReadOnly"
+          :min="0"
+          class="catalog-number"
+          style="width: 100%"
+          placeholder="0"
+        />
       </el-form-item>
       <el-form-item label="Nguyên giá (VND)" prop="nguyengia">
         <el-input-number
-              :controls="false"
-              class="catalog-number" v-model="formData.nguyengia" :min="0" style="width: 100%" placeholder="0" />
+          v-model="formData.nguyengia"
+          :controls="false"
+          :disabled="openingReadOnly"
+          :min="0"
+          class="catalog-number"
+          style="width: 100%"
+          placeholder="0"
+        />
       </el-form-item>
       <el-form-item label="Hao mòn lũy kế (VND)" prop="haomon_luyke">
         <el-input-number
-              :controls="false"
-              class="catalog-number" v-model="formData.haomon_luyke" :min="0" style="width: 100%" placeholder="0" />
+          v-model="formData.haomon_luyke"
+          :controls="false"
+          :disabled="openingReadOnly"
+          :min="0"
+          class="catalog-number"
+          style="width: 100%"
+          placeholder="0"
+        />
       </el-form-item>
+      <p v-if="openingReadOnly" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
       <el-form-item label="Giá trị còn lại (VND)" prop="giatri_conlai">
         <el-input-number
               :controls="false"
@@ -198,6 +217,7 @@
 import { selectedUnit } from '@/utils/work-unit'
 import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request';
+import { assetFirstYearNote } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
@@ -211,6 +231,10 @@ export default {
     isEdit: {
       type: Boolean,
       default: false
+    },
+    lockedToYear: {
+      type: [Number, String],
+      default: null
     },
     assetData: {
       type: Object,
@@ -277,6 +301,13 @@ export default {
     };
   },
   computed: {
+    lockNote() {
+      return assetFirstYearNote(this.lockedToYear)
+    },
+    // A new asset is a normal purchase in any year; only an existing one keeps its opening figures.
+    openingReadOnly() {
+      return this.isEdit && Boolean(this.lockedToYear)
+    },
     dialogVisible: {
       get() {
         return this.visible;
@@ -300,6 +331,8 @@ export default {
           ...this.formData,
           ...this.assetData,
           trang_thai: this.assetData.trang_thai != null ? this.assetData.trang_thai : 1,
+          // The number input would turn a missing year into 1900 and save it.
+          nam_sanxuat: this.assetData.nam_sanxuat || undefined,
           ma_kho: this.assetData.ma_kho || '',
           ma_nhom: this.assetData.ma_nhom || ''
         };
@@ -362,17 +395,15 @@ export default {
         boolFields.forEach(field => {
           payload[field] = this.formData[field] ? 1 : 0;
         });
-        if (this.isEdit) {
-          payload.id = this.assetData.id;
-          await service.post(`${baseUrl}/dm/upsert`, payload);
-        } else {
-          await service.post(`${baseUrl}/dm/upsert`, payload);
-        }
+        // Assets have no id: the server finds the row by the code fields, which are locked while editing.
+        if (this.isEdit) payload.is_new = false
+        await service.post(`${baseUrl}/dm/upsert`, payload, { localErrors: true })
         this.$emit('success', this.formData);
         this.dialogVisible = false;
       } catch (e) {
         // G14: show the server reason (for example a duplicate asset code) instead of a generic error.
-        const reason = e && e.response && e.response.data && e.response.data.errorMessage
+        const data = (e && e.response && e.response.data) || {}
+        const reason = data.errorMessage || data.message
         this.$message.error(reason || 'Có lỗi xảy ra khi lưu dữ liệu');
       } finally {
         this.loading = false;

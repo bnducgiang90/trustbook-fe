@@ -62,7 +62,9 @@ const actions = {
         commit('SET_USER', userInfo)
         setUser(userInfo)
         // The login form named a unit. If it is a granted unit rather than the home unit, work in it right away.
-        if (credentials.mst && response.user.unit) setUnit(response.user.unit === response.user.taxCode ? '' : response.user.unit, year)
+        // Only a year picked on the form is kept: a unit without years still gets the current year in the response,
+        // and sending that one would be refused (FEAT-FISCAL-YEAR-01).
+        if (credentials.mst && response.user.unit) setUnit(response.user.unit === response.user.taxCode ? '' : response.user.unit, financialYear)
         resolve()
       }).catch(error => {
         reject(error)

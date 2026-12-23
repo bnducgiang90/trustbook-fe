@@ -12,7 +12,7 @@
 <script>
 import { bookAccessInfo } from '@/utils/unit-switch'
 import request from '@/utils/request'
-import { setUnit } from '@/utils/work-unit'
+import { setUnit, defaultYear } from '@/utils/work-unit'
 
 // Spec P2: links in mail and the "Vào sổ" buttons land here. The unit is selected and the books open on the dashboard.
 export default {
@@ -40,8 +40,7 @@ export default {
       this.busy = false
       return
     }
-    const year = (unit.years || '').split(',')[0]
-    setUnit(unit.mst, year ? Number(year) : undefined)
+    setUnit(unit.mst, defaultYear(unit))
     if (unit.mode === 'household') {
       this.$router.replace('/portal/thu-chi/' + unit.mst)
       return

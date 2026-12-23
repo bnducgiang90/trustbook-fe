@@ -1,7 +1,8 @@
 jest.mock('@/utils/request', () => ({ get: jest.fn() }))
 jest.mock('@/utils/work-unit', () => ({
   setUnit: jest.fn(), selectedUnit: () => '9900001010', selectedYear: () => '2025',
-  unassigned: jest.fn(() => false), UNASSIGNED_PATHS: ['/portal/units']
+  unassigned: jest.fn(() => false), UNASSIGNED_PATHS: ['/portal/units'],
+  defaultYear: jest.requireActual('@/utils/work-unit').defaultYear
 }))
 jest.mock('@/router', () => ({ beforeEach: jest.fn(), afterEach: jest.fn() }))
 jest.mock('@/store', () => ({}))

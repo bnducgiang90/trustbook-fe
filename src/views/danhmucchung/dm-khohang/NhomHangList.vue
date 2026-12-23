@@ -439,7 +439,7 @@
             <el-row :gutter="20">
               <el-col :span="12">
                 <el-form-item label="Mã tài sản" prop="ma_taisan">
-                  <el-input v-model="taiSanDrawer.formData.ma_taisan" placeholder="Nhập mã tài sản" clearable />
+                  <el-input v-model="taiSanDrawer.formData.ma_taisan" placeholder="Nhập mã tài sản" clearable :disabled="taiSanDrawer.isEdit" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
@@ -557,14 +557,33 @@
               </el-col>
             </el-row>
             <el-form-item label="Số lượng đầu kỳ" prop="soluong_dauky">
-              <el-input-number v-model="taiSanDrawer.formData.soluong_dauky" :min="0" style="width: 100%" placeholder="0" />
+              <el-input-number
+                v-model="taiSanDrawer.formData.soluong_dauky"
+                :disabled="openingReadOnly"
+                :min="0"
+                style="width: 100%"
+                placeholder="0"
+              />
             </el-form-item>
             <el-form-item label="Nguyên giá (VND)" prop="nguyengia">
-              <el-input-number v-model="taiSanDrawer.formData.nguyengia" :min="0" style="width: 100%" placeholder="0" />
+              <el-input-number
+                v-model="taiSanDrawer.formData.nguyengia"
+                :disabled="openingReadOnly"
+                :min="0"
+                style="width: 100%"
+                placeholder="0"
+              />
             </el-form-item>
             <el-form-item label="Hao mòn lũy kế (VND)" prop="haomon_luyke">
-              <el-input-number v-model="taiSanDrawer.formData.haomon_luyke" :min="0" style="width: 100%" placeholder="0" />
+              <el-input-number
+                v-model="taiSanDrawer.formData.haomon_luyke"
+                :disabled="openingReadOnly"
+                :min="0"
+                style="width: 100%"
+                placeholder="0"
+              />
             </el-form-item>
+            <p v-if="openingReadOnly" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
             <el-form-item label="Giá trị còn lại (VND)" prop="giatri_conlai">
               <el-input-number v-model="taiSanDrawer.formData.giatri_conlai" :min="0" style="width: 100%" placeholder="0" />
             </el-form-item>
@@ -587,6 +606,7 @@ import AccountSelect from '@/components/AccountSelect'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
+import { assetFirstYearNote, loadLockedFirstYear } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
   components: { AccountSelect, TablePager, CatalogRowActions },
@@ -597,6 +617,7 @@ export default {
   },
   data() {
     return {
+      lockedToYear: null,
       nhomList: [],
       loading: false,
       searchQuery: '',
@@ -721,6 +742,12 @@ export default {
     }
   },
   computed: {
+    lockNote() {
+      return assetFirstYearNote(this.lockedToYear)
+    },
+    openingReadOnly() {
+      return this.taiSanDrawer.isEdit && Boolean(this.lockedToYear)
+    },
     tableDataWithAddRow() {
             if (this.isAdding) {
         return [...this.nhomList, this.editForm]
@@ -1167,6 +1194,7 @@ export default {
     // Tài sản methods
     openTaiSanDrawer(row) {
       this.taiSanDrawer.visible = true;
+      loadLockedFirstYear().then(year => { this.lockedToYear = year })
       this.taiSanDrawer.ten_nhom = row.ten_nhom;
       this.taiSanDrawer.ma_nhom = row.ma_nhom;
       this.taiSanDrawer.ma_kho = row.ma_kho;
@@ -1230,7 +1258,7 @@ export default {
           hang_taisan: row.hang_taisan || '',
           congsuat_thietke: row.congsuat_thietke || '',
           nuoc_sanxuat: row.nuoc_sanxuat || '',
-          nam_sanxuat: row.nam_sanxuat || new Date().getFullYear(),
+          nam_sanxuat: row.nam_sanxuat || undefined,
           hientrang: row.hientrang || '',
           donvi_quanly: row.donvi_quanly || '',
           ten_donvi_quanly: row.ten_donvi_quanly || '',
@@ -1245,7 +1273,12 @@ export default {
           giatri_conlai: row.giatri_conlai || 0,
           so_nam_phanbo: row.so_nam_phanbo || 0,
           ky_phanbo: row.ky_phanbo || '',
-          trang_thai: row.trang_thai != null ? row.trang_thai : 1
+          trang_thai: row.trang_thai != null ? row.trang_thai : 1,
+          // No input here for these four; they go back as stored so that saving does not clear them.
+          sothang_phanbo: row.sothang_phanbo,
+          taikhoan_phanbo: row.taikhoan_phanbo,
+          chitiet_taikhoan_phanbo: row.chitiet_taikhoan_phanbo,
+          congdoan_sanxuat: row.congdoan_sanxuat
         };
       } else {
         this.taiSanDrawer.formData = {
@@ -1296,12 +1329,14 @@ export default {
             table_code: 'tbldmtaisan',
             ...this.taiSanDrawer.formData
           };
-          await service.post(`${baseUrl}/dm/upsert`, payload);
+          if (this.taiSanDrawer.isEdit) payload.is_new = false
+          await service.post(`${baseUrl}/dm/upsert`, payload, { localErrors: true })
           this.$message.success(this.taiSanDrawer.isEdit ? 'Cập nhật thành công' : 'Thêm mới thành công');
           this.taiSanDrawer.showForm = false;
           await this.fetchTaiSan();
         } catch (e) {
-          this.$message.error('Có lỗi xảy ra khi lưu dữ liệu');
+          const data = (e && e.response && e.response.data) || {}
+          this.$message.error(data.errorMessage || data.message || 'Có lỗi xảy ra khi lưu dữ liệu')
         } finally {
           this.taiSanDrawer.formLoading = false;
         }

@@ -5,6 +5,7 @@
       <strong>Đang ở chế độ dữ liệu mẫu (chỉ xem/mô phỏng).</strong> Dữ liệu mẫu tách biệt hoàn toàn với đơn vị thật; mọi thao tác ghi vào sổ thật đã bị khóa.
       <button type="button" class="tb-secondary" :disabled="sampleBusy" @click="toggleSample">Quay lại dữ liệu thật</button>
     </p>
+    <year-reminder v-if="!isSampleView" :unit="unit" />
     <onboarding-checklist />
     <section v-if="trialStatus && trialStatus.trial" class="tb-panel" data-testid="dashboard-trial-card">
       <div class="tb-section">
@@ -63,14 +64,15 @@ import request from '@/utils/request'
 import { displayValue } from './catalog'
 import { readWork } from './work'
 import RowAction from '@/components/RowAction'
+import YearReminder from './YearReminder'
 import { expiryBanner } from '@/views/commerce/billing/rules'
 import { fetchTrialProgress, trialPhase, parseTrialError } from '@/views/commerce/trial/trial-policy'
 import { getSampleContext, switchSampleMode } from '@/views/commerce/trial/sample-context'
 export default {
   name: 'WorkspaceOverview',
-  components: { RowAction, RevenueCostChart, OnboardingChecklist },
+  components: { RowAction, RevenueCostChart, OnboardingChecklist, YearReminder },
   data() {
-    return { scope: {}, metrics: {}, recent: [], monthly: [], upcoming: [], recentReports: [], mode: '', error: false, errorMessage: '', loading: true,
+    return { scope: {}, metrics: {}, recent: [], monthly: [], upcoming: [], recentReports: [], mode: '', unit: null, error: false, errorMessage: '', loading: true,
       trialStatus: null, trialProgress: null, sampleContext: getSampleContext(), sampleBusy: false, sampleError: '',
       cards: [['documents', 'Chứng từ trong kỳ', '/portal/documents'], ['linked_documents', 'Chứng từ có phát sinh sổ', '/portal/ledger'],
         ['supplier_credit', 'Dư Có NCC theo danh mục (VND)', '/dm-doi-tac?role=supplier'], ['stock_opening', 'Giá trị tồn đầu năm (VND)', '/portal/items']] }
@@ -129,7 +131,8 @@ export default {
           request.get('/portal/performance', { params: { size: 500 }, localErrors: true }), readWork('schedules'), readWork('reports'), request.get('/portal/access/units', { localErrors: true })
         ])
         this.scope = scope
-        this.mode = (units.find(u => u.mst === scope.mst) || {}).mode
+        this.unit = units.find(u => u.mst === scope.mst) || null
+        this.mode = (this.unit || {}).mode
         this.metrics = scope.rows[0]
         this.recent = docs.rows
         this.monthly = monthly.rows

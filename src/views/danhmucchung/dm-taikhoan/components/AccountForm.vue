@@ -36,17 +36,18 @@
         </el-col>
         <el-col :span="12">
           <el-form-item label="Dư nợ đầu kỳ (VND)" prop="du_no_dau_ky">
-            <el-input-number v-model="formData.du_no_dau_ky" :min="0" style="width: 100%" />
+            <el-input-number v-model="formData.du_no_dau_ky" :min="0" :disabled="Boolean(lockedToYear)" style="width: 100%" />
           </el-form-item>
         </el-col>
       </el-row>
       <el-row :gutter="20">
         <el-col :span="12">
           <el-form-item label="Dư có đầu kỳ (VND)" prop="du_co_dau_ky">
-            <el-input-number v-model="formData.du_co_dau_ky" :min="0" style="width: 100%" />
+            <el-input-number v-model="formData.du_co_dau_ky" :min="0" :disabled="Boolean(lockedToYear)" style="width: 100%" />
           </el-form-item>
         </el-col>
       </el-row>
+      <p v-if="lockedToYear" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
     </el-form>
     
     <div slot="footer" class="dialog-footer">
@@ -60,6 +61,7 @@
 
 <script>
 import { selectedUnit } from '@/utils/work-unit'
+import { firstYearNote, storedBalances } from '@/utils/opening-year'
 import service from '@/utils/request';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
@@ -73,6 +75,10 @@ export default {
     isEdit: {
       type: Boolean,
       default: false
+    },
+    lockedToYear: {
+      type: [Number, String],
+      default: null
     },
     accountData: {
       type: Object,
@@ -101,6 +107,9 @@ export default {
     };
   },
   computed: {
+    lockNote() {
+      return firstYearNote(this.lockedToYear)
+    },
     dialogVisible: {
       get() {
         return this.visible;
@@ -173,6 +182,7 @@ export default {
           du_no_dau_ky: this.formData.du_no_dau_ky,
           du_co_dau_ky: this.formData.du_co_dau_ky
         };
+        if (this.isEdit && this.lockedToYear) Object.assign(payload, storedBalances(this.accountData))
         if (this.isEdit) {
           payload.id = this.accountData.id;
           await service.post(`${baseUrl}/dm/upsert`, payload);

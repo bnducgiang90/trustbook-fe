@@ -153,7 +153,7 @@
 <script>
 import { verifyUnitEntry } from '@/utils/unit-switch'
 import request from '@/utils/request'
-import { setUnit, unassigned } from '@/utils/work-unit'
+import { setUnit, unassigned, defaultYear } from '@/utils/work-unit'
 import { money, quote, solutions } from './offers'
 import { usageLevel } from './billing/rules'
 import { parseCostError } from '@/views/portal/stock-cost'
@@ -539,8 +539,13 @@ export default {
       const result = await verifyUnitEntry(u.mst)
       if (result.units) this.books = result.units
       if (!result.ok) return this.$message.warning(result.reason)
-      setUnit(u.mst, Number(u.opened.slice(0, 4)))
-      if (u.mode === 'household') return this.$router.push({ path: '/portal/thu-chi/' + u.mst, query: { day: u.opened }})
+      const year = defaultYear(result.unit)
+      setUnit(u.mst, year)
+      if (u.mode === 'household') {
+        // The opening date is only kept inside the year being entered; otherwise the cash book picks the day.
+        const inYear = year && u.opened && u.opened.startsWith(String(year))
+        return this.$router.push({ path: '/portal/thu-chi/' + u.mst, query: inYear ? { day: u.opened } : {}})
+      }
       window.location.hash = '/dashboard'; window.location.reload()
     }
   }

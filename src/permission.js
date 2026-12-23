@@ -4,7 +4,7 @@ import { Message } from 'element-ui'
 import NProgress from 'nprogress' // progress bar
 import 'nprogress/nprogress.css' // progress bar style
 import { getToken } from '@/utils/auth' // get token from cookie
-import { delegatedUnit, unassigned, unitPath, UNASSIGNED_PATHS, setUnit } from '@/utils/work-unit'
+import { delegatedUnit, unassigned, unitPath, UNASSIGNED_PATHS, setUnit, defaultYear } from '@/utils/work-unit'
 import getPageTitle from '@/utils/get-page-title'
 import { bookAccessInfo } from '@/utils/unit-switch'
 import request from '@/utils/request'
@@ -26,8 +26,7 @@ async function enterOnlyUnit(to) {
   if (!units || units.length !== 1) return false
   const unit = units[0]
   if (!bookAccessInfo(unit).canEnter) return false
-  const year = (unit.years || '').split(',')[0]
-  setUnit(unit.mst, year ? Number(year) : undefined)
+  setUnit(unit.mst, defaultYear(unit))
   window.location.hash = unit.mode === 'household' ? '/portal/thu-chi/' + unit.mst : '/dashboard'
   window.location.reload()
   return true
