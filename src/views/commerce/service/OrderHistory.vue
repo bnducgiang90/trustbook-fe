@@ -21,7 +21,7 @@
 </template>
 
 <script>
-import { ORDER_STATES, date, money, orderTitle } from './format'
+import { ORDER_STATES, date, isRefund, money, orderTitle } from './format'
 import StatusText from '@/components/StatusText'
 
 // R7.6: orders as a table; on a phone each row becomes a card. A row opens the order detail.
@@ -32,6 +32,7 @@ export default {
   methods: {
     money, date, orderTitle,
     stateText(o) {
+      if (isRefund(o)) return ORDER_STATES[o.display_state]
       if (o.state === 'paid' && !o.period_start) return 'Đã thanh toán, đang kích hoạt'
       return ORDER_STATES[o.state] || o.state
     }

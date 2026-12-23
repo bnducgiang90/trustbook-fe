@@ -1,5 +1,6 @@
 // Trial lifecycle, 4-plan limits, 7 in-app milestones, P09 paid_pending_activation, and trial APIs (FEAT-BA-1712).
 import request from '@/utils/request'
+import { isRefund } from '../service/format'
 
 function makeUuid() {
   if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
@@ -71,6 +72,7 @@ export function trialLimitSummary(plan, limits) {
  */
 export function orderDisplayState(order) {
   if (!order) return ''
+  if (isRefund(order)) return order.display_state
   if (order.display_state === 'paid_pending_activation' || order.state === 'paid_pending_activation') {
     return 'paid_pending_activation'
   }

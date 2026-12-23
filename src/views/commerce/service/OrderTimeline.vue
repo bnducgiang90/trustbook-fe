@@ -1,6 +1,6 @@
 <template>
   <ol class="svc-time" aria-label="Tiến trình đơn hàng">
-    <li v-for="(s, i) in steps" :key="s.key" :class="{ 'is-done': s.at || s.skipped, 'is-now': i === current }" :aria-current="i === current ? 'step' : null">
+    <li v-for="(s, i) in steps" :key="s.key" :class="{ 'is-done': s.at || s.skipped || s.done, 'is-now': i === current }" :aria-current="i === current ? 'step' : null">
       <span class="svc-time__label">{{ s.label }}</span>
       <span v-if="s.at && !s.skipped" class="svc-time__at">{{ time(s.at) }}</span>
       <span v-else-if="s.skipped" class="svc-time__at">Không cần</span>
@@ -18,7 +18,7 @@ export default {
   computed: {
     steps() { return milestones(this.order, this.claims) },
     current() {
-      const i = this.steps.findIndex(s => !s.at && !s.skipped)
+      const i = this.steps.findIndex(s => !s.at && !s.skipped && !s.done)
       return i < 0 ? -1 : i
     }
   },
