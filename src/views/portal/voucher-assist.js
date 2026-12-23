@@ -152,6 +152,32 @@ export function columnTotals(lines, fields, scale) {
   return out
 }
 
+/**
+ * A stock voucher without a purchase invoice (UX-01 A4): the ledger total should equal the goods received.
+ * Once an invoice line carries money, invoiceCheck speaks instead. Returns the difference as formatted text,
+ * '' when it matches, or null when there is nothing to compare.
+ */
+export function stockGap(data, scale) {
+  const stock = (data.stockIn || []).filter(populated)
+  const entries = (data.entries || []).filter(populated)
+  const invoiced = (data.invoiceIn || []).some(row => ['tienHang', 'tienThue', 'tongTien'].some(key => String(row[key] || '').trim()))
+  if (!entries.length || !stock.length || invoiced) return null
+  let expected = Big(0)
+  for (const row of stock) {
+    const v = amount(row, 'thanhToan', scale) || amount(row, 'thanhTien', scale)
+    if (v === null) return null
+    expected = expected.plus(v)
+  }
+  let booked = Big(0)
+  for (const row of entries) {
+    const v = lineAmount(row, scale)
+    if (v === null) return null
+    booked = booked.plus(v)
+  }
+  const gap = booked.minus(expected)
+  return gap.eq(0) ? '' : moneyText(gap.toFixed())
+}
+
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/
 const trimmed = value => String(value == null ? '' : value).trim()
 const unreadable = value => trimmed(value) !== '' && !PLAIN_NUMBER.test(trimmed(value))

@@ -325,7 +325,7 @@
         <footer class="save-bar">
           <div>
             Tổng hạch toán<span v-if="data.currency"> ({{ data.currency.toUpperCase() }})</span> <strong>{{ totals.total }}</strong><span v-if="vndTotal">, quy đổi <strong>{{ vndTotal }}</strong> VND</span> · {{ entryCount }} dòng
-            <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small><small v-for="hint in invoiceHints" :key="hint" class="gap-note" data-testid="invoice-hint"> {{ hint }}</small><span role="status">{{ status }}</span>
+            <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small><small v-if="gap" class="gap-note" data-testid="stock-gap"> Hạch toán {{ gap.startsWith('-') ? 'thiếu' : 'thừa' }} {{ gap.replace('-', '') }} so với vật tư và thuế đầu vào.</small><small v-for="hint in invoiceHints" :key="hint" class="gap-note" data-testid="invoice-hint"> {{ hint }}</small><span role="status">{{ status }}</span>
           </div>
           <button v-if="canDelete" type="button" class="tb-secondary draft-delete" :disabled="busy" @click="removeDraft">Xóa nháp</button>
           <button type="button" class="tb-secondary" :disabled="busy" @click="submitReview">Gửi duyệt</button>
@@ -496,7 +496,7 @@ import { banks } from './banks'
 import { readWork, saveWork, removeWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
-import { expandAmount, derive, columnTotals, invoiceCheck, isInvoiceIssue, issueText, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
+import { expandAmount, derive, columnTotals, stockGap, invoiceCheck, isInvoiceIssue, issueText, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
 import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
 import { quickCreateItem, normalizeItem, openingStatusText, groupCodeFor, isUuid, servesWarehouse, holdsAccount, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
 import { SERVER_ERROR_TEXT } from '@/utils/server-error'
@@ -779,6 +779,10 @@ export default {
     },
     hasTotals() {
       return this.fields.some(f => f[2] === 'money') && this.lines.filter(populated).length > 1
+    },
+    // Stock without a purchase invoice. With one, the CT03 findings below take its place.
+    gap() {
+      return this.tabs.includes('stockIn') ? stockGap(this.data, this.scale) : null
     },
     // CT03 on what a save would send. The server only checks from submit on, so a draft learns it from here.
     invoiceFindings() {

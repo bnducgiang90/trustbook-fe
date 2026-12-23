@@ -48,6 +48,7 @@ function fill(entries, invoice = {}) {
 }
 const line = (debit, amount) => ({ debit, credit: '1111', amount })
 const hints = () => wrapper.findAll('[data-testid="invoice-hint"]').wrappers.map(h => h.text())
+const stockHint = () => wrapper.find('[data-testid="stock-gap"]')
 const found = errors => errors.map(e => [e.tab, e.rowIndex, e.fieldKey, e.message])
 
 test('the draft shows what does not match and is still saved', async() => {
@@ -86,6 +87,28 @@ test('a warning is shown and does not stop the submit', async() => {
   await vm.$nextTick()
   expect(hints()).toEqual(['Tiền hàng trên hóa đơn là 1.000.000, hạch toán là 1.050.000.'])
   expect(await vm.validateForSubmit()).toEqual([])
+})
+
+test('the stock warning and the invoice findings take turns, never both', async() => {
+  await editor()
+  fill([line('6422', '900.000')], { soHoaDon: '', tienHang: '', tienThue: '', tongTien: '' })
+  vm.$set(vm.data, 'stockIn', [{ key: 's0', lineId: 's0', thanhTien: '1.000.000' }])
+  await vm.$nextTick()
+  const gap = 'Hạch toán thiếu 100.000 so với vật tư và thuế đầu vào.'
+  expect(stockHint().text()).toBe(gap)
+  expect(hints()).toEqual([])
+  // Only a warning: nothing about it stops the submit.
+  expect((await vm.validateForSubmit()).filter(e => e.tab === 'entries' && e.fieldKey === 'amount')).toEqual([])
+
+  vm.$set(vm.data.invoiceIn[0], 'tienHang', '1.000.000')
+  await vm.$nextTick()
+  expect(stockHint().exists()).toBe(false)
+  expect(hints()).toEqual(['Tiền hàng trên hóa đơn là 1.000.000, hạch toán mới có 900.000.'])
+
+  vm.$set(vm.data, 'invoiceIn', [{ key: 'i1', lineId: 'i1' }])
+  await vm.$nextTick()
+  expect(stockHint().text()).toBe(gap)
+  expect(hints()).toEqual([])
 })
 
 const refusal = (code, tab, row, field, message) => ({ code, severity: 'error', tab, row, field, entryId: null, message,

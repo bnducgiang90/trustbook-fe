@@ -1,4 +1,4 @@
-import { serializeTaxRate, syncTaxEntry, taxDiff, expandAmount, taxRate, derive, columnTotals } from '@/views/portal/voucher-assist'
+import { serializeTaxRate, syncTaxEntry, taxDiff, expandAmount, taxRate, derive, columnTotals, stockGap } from '@/views/portal/voucher-assist'
 
 describe('gõ tắt số tiền', () => {
   test.each([
@@ -54,6 +54,30 @@ test('dòng cộng chỉ tính cột tiền và báo khi có ô sai', () => {
   const lines = [{ key: 1, thanhTien: '1.000' }, { key: 2, thanhTien: '2.500' }, { key: 3 }]
   expect(columnTotals(lines, fields, 0)).toEqual({ thanhTien: '3.500' })
   expect(columnTotals([...lines, { key: 4, thanhTien: '1,,2' }], fields, 0)).toEqual({ thanhTien: null })
+})
+
+test('phiếu kho không hóa đơn mua vào: tổng hạch toán bằng tiền vật tư', () => {
+  const data = {
+    entries: [{ key: 1, debit: '156', credit: '111', amount: '1.000.000' }],
+    stockIn: [{ key: 3, thanhToan: '1.000.000' }],
+    invoiceIn: [{ key: 4 }]
+  }
+  expect(stockGap(data, 0)).toBe('')
+  data.entries[0].amount = '980.000'
+  expect(stockGap(data, 0)).toBe('-20.000')
+  expect(stockGap({ ...data, stockIn: [{ key: 3, thanhTien: '900.000' }] }, 0)).toBe('80.000')
+  expect(stockGap({ ...data, stockIn: [{ key: 3, thanhTien: '1,,2' }] }, 0)).toBeNull()
+  expect(stockGap({ ...data, stockIn: [] }, 0)).toBeNull()
+  expect(stockGap({ ...data, entries: [] }, 0)).toBeNull()
+})
+
+test('có tiền trên hóa đơn mua vào thì không so với vật tư nữa', () => {
+  const data = { entries: [{ key: 1, amount: '980.000' }], stockIn: [{ key: 3, thanhToan: '1.000.000' }] }
+  for (const money of [{ tienHang: '1.000.000' }, { tienThue: '100.000' }, { tongTien: '1.100.000' }, { tienThue: '0' }]) {
+    expect(stockGap({ ...data, invoiceIn: [{ key: 4, ...money }] }, 0)).toBeNull()
+  }
+  // A line without any money is not an invoice to compare with yet.
+  expect(stockGap({ ...data, invoiceIn: [{ key: 4, soHoaDon: '1', tienHang: '' }] }, 0)).toBe('-20.000')
 })
 
 test('thuế làm tròn, sửa tay, dịch vụ và chuẩn hóa', () => {
