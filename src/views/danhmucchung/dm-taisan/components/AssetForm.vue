@@ -331,6 +331,8 @@ export default {
           ...this.formData,
           ...this.assetData,
           trang_thai: this.assetData.trang_thai != null ? this.assetData.trang_thai : 1,
+          // The number input would turn a missing year into 1900 and save it.
+          nam_sanxuat: this.assetData.nam_sanxuat || undefined,
           ma_kho: this.assetData.ma_kho || '',
           ma_nhom: this.assetData.ma_nhom || ''
         };
@@ -393,17 +395,15 @@ export default {
         boolFields.forEach(field => {
           payload[field] = this.formData[field] ? 1 : 0;
         });
-        if (this.isEdit) {
-          payload.id = this.assetData.id;
-          await service.post(`${baseUrl}/dm/upsert`, payload);
-        } else {
-          await service.post(`${baseUrl}/dm/upsert`, payload);
-        }
+        // Assets have no id: the server finds the row by the code fields, which are locked while editing.
+        if (this.isEdit) payload.is_new = false
+        await service.post(`${baseUrl}/dm/upsert`, payload, { localErrors: true })
         this.$emit('success', this.formData);
         this.dialogVisible = false;
       } catch (e) {
         // G14: show the server reason (for example a duplicate asset code) instead of a generic error.
-        const reason = e && e.response && e.response.data && e.response.data.errorMessage
+        const data = (e && e.response && e.response.data) || {}
+        const reason = data.errorMessage || data.message
         this.$message.error(reason || 'Có lỗi xảy ra khi lưu dữ liệu');
       } finally {
         this.loading = false;

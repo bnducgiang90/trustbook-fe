@@ -373,7 +373,7 @@ import StatusText from '@/components/StatusText'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import AccountForm from './components/AccountForm.vue';
-import { firstYearNote, loadLockedFirstYear } from '@/utils/opening-year'
+import { firstYearNote, loadLockedFirstYear, storedBalances } from '@/utils/opening-year'
 import AccountDetail from './components/AccountDetail.vue';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
@@ -702,6 +702,7 @@ export default {
           };
           // Convert boolean fields to 1/0 if needed
           payload.trang_thai = this.subAccountDrawer.formData.trang_thai ? 1 : 0;
+          if (this.subAccountDrawer.isEdit && this.lockedToYear) Object.assign(payload, storedBalances(this.subAccountDrawer.currentRecord))
           await service.post(`${baseUrl}/dm/upsert`, payload);
           this.$message.success(this.subAccountDrawer.isEdit ? 'Cập nhật thành công' : 'Thêm mới thành công');
           this.subAccountDrawer.showForm = false;
@@ -843,7 +844,7 @@ export default {
       const drawer = this.subAccountDrawer;
       const stored = { debit: Number(drawer.totalDuNoDauKy) || 0, credit: Number(drawer.totalDuCoDauKy) || 0 };
       if (!drawer.showForm) return { ...stored, unsaved: false };
-      const form = drawer.formData;
+      const form = drawer.isEdit && this.lockedToYear ? { ...drawer.formData, ...storedBalances(drawer.currentRecord) } : drawer.formData
       // Máy chủ lưu theo mã chi tiết: trùng mã là ghi đè dòng cũ, mã mới là thêm dòng.
       const old = [drawer.currentRecord, ...drawer.accounts].find(row => row && row.ma_chitiet && row.ma_chitiet === form.ma_chitiet);
       const part = (row, key) => row && Number(row.trang_thai) === 1 ? Number(row[key]) || 0 : 0;

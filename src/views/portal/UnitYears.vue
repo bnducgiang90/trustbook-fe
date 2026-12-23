@@ -13,7 +13,7 @@
       <p v-if="error" class="uy-error" role="alert">{{ error }} <button v-if="stale" type="button" class="tb-link" @click="refresh">Tải lại</button></p>
 
       <div role="status">
-        <div v-if="result" class="uy-result" data-testid="unit-years-result">
+        <div v-if="result" ref="result" class="uy-result" tabindex="-1" data-testid="unit-years-result">
           <p><strong>{{ result.created ? 'Đã thêm năm ' + result.year + '.' : 'Năm ' + result.year + ' đã có.' }}</strong></p>
           <p v-if="openedMonths">Đã mở ghi sổ tháng {{ openedMonths }}.</p>
           <div class="tb-actions">
@@ -99,6 +99,8 @@ export default {
       this.stale = false
       try {
         this.result = await request.post('/portal/access/years', { year }, { localErrors: true })
+        // The add button goes away with the new list; keep the keyboard on what just happened.
+        this.$nextTick(() => this.$refs.result && this.$refs.result.focus())
         this.$emit('changed')
         this.$root.$emit('tb-years-changed')
         await this.loadLog()
@@ -144,6 +146,7 @@ export default {
 .uy-muted { color: var(--tb-muted); font-size: 13.5px; }
 .uy-body .uy-error { margin-top: 10px; color: var(--tb-seal-text); font-weight: 600; }
 .uy-result { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--tb-line); border-left: 3px solid var(--tb-brand); border-radius: var(--tb-radius); }
+.uy-result:focus-visible { outline: 2px solid var(--tb-focus); outline-offset: 2px; }
 .uy-result p { margin-bottom: 8px; }
 .uy-result .tb-actions { flex-wrap: wrap; }
 .uy-steps { margin: 10px 0 0; padding-left: 20px; line-height: 1.6; }

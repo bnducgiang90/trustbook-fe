@@ -15,6 +15,11 @@ export async function loadLockedFirstYear() {
   }
 }
 
+// The balances of a locked row, as stored: the number inputs round and fill in values even when disabled.
+export function storedBalances(row) {
+  return { du_no_dau_ky: row.du_no_dau_ky, du_co_dau_ky: row.du_co_dau_ky }
+}
+
 export function firstYearNote(year) {
   return 'Số dư tài khoản chỉ sửa được ở năm đầu ghi sổ ' + year + '.'
 }

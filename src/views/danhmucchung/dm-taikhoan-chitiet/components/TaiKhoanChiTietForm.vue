@@ -73,7 +73,7 @@
 
 <script>
 import service from '@/utils/request';
-import { firstYearNote } from '@/utils/opening-year'
+import { firstYearNote, storedBalances } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
@@ -193,6 +193,7 @@ export default {
         boolFields.forEach(field => {
           payload[field] = this.formData[field] ? 1 : 0;
         });
+        if (this.isEdit && this.lockedToYear) Object.assign(payload, storedBalances(this.accountData))
         if (this.isEdit) {
           payload.id = this.accountData.id;
           await service.post(`${baseUrl}/dm/upsert`, payload);

@@ -61,7 +61,7 @@
 
 <script>
 import { selectedUnit } from '@/utils/work-unit'
-import { firstYearNote } from '@/utils/opening-year'
+import { firstYearNote, storedBalances } from '@/utils/opening-year'
 import service from '@/utils/request';
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
@@ -182,6 +182,7 @@ export default {
           du_no_dau_ky: this.formData.du_no_dau_ky,
           du_co_dau_ky: this.formData.du_co_dau_ky
         };
+        if (this.isEdit && this.lockedToYear) Object.assign(payload, storedBalances(this.accountData))
         if (this.isEdit) {
           payload.id = this.accountData.id;
           await service.post(`${baseUrl}/dm/upsert`, payload);

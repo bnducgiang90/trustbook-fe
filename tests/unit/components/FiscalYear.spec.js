@@ -78,20 +78,23 @@ describe('năm mặc định (FY12, FY13, FY42)', () => {
     expect(push).toHaveBeenCalledWith({ path: '/portal/thu-chi/9900000001', query })
   })
 
-  test('sổ thu chi không có ngày trên đường dẫn thì chọn ngày trong năm đang làm', () => {
-    const open = (query = {}) => CashBook.data.call({ $route: { query, params: { mst: '9900000001' }}})
+  test('sổ thu chi không có ngày trên đường dẫn thì chọn ngày theo năm đang hiện trên thanh trên', () => {
+    const open = (query = {}, financialYear) => CashBook.data.call({ $route: { query, params: { mst: '9900000001' }},
+      $store: { state: { user: { user: { user: { financialYear }}}}}})
     const today = new Date().toLocaleDateString('sv-SE')
     expect(open()).toMatchObject({ day: '2025-12-31', dueDay: '2025-12-31', month: '2025-12' })
     selectedYear.mockReturnValue('2999')
-    expect(open().day).toBe('2999-01-01')
+    expect(open({}, 2025).day).toBe('2999-01-01')
     selectedYear.mockReturnValue(today.slice(0, 4))
     expect(open().day).toBe(today)
+    // Nothing chosen in this tab: the top bar shows the year of the sign-in.
     selectedYear.mockReturnValue(null)
+    expect(open({}, 2025).day).toBe('2025-12-31')
     expect(open().day).toBe(today)
     selectedYear.mockReturnValue('2025')
     expect(open({ day: '2025-03-02' }).day).toBe('2025-03-02')
     selectedUnit.mockReturnValue('9900000002')
-    expect(open().day).toBe(today)
+    expect(open({}, 2025).day).toBe(today)
   })
 
   test('form đăng nhập chọn data.default_year thay vì năm lớn nhất', async() => {
@@ -142,6 +145,20 @@ describe('khối Năm làm việc (FY01, FY05, FY09, FY21, FY24, FY28, FY30)', (
     expect(wrapper.find('[data-testid="unit-years-stock"]').findAll('li')).toHaveLength(3)
     // Nothing is switched until the person asks for it.
     expect(setUnit).not.toHaveBeenCalled()
+  })
+
+  test('thêm xong, focus nằm ở thông báo kết quả', async() => {
+    request.get.mockResolvedValue([])
+    const wrapper = mount(UnitYears, { propsData: { unit: unit() }, attachToDocument: true, mocks: { $route: { query: {}}}, stubs: ['router-link'] })
+    await flush()
+    request.post.mockResolvedValueOnce(added())
+    button(wrapper).element.focus()
+    await button(wrapper).trigger('click')
+    await flush()
+    wrapper.setProps({ unit: unit({ next_year: null }) })
+    await flush()
+    expect(document.activeElement).toBe(wrapper.find('[data-testid="unit-years-result"]').element)
+    wrapper.destroy()
   })
 
   test('chuyển sang năm mới chỉ khi người dùng chịu bỏ việc đang dở (FY27)', async() => {
@@ -305,6 +322,69 @@ describe('số dư dùng chung ở năm sau năm đầu (FY16, FY33, FY38)', () 
     const drawer = isEdit => WarehouseGroups.computed.openingReadOnly.call({ taiSanDrawer: { isEdit }, lockedToYear: 2023 })
     expect(drawer(true)).toBe(true)
     expect(drawer(false)).toBe(false)
+  })
+
+  describe('số dư bị khóa gửi nguyên số đang lưu', () => {
+    const stored = { id: 7, mst: '9900000001', sohieutk: '131', ma_chitiet: 'A', du_no_dau_ky: 1500.55, du_co_dau_ky: null, trang_thai: 1 }
+    // What the number inputs leave in the form after rounding and filling in.
+    const typed = { mst: '9900000001', sohieutk: '131', ma_chitiet: 'A', ten_chitiet: 'Tên mới', du_no_dau_ky: 1501, du_co_dau_ky: 0, trang_thai: 1 }
+    const sent = () => request.post.mock.calls[0][1]
+    const form = (lockedToYear) => ({ isEdit: true, lockedToYear, accountData: stored, formData: { ...typed },
+      $refs: { form: { validate: async() => true }}, $emit: jest.fn(), $message: { error: jest.fn() }, handleClose: jest.fn() })
+
+    test.each([['tài khoản', AccountForm], ['tài khoản chi tiết', SubAccountForm]])('form %s', async(name, Form) => {
+      await Form.methods.handleSubmit.call(form(2023))
+      expect(sent()).toMatchObject({ du_no_dau_ky: 1500.55, du_co_dau_ky: null })
+      request.post.mockClear()
+      await Form.methods.handleSubmit.call(form(null))
+      expect(sent()).toMatchObject({ du_no_dau_ky: 1501, du_co_dau_ky: 0 })
+    })
+
+    test('dòng chi tiết trong danh mục tài khoản, tổng không lệch vì làm tròn', async() => {
+      const drawer = { isEdit: true, showForm: true, formData: { ...typed }, currentRecord: stored, accounts: [stored], totalDuNoDauKy: 1500.55, totalDuCoDauKy: 0 }
+      expect(AccountList.computed.shownTotals.call({ subAccountDrawer: drawer, lockedToYear: 2023 }).unsaved).toBe(false)
+      const list = { subAccountDrawer: drawer, lockedToYear: 2023, $refs: { subAccountForm: { validate: run => run(true) }}, $message: { success: jest.fn(), error: jest.fn() },
+        fetchSubAccounts: jest.fn(), fetchSubAccountBalance: jest.fn(), updateMainAccountBalance: jest.fn(), fetchAccounts: jest.fn() }
+      await AccountList.methods.submitSubAccountForm.call(list)
+      await flush()
+      expect(sent()).toMatchObject({ ten_chitiet: 'Tên mới', du_no_dau_ky: 1500.55, du_co_dau_ky: null })
+    })
+  })
+
+  describe('sửa tài sản gửi is_new: false (FY38)', () => {
+    const missing = { response: { status: 400, data: { errorCode: '400', errorMessage: 'Không tìm thấy tài sản để sửa.' }}}
+    const key = { mst: '9900000001', sohieutk: '2112', ma_kho: 'K1', ma_nhom: 'MM', ma_taisan: 'TS01' }
+    const form = isEdit => ({ isEdit, formData: { ...key, ten_taisan: 'Máy in', trang_thai: 1 }, assetData: {},
+      $refs: { form: { validate: async() => true }}, $emit: jest.fn(), $message: { error: jest.fn() }})
+    const drawer = isEdit => ({ taiSanDrawer: { isEdit, formData: { ...key }}, $refs: { taiSanForm: { validate: run => run(true) }},
+      $message: { success: jest.fn(), error: jest.fn() }, fetchTaiSan: jest.fn() })
+
+    test.each([['danh mục tài sản', form, AssetForm.methods.handleSubmit], ['ngăn tài sản trong kho', drawer, WarehouseGroups.methods.submitTaiSanForm]])(
+      '%s: sửa gửi is_new false, thêm thì không gửi, lỗi hiện câu của máy chủ', async(name, context, submit) => {
+        request.post.mockResolvedValue({})
+        await submit.call(context(true))
+        await flush()
+        expect(request.post).toHaveBeenLastCalledWith(expect.stringContaining('/dm/upsert'), expect.objectContaining({ ...key, is_new: false }), { localErrors: true })
+        await submit.call(context(false))
+        await flush()
+        expect(request.post.mock.calls[1][1]).not.toHaveProperty('is_new')
+        const failed = context(true)
+        request.post.mockRejectedValueOnce(missing)
+        await submit.call(failed)
+        await flush()
+        expect(failed.$message.error).toHaveBeenCalledWith('Không tìm thấy tài sản để sửa.')
+      })
+
+    test('mở để sửa không tự điền năm sản xuất và giữ các trường không có ô nhập', () => {
+      const row = { ...key, nam_sanxuat: null, sothang_phanbo: 12, taikhoan_phanbo: '642', chitiet_taikhoan_phanbo: 'A', congdoan_sanxuat: 'CD1' }
+      const list = { taiSanDrawer: {}}
+      WarehouseGroups.methods.openTaiSanForm.call(list, true, row)
+      expect(list.taiSanDrawer.formData).toMatchObject({ sothang_phanbo: 12, taikhoan_phanbo: '642', chitiet_taikhoan_phanbo: 'A', congdoan_sanxuat: 'CD1' })
+      expect(list.taiSanDrawer.formData.nam_sanxuat).toBeUndefined()
+      const dialog = { isEdit: true, assetData: row, formData: {}}
+      AssetForm.methods.initForm.call(dialog)
+      expect(dialog.formData.nam_sanxuat).toBeUndefined()
+    })
   })
 
   test('ở năm sau, lưu tài khoản chi tiết không ghi lại số dư tài khoản cha', async() => {
