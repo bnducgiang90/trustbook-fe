@@ -14,7 +14,7 @@ describe('Nhập chứng từ', () => {
     expect(draft.details.schemaVersion).toBe(4)
     expect(draft.details.supportsAllocations).toBe(true)
     const saved = storedDraft(draft, '2026')
-    expect(saved.details.schemaVersion).toBe(4)
+    expect(saved.details.schemaVersion).toBe(5)
     expect(saved.details.supportsAllocations).toBe(true)
     saved.details.schemaVersion = schemaVersion
     saved.details.stockOut = [{ donGiaBan: '10' }, { donGiaBan: '8', thanhTienBan: '16' }, { donGiaBan: '9', donGiaVon: '4' }]
