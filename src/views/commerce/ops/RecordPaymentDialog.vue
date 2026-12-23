@@ -25,8 +25,8 @@
         <label class="rec-check"><input v-model="memoChecked" type="checkbox" required> Tôi đã kiểm tra, nội dung không có mã đơn</label>
         <label v-if="memoChecked">Lý do ghi vào đơn này<input v-model.trim="memoOverride" required minlength="5" maxlength="300"></label>
       </template>
-      <label v-if="order && overpaid" class="rec-check"><input v-model="split" type="checkbox" required> Ghi đủ số còn phải thu và lập hồ sơ hoàn phần thừa {{ money(amount - order.left_amount) }}</label>
-      <template v-if="order && closed">
+      <label v-if="order && overpaid && !order.refunded" class="rec-check"><input v-model="split" type="checkbox" required> Ghi đủ số còn phải thu và lập hồ sơ hoàn phần thừa {{ money(amount - order.left_amount) }}</label>
+      <template v-if="order && closed && !order.refunded">
         <label v-if="order.reopenable" class="rec-check"><input v-model="reopen" type="checkbox" required> Mở lại đơn với giá cũ</label>
         <p v-else class="rec-warn"><strong>Giá đã thay đổi.</strong> Đơn hết hạn hoặc đã hủy và không mở lại được. Lập hồ sơ hoàn tiền ở hàng Cần đối soát.</p>
       </template>
@@ -37,6 +37,7 @@
         <li v-for="(f, i) in files" :key="f.name + i">{{ f.name }}, {{ size(f.size) }} <el-button type="text" size="mini" @click="files.splice(i, 1)">Bỏ file</el-button></li>
       </ul>
       <label>Ghi chú (nội bộ)<input v-model.trim="note" maxlength="500"></label>
+      <p v-if="order && order.refunded" class="rec-warn" role="status"><strong>Đơn này đã hoàn tiền.</strong> Cả khoản{{ amount > 0 ? ' ' + money(amount) : '' }} sẽ vào danh sách phải hoàn lại cho người chuyển, không ghi vào đơn.</p>
       <p v-if="error" class="rec-warn" role="alert"><strong>Chưa lưu.</strong> {{ error }}</p>
       <div class="rec-actions">
         <el-button size="small" @click="$emit('close')">Hủy</el-button>

@@ -55,17 +55,50 @@
 
         <el-tab-pane v-if="allowed('activations')" label="Kích hoạt" name="activations">
           <el-table :data="activations" size="small" empty-text="Không có đơn chờ kích hoạt" data-testid="ops-activations">
-            <el-table-column label="Mã đơn" width="120"><template slot-scope="{row}"><span class="mono">{{ row.transfer_code }}</span></template></el-table-column>
-            <el-table-column label="Không gian" prop="workspace_name" min-width="160" />
-            <el-table-column label="Gói" min-width="140"><template slot-scope="{row}">{{ row.plan }}, {{ row.months }} tháng ({{ kindText(row.kind) }})</template></el-table-column>
-            <el-table-column label="Đủ tiền lúc" width="150"><template slot-scope="{row}">{{ time(row.paid_at) }}</template></el-table-column>
-            <el-table-column label="Hiệu lực" width="150"><template slot-scope="{row}">{{ row.effective_at ? time(row.effective_at) : 'Ngay khi đủ tiền' }}</template></el-table-column>
-            <el-table-column label="Tình trạng" min-width="200">
+            <el-table-column label="Mã đơn" width="110"><template slot-scope="{row}"><span class="mono">{{ row.transfer_code }}</span></template></el-table-column>
+            <el-table-column label="Không gian" prop="workspace_name" min-width="130" />
+            <el-table-column label="Gói" min-width="130"><template slot-scope="{row}">{{ row.plan }}, {{ row.months }} tháng ({{ kindText(row.kind) }})</template></el-table-column>
+            <el-table-column label="Đủ tiền lúc" width="130"><template slot-scope="{row}">{{ time(row.paid_at) }}</template></el-table-column>
+            <el-table-column label="Hiệu lực" width="130"><template slot-scope="{row}">{{ row.effective_at ? time(row.effective_at) : 'Ngay khi đủ tiền' }}</template></el-table-column>
+            <el-table-column label="Tình trạng" min-width="150">
               <template slot-scope="{row}">
                 <status-text v-if="row.recovery_hold" text="Chờ xác nhận khôi phục dữ liệu" />
                 <status-text v-else-if="isLate(row.paid_at, target('activations'))" class="late" :text="'Chậm ' + ageText(minutesSince(row.paid_at))" />
                 <status-text v-else text="Đang chờ" />
                 <p v-if="retryMessage[row.id]" class="muted">{{ retryMessage[row.id] }}</p>
+              </template>
+            </el-table-column>
+            <el-table-column label="Lý do" min-width="160">
+              <template slot-scope="{row}">
+                {{ reasonText(row.last_error) }}
+                <p v-if="row.lookup_code" class="muted">Mã tra soát <span class="mono">{{ row.lookup_code }}</span></p>
+              </template>
+            </el-table-column>
+            <el-table-column label="Hoàn tiền" min-width="230">
+              <template slot-scope="{row}">
+                <div v-if="row.refund_state === 'proposed'" class="refund">
+                  <p><strong class="num">{{ money(row.refund_amount) }}</strong>, {{ row.refund_proposed_name }} đề nghị {{ time(row.refund_proposed_at) }}</p>
+                  <p>Lý do: {{ row.refund_reason }}</p>
+                  <template v-if="can('ops_approver') && row.refund_proposed_by !== me.uid">
+                    <el-input :value="refundNotes[row.id]" type="textarea" :rows="2" maxlength="500" placeholder="Ghi chú, bắt buộc khi từ chối" data-testid="refund-note" @input="$set(refundNotes, row.id, $event)" />
+                    <p v-if="refundProblem.id === row.id" class="late" role="alert">{{ refundProblem.text }}</p>
+                    <div class="refund-actions">
+                      <el-button size="mini" type="primary" :disabled="busy" @click="decideRefund(row, true)">Duyệt</el-button>
+                      <el-button size="mini" :disabled="busy" @click="decideRefund(row, false)">Từ chối</el-button>
+                    </div>
+                  </template>
+                  <span v-else class="muted">{{ row.refund_proposed_by === me.uid ? 'Chờ người khác duyệt' : 'Chờ người có quyền duyệt' }}</span>
+                </div>
+                <span v-else-if="row.invoice_state === 'issued'" class="muted">Đơn đã xuất hóa đơn. Tạm chưa hoàn được trên hệ thống, liên hệ kế toán.</span>
+                <div v-else-if="refundDraft.id === row.id" class="refund">
+                  <el-input v-model="refundDraft.reason" type="textarea" :rows="2" maxlength="500" placeholder="Lý do hoàn tiền" data-testid="refund-reason" />
+                  <p v-if="refundProblem.id === row.id" class="late" role="alert">{{ refundProblem.text }}</p>
+                  <div class="refund-actions">
+                    <el-button size="mini" type="primary" :disabled="busy" @click="proposeRefund(row)">Gửi đề nghị</el-button>
+                    <el-button size="mini" :disabled="busy" @click="openRefund(null)">Hủy</el-button>
+                  </div>
+                </div>
+                <el-button v-else-if="can('ops')" type="text" size="mini" :disabled="busy" @click="openRefund(row.id)">Đề nghị hoàn tiền</el-button>
               </template>
             </el-table-column>
             <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{row}"><row-action icon="el-icon-refresh-right" label="Thử lại" :disabled="busy" @click="retry(row.id)" /></template></el-table-column>
@@ -84,6 +117,7 @@
               <template slot-scope="{row}">
                 <span v-if="row.state==='issued'"><status-text :text="'Đã ghi nhận ' + row.series + ' số ' + row.number" /><br><span class="muted">{{ row.issued_by_name }}, {{ time(row.recorded_at) }}</span></span>
                 <status-text v-else :text="row.state==='error' ? 'Nhà cung cấp báo lỗi' : 'Đang chờ phát hành'" />
+                <p v-if="row.needs_adjustment" class="late">Cần điều chỉnh hoặc thay thế</p>
               </template>
             </el-table-column>
             <el-table-column label="Thao tác" width="110" align="center">
@@ -277,6 +311,13 @@ import StatusText from '@/components/StatusText'
 import { listOpsTrialExtensions, decideOpsTrialExtension } from '../trial/trial-policy'
 
 const local = { localErrors: true }
+// activation_queue.last_error in words. A code this screen does not know is never shown as it is.
+const ACTIVATION_REASONS = {
+  trial_archived_at_activation: 'Quá hạn dùng thử, không gian đã vào lưu trữ',
+  limit_exceeded_at_activation: 'Vượt hạn mức của gói: đơn vị hoặc người dùng đang nhiều hơn gói mua',
+  refund_in_progress: 'Đang có khoản hoàn tiền',
+  refund_pending: 'Đang hoàn tiền'
+}
 const QUOTE_STATES = { draft: 'Nháp', sent: 'Đã gửi khách', accepted: 'Khách đã chấp thuận', expired: 'Hết hạn', withdrawn: 'Đã rút' }
 const PLANS = ['Mini', 'Basic', 'Pro', 'Partner']
 // Overview cards and old links name queues; reconciliation now lives in the Payments tab (spec R4.1).
@@ -301,7 +342,8 @@ export default {
   data() {
     return { QUEUES, REQUEST_KINDS, QUOTE_STATES, PLANS, me: this.staff, denied: false, error: '', busy: false, tab: tabFor(this.$route.query.tab), paymentsCount: 0,
       overview: [], receipts: [], activations: [], invoices: [], requests: [], books: [], trial_extensions: [], quotes: [], log: [],
-      retryMessage: {}, form: blank(), issuing: null, declineReasons: [] }
+      retryMessage: {}, form: blank(), issuing: null, declineReasons: [],
+      refundDraft: { id: null, reason: '' }, refundNotes: {}, refundProblem: { id: null, text: '' }}
   },
   computed: {
     visibleQueues() { return this.overview.filter(q => this.allowed(q.key)) },
@@ -392,6 +434,35 @@ export default {
       )
     },
     decideReceipt(id, approve) { return this.run(async() => { await request.post('/commerce/ops/receipts/cases/' + id, { approve }, local); await this.after(approve ? 'Đã duyệt đề xuất.' : 'Đã từ chối đề xuất.') }) },
+    reasonText(code) { return code ? ACTIVATION_REASONS[code] || 'Lỗi khác, tra theo mã tra soát' : '' },
+    openRefund(id) { this.refundDraft = { id, reason: '' }; this.refundProblem = { id: null, text: '' } },
+    proposeRefund(row) {
+      const reason = this.refundDraft.reason.trim()
+      if (reason.length < 5) { this.refundProblem = { id: row.id, text: 'Ghi lý do hoàn tiền, ít nhất 5 ký tự.' }; return }
+      return this.refundCall(row.id, '', { reason }, r => 'Đã gửi đề nghị hoàn ' + this.money(r.amount) + '. Chờ người khác duyệt.')
+    },
+    decideRefund(row, approve) {
+      const note = String(this.refundNotes[row.id] || '').trim()
+      if (!approve && note.length < 5) { this.refundProblem = { id: row.id, text: 'Ghi lý do từ chối, ít nhất 5 ký tự.' }; return }
+      return this.refundCall(row.id, '/decide', { approve, note }, () => approve
+        ? 'Đã duyệt. Chuyển khoản trả khách rồi xác nhận ở tab Thanh toán.' : 'Đã từ chối đề nghị hoàn tiền.')
+    },
+    // A money step: the buttons stay locked while it is sent and the list is read again, also after a refusal.
+    refundCall(orderId, step, body, done) {
+      return this.run(async() => {
+        this.refundProblem = { id: null, text: '' }
+        let result
+        try {
+          result = await request.post('/commerce/ops/activations/' + orderId + '/refund' + step, body, local)
+        } catch (e) {
+          await this.fetchTab()
+          throw e
+        }
+        this.refundDraft = { id: null, reason: '' }
+        this.$delete(this.refundNotes, orderId)
+        await this.after(done(result))
+      })
+    },
     retry(id) {
       return this.run(async() => {
         const r = await request.post('/commerce/ops/activations/' + id + '/retry', {}, local)
@@ -437,6 +508,8 @@ export default {
 .mono { font-family: 'IBM Plex Mono', monospace; }
 .num { font-variant-numeric: tabular-nums; }
 .case p { margin: 0 0 6px; }
+.refund p { margin: 0 0 6px; }
+.refund-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .toolbar { margin-bottom: 8px; }
 .ops-head-actions { display: flex; gap: 8px; align-items: center; }
 .tab-help { margin: 0 0 10px; color: #3D4659; font-size: 13px; }

@@ -11,6 +11,10 @@
       <strong>Đã nhận tiền, đang kích hoạt.</strong> Mã tra cứu: <span class="mono">{{ lookupCode }}</span>.
       Không cần chuyển khoản lại hoặc tạo đơn thay thế; theo dõi tiến trình tại đây hoặc liên hệ hỗ trợ kèm mã tra cứu.
     </p>
+    <p v-if="refunding" class="svc-detail__note" role="status" data-testid="order-refund">
+      <strong>{{ order.display_state === 'refunded' ? 'Đơn đã đóng và đã hoàn tiền.' : 'Đơn đã đóng, đang hoàn tiền.' }}</strong>
+      Không chuyển khoản thêm cho đơn này. Cần dùng gói thì đặt đơn mới.
+    </p>
     <dl class="svc-detail__dl">
       <dt>Bên mua</dt><dd>{{ order.buyer_name }}</dd>
       <dt v-if="order.buyer_tax">MST</dt><dd v-if="order.buyer_tax" class="mono">{{ order.buyer_tax }}</dd>
@@ -22,7 +26,8 @@
       <dt v-if="order.replaces">Thay thế đơn</dt><dd v-if="order.replaces" class="mono">{{ order.replaces }}</dd>
       <dt>Hóa đơn</dt>
       <dd>
-        <template v-if="order.invoice_state">{{ order.invoice_reference || (order.invoice_state === 'error' ? 'Chờ xử lý lỗi phát hành' : 'Đang xử lý') }}
+        <template v-if="refunding && !order.invoice_reference">Không phát hành hóa đơn cho đơn này</template>
+        <template v-else-if="order.invoice_state">{{ order.invoice_reference || (order.invoice_state === 'error' ? 'Chờ xử lý lỗi phát hành' : 'Đang xử lý') }}
           <a v-if="order.lookup_url" :href="order.lookup_url" target="_blank" rel="noopener noreferrer">Tra cứu hóa đơn</a></template>
         <template v-else>Phát hành sau khi đơn đã thanh toán</template>
       </dd>
@@ -67,7 +72,7 @@
       <router-link :to="'/hop-dong/' + encodeURIComponent(order.terms_version)" target="_blank">Mở phiên bản {{ order.terms_version }} ở trang riêng</router-link></p>
     <div class="svc-detail__actions">
       <router-link :to="print('contract')" target="_blank" class="svc-btn svc-btn--ghost">Xem và lưu hợp đồng (PDF)</router-link>
-      <router-link :to="print('confirm')" target="_blank" class="svc-btn svc-btn--ghost">In xác nhận đặt hàng</router-link>
+      <router-link v-if="!refunding" :to="print('confirm')" target="_blank" class="svc-btn svc-btn--ghost">In xác nhận đặt hàng</router-link>
       <router-link v-if="order.state === 'paid'" :to="print('receipt')" target="_blank" class="svc-btn svc-btn--ghost">In biên nhận</router-link>
       <button v-if="order.state === 'expired' && canRecreate" type="button" class="svc-btn" @click="$emit('recreate', order)">Tạo lại đơn</button>
     </div>
@@ -77,7 +82,7 @@
 <script>
 import SealStamp from '../site/SealStamp'
 import OrderTimeline from './OrderTimeline'
-import { MAIL_NAMES, ORDER_STATES, date, money, orderTitle, time } from './format'
+import { MAIL_NAMES, ORDER_STATES, date, isRefund, money, orderTitle, time } from './format'
 import { isPaidPendingActivation, orderDisplayState } from '../trial/trial-policy'
 
 // R7.6, R7.7, R8.8: contract, payments, invoice, timeline and mails of one order.
@@ -91,6 +96,7 @@ export default {
     canRecreate: { type: Boolean, default: false }
   },
   computed: {
+    refunding() { return isRefund(this.order) },
     pendingActivation() { return isPaidPendingActivation(this.order) },
     lookupCode() { return this.order.reference || this.order.transfer_code || this.order.id },
     stateText() { const st = orderDisplayState(this.order); return ORDER_STATES[st] || st },
