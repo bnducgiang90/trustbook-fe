@@ -140,7 +140,7 @@ describe('xóa trắng ô số tài sản gửi null (D-01)', () => {
   })
 
   test('danh mục tài sản: ô đang khóa gửi nguyên số đang lưu', async() => {
-    const sent = await save(await open(row({ haomon_luyke: null, soluong_dauky: 1.5 }), { lockedToYear: 2023 }))
+    const sent = await save(await open(row({ haomon_luyke: null, soluong_dauky: 1.5 }), { openingFigures: { editable: false, firstYear: 2023, startDate: '2023-01-01' }}))
     expect(sent).toMatchObject({ soluong_dauky: 1.5, nguyengia: 45000000, haomon_luyke: null })
   })
 

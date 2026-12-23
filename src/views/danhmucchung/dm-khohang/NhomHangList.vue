@@ -438,7 +438,7 @@
             </el-row>
             <el-row :gutter="20">
               <el-col :span="12">
-                <el-form-item label="Mã tài sản" prop="ma_taisan">
+                <el-form-item label="Mã tài sản" prop="ma_taisan" :error="taiSanDrawer.codeError">
                   <el-input v-model="taiSanDrawer.formData.ma_taisan" placeholder="Nhập mã tài sản" clearable :disabled="taiSanDrawer.isEdit" />
                 </el-form-item>
               </el-col>
@@ -556,36 +556,36 @@
                 </el-form-item>
               </el-col>
             </el-row>
+            <opening-figures-note :figures="taiSanDrawer.openingFigures" :is-edit="taiSanDrawer.isEdit" :form="taiSanDrawer.formData" @leave="closeTaiSanDrawer" />
             <el-form-item label="Số lượng đầu kỳ" prop="soluong_dauky">
               <el-input-number
                 v-model="taiSanDrawer.formData.soluong_dauky"
-                :disabled="openingReadOnly"
+                :disabled="openingLocked.includes('soluong_dauky')"
                 :min="0"
                 style="width: 100%"
-                placeholder="0"
+                :placeholder="openingLocked.includes('soluong_dauky') ? '' : '0'"
               />
             </el-form-item>
             <el-form-item label="Nguyên giá (VND)" prop="nguyengia">
               <el-input-number
                 v-model="taiSanDrawer.formData.nguyengia"
-                :disabled="openingReadOnly"
+                :disabled="openingLocked.includes('nguyengia')"
                 :min="0"
                 style="width: 100%"
-                placeholder="0"
+                :placeholder="openingLocked.includes('nguyengia') ? '' : '0'"
               />
             </el-form-item>
             <el-form-item label="Hao mòn lũy kế (VND)" prop="haomon_luyke">
               <el-input-number
                 v-model="taiSanDrawer.formData.haomon_luyke"
-                :disabled="openingReadOnly"
+                :disabled="openingLocked.includes('haomon_luyke')"
                 :min="0"
                 style="width: 100%"
-                placeholder="0"
+                :placeholder="openingLocked.includes('haomon_luyke') ? '' : '0'"
               />
             </el-form-item>
-            <p v-if="openingReadOnly" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
             <el-form-item label="Giá trị còn lại (VND)" prop="giatri_conlai">
-              <el-input-number v-model="taiSanDrawer.formData.giatri_conlai" :min="0" style="width: 100%" placeholder="0" />
+              <el-input-number v-model="taiSanDrawer.formData.giatri_conlai" :disabled="openingLocked.includes('giatri_conlai')" :min="0" style="width: 100%" :placeholder="openingLocked.includes('giatri_conlai') ? '' : '0'" />
             </el-form-item>
           </el-form>
           <div style="text-align: left; margin-top: 16px;">
@@ -606,11 +606,11 @@ import AccountSelect from '@/components/AccountSelect'
 import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request'
 import { getUser } from '@/utils/auth'
-import { assetFirstYearNote, loadLockedFirstYear } from '@/utils/opening-year'
-import { openNumbers, sendEmptyNumbers } from '../asset-numbers'
+import OpeningFiguresNote from '../OpeningFiguresNote'
+import { blankNewCard, lockedFigures, openNumbers, sendEmptyNumbers } from '../asset-numbers'
 const baseUrl = process.env.VUE_APP_BASE_API || ''
 export default {
-  components: { AccountSelect, TablePager, CatalogRowActions },
+  components: { AccountSelect, TablePager, CatalogRowActions, OpeningFiguresNote },
   name: 'NhomHangList',
   props: {
     selectedKho: Object,
@@ -618,7 +618,6 @@ export default {
   },
   data() {
     return {
-      lockedToYear: null,
       nhomList: [],
       loading: false,
       searchQuery: '',
@@ -697,6 +696,10 @@ export default {
         isEdit: false,
         currentRecord: {},
         showForm: false,
+        // data.openingFigures of /dm/search, the card as saved, and the server refusal of its code.
+        openingFigures: null,
+        stored: null,
+        codeError: '',
         formData: {
           mst: '',
           sohieutk: '',
@@ -743,11 +746,8 @@ export default {
     }
   },
   computed: {
-    lockNote() {
-      return assetFirstYearNote(this.lockedToYear)
-    },
-    openingReadOnly() {
-      return this.taiSanDrawer.isEdit && Boolean(this.lockedToYear)
+    openingLocked() {
+      return lockedFigures(this.taiSanDrawer.openingFigures, this.taiSanDrawer.isEdit, this.taiSanDrawer.stored)
     },
     tableDataWithAddRow() {
             if (this.isAdding) {
@@ -768,6 +768,10 @@ export default {
           this.fetchNhomHang()
         }
       }
+    },
+    // The asset list may answer after the new-card form is already open.
+    'taiSanDrawer.openingFigures'(figures) {
+      if (this.taiSanDrawer.showForm && !this.taiSanDrawer.isEdit) blankNewCard(figures, this.taiSanDrawer.formData)
     }
   },
   mounted() {
@@ -1195,7 +1199,6 @@ export default {
     // Tài sản methods
     openTaiSanDrawer(row) {
       this.taiSanDrawer.visible = true;
-      loadLockedFirstYear().then(year => { this.lockedToYear = year })
       this.taiSanDrawer.ten_nhom = row.ten_nhom;
       this.taiSanDrawer.ma_nhom = row.ma_nhom;
       this.taiSanDrawer.ma_kho = row.ma_kho;
@@ -1228,6 +1231,7 @@ export default {
         };
         const res = await service.post(`${baseUrl}/dm/search`, payload);
         this.taiSanDrawer.assets = (res.data && res.data.items) ? res.data.items : [];
+        this.taiSanDrawer.openingFigures = (res.data && res.data.openingFigures) || null
         this.taiSanDrawer.pagination.total = (res.data && res.data.total) ? res.data.total : 0;
       } catch (e) {
         this.taiSanDrawer.assets = [];
@@ -1245,6 +1249,8 @@ export default {
 
     openTaiSanForm(isEdit, row = {}) {
       this.taiSanDrawer.isEdit = isEdit;
+      this.taiSanDrawer.stored = isEdit ? row : null
+      this.taiSanDrawer.codeError = ''
       if (isEdit && row) {
         this.taiSanDrawer.formData = {
           mst: row.mst || '',
@@ -1306,6 +1312,7 @@ export default {
           ky_phanbo: '',
           trang_thai: 1
         };
+        blankNewCard(this.taiSanDrawer.openingFigures, this.taiSanDrawer.formData)
       }
       this.taiSanDrawer.showForm = true;
     },
@@ -1328,12 +1335,14 @@ export default {
             payload.is_new = false
             sendEmptyNumbers(payload)
           }
+          this.taiSanDrawer.codeError = ''
           await service.post(`${baseUrl}/dm/upsert`, payload, { localErrors: true })
           this.$message.success(this.taiSanDrawer.isEdit ? 'Cập nhật thành công' : 'Thêm mới thành công');
           this.taiSanDrawer.showForm = false;
           await this.fetchTaiSan();
         } catch (e) {
           const data = (e && e.response && e.response.data) || {}
+          if (data.code === 'asset_retired') this.taiSanDrawer.codeError = data.errorMessage || data.message
           this.$message.error(data.errorMessage || data.message || 'Có lỗi xảy ra khi lưu dữ liệu')
         } finally {
           this.taiSanDrawer.formLoading = false;
