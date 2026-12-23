@@ -13,6 +13,10 @@
       <table class="tb-grid"><thead><tr><th>Nợ</th><th>Có</th><th>Số tiền (VND)</th><th>Diễn giải</th></tr></thead><tbody>
         <tr v-for="(line,index) in detail.body.entries" :key="index"><td>{{ line.debit }}<small v-if="line.chiTietNo" class="review-line review-object">{{ objectText(line.debit, line.chiTietNo) }}</small></td><td>{{ line.credit }}<small v-if="line.chiTietCo" class="review-line review-object">{{ objectText(line.credit, line.chiTietCo) }}</small></td><td>{{ money(line.amount) }}</td><td>{{ line.memo }}</td></tr></tbody></table>
       <details><summary>Thông tin chứng từ gửi duyệt</summary><pre>{{ JSON.stringify(detail.body,null,2) }}</pre></details>
+      <div v-if="problems.length" class="tb-notice" role="alert" data-testid="review-problems">
+        <p v-for="(problem,i) in problems" :key="i">{{ problem }}</p>
+        <strong>{{ remedy }}</strong>
+      </div>
       <div v-if="detail.may_review && detail.state==='pending'" class="tb-actions">
         <label>Lý do trả lại<input v-model.trim="reason" maxlength="500"></label>
         <button class="tb-secondary" :disabled="busy || !reason" @click="decide('return')">Trả lại</button>
@@ -71,6 +75,7 @@ import { voucherContext } from './voucher-session'
 import StatusText from '@/components/StatusText'
 import { resendOnce, noAnswer } from './voucher-draft'
 import { parseCostError } from './stock-cost'
+import { isInvoiceIssue, issueText } from './voucher-assist'
 
 // Accounts 131 and 331 hold a partner code.
 const partnerSide = account => ({ 131: 'customer', 331: 'supplier' })[String(account || '').slice(0, 3)] || ''
@@ -79,7 +84,7 @@ export default {
   components: { StatusText },
   data() {
     return { filter: '', rows: [], selected: this.$route.query.id, busy: false, error: '', reason: '', invoice: null, context: voucherContext(),
-      reopening: false, reopenReason: '', reopenRequestId: '',
+      reopening: false, reopenReason: '', reopenRequestId: '', problems: [],
       partners: null, ownDetails: [], namesAsked: false,
       invoiceFields: [{ key: 'mauHoaDon', label: 'Mẫu số', max: 20 }, { key: 'kyHieu', label: 'Ký hiệu', max: 20 }, { key: 'soHoaDon', label: 'Số hóa đơn', max: 15 }, { key: 'ngayHoaDon', label: 'Ngày hóa đơn', type: 'date' }, { key: 'maTraCuu', label: 'Mã tra cứu (nếu có)', max: 50 }],
       labels: { pending: 'Chờ duyệt', approved: 'Đã duyệt', posted: 'Đã ghi sổ', returned: 'Đã trả lại', submit: 'Gửi duyệt', resubmit: 'Gửi lại', approve: 'Duyệt', sign: 'Ký cấp hai', post: 'Ghi sổ', return: 'Trả lại', invoice: 'Điền hóa đơn', reopen: 'Mở lại' }}
@@ -107,6 +112,12 @@ export default {
       const detail = this.detail
       return (detail && detail.state === 'posted' && detail.invoice_lines) || []
     },
+    // What the sender has to do when the content of the voucher is refused.
+    remedy() {
+      if (this.detail.state === 'pending') return 'Bấm Trả lại (ghi lý do) để người lập sửa rồi gửi lại.'
+      return this.canReopen ? 'Bấm Mở lại phiếu đã duyệt để người lập sửa rồi gửi lại.'
+        : 'Nhờ người có quyền mở lại phiếu (không phải người lập) bấm Mở lại phiếu.'
+    },
     canReopen() {
       const d = this.detail
       return Boolean(d && d.state === 'approved' && !d.mine && (d.may_reopen || d.can_reopen))
@@ -117,7 +128,7 @@ export default {
     }
   },
   watch: {
-    selected() { this.invoice = null; this.reopening = false; this.reopenReason = ''; this.reopenRequestId = '' },
+    selected() { this.problems = []; this.invoice = null; this.reopening = false; this.reopenReason = ''; this.reopenRequestId = '' },
     needsNames(needed) { if (needed) this.loadNames() }
   },
   created() { this.load() },
@@ -233,7 +244,7 @@ export default {
       return 'Dòng ' + event.line + ': ' + text(event.new || {}) + before
     },
     async load() {
-      this.busy = true; this.error = ''
+      this.busy = true; this.error = ''; this.problems = []
       try {
         const rows = await request.get('/portal/voucher-reviews', { localErrors: true })
         this.rows = rows.map(r => ({ ...r, body: JSON.parse(r.body), history: JSON.parse(r.history) }))
@@ -292,7 +303,7 @@ export default {
       } finally { this.busy = false }
     },
     async decide(action) {
-      this.busy = true; this.error = ''
+      this.busy = true; this.error = ''; this.problems = []
       const url = '/portal/voucher-reviews/' + this.selected
       const body = { action, version: this.detail.version, reason: this.reason }
       try {
@@ -312,6 +323,10 @@ export default {
         if (data.code === 'version_conflict') await this.load()
         const parsed = parseCostError(e, 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.')
         this.error = (!noAnswer(e) && (data.message || (parsed.isCostCloseBlocker ? parsed.message : ''))) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.'
+        // Figures that do not match, or cannot be read: name each place. The server message is one of them.
+        const wrong = (data.issues || data.errors || []).filter(i => i.severity !== 'warning' && (isInvoiceIssue(i) || i.code === 'invalid_number'))
+        this.problems = wrong.map(i => isInvoiceIssue(i) ? issueText(i) : i.message)
+        if (this.problems.length) this.error = 'Chứng từ chưa hợp lệ. Xem chi tiết bên dưới.'
       } finally { this.busy = false }
     }
   }

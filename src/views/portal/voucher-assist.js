@@ -1,7 +1,7 @@
-// Input helpers of the voucher editor: amount shorthand, derived columns, column totals and a cross-check
-// between the ledger lines and the stock and invoice tabs. Pure functions, so they are unit tested.
+// Input helpers of the voucher editor: amount shorthand, derived columns, column totals and the check of the
+// purchase invoices against the ledger lines. Pure functions, so they are unit tested.
 import Big from 'big.js'
-import { parseAmount, moneyText, populated, lineAmount } from './voucher-fields'
+import { parseAmount, moneyText, populated, lineAmount, kindByKey, sections } from './voucher-fields'
 import { allocateLargestRemainder } from './voucher-allocations'
 
 const UNITS = { k: 1e3, nghin: 1e3, 'nghìn': 1e3, ng: 1e3, tr: 1e6, 'triệu': 1e6, trieu: 1e6, m: 1e6, 'tỷ': 1e9, ty: 1e9, b: 1e9 }
@@ -152,40 +152,106 @@ export function columnTotals(lines, fields, scale) {
   return out
 }
 
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/
+const trimmed = value => String(value == null ? '' : value).trim()
+const unreadable = value => trimmed(value) !== '' && !PLAIN_NUMBER.test(trimmed(value))
+const sum = values => values.reduce((total, value) => total.plus(value), Big(0))
+
 /**
- * For purchase vouchers (stock in and input invoice) the ledger total should equal goods paid plus input VAT.
- * Returns the difference as formatted text, '' when it matches, or null when there is nothing to compare.
+ * CT03 (SPEC FEAT-BA-1712): the purchase invoices of a voucher against its entries, the formula and sentences of
+ * the server's portal_v2.invoice_entry_check. `details` is the payload as it is sent, with plain numbers, and `row`
+ * counts the lines sent from 1. A number the server cannot read gives nothing here: the screen reports that cell.
  */
-export function purchaseGap(data, scale) {
-  const stock = (data.stockIn || []).filter(populated)
-  const invoices = (data.invoiceIn || []).filter(populated)
-  const entries = (data.entries || []).filter(populated)
-  if (!entries.length || (!stock.length && !invoices.length)) return null
-  let expected = Big(0)
-  for (const row of stock) {
-    const v = amount(row, 'thanhToan', scale) || amount(row, 'thanhTien', scale)
-    if (v === null) return null
-    expected = expected.plus(v)
+export function invoiceCheck(details) {
+  const kind = kindByKey(details.kindKey)
+  if (!kind || !kind.tabs.includes('invoiceIn')) return []
+  const currency = trimmed(details.currency).toUpperCase() || 'VND'
+  const places = currency === 'VND' ? 0 : trimmed(details.currencyScale) === '' ? 2 : Number(details.currencyScale)
+  const invoices = details.invoiceIn || []
+  const entries = details.entries || []
+  if (invoices.some(l => l.inputValues || ['tienHang', 'tienThue', 'tongTien', 'giamTru', 'chietKhau'].some(k => unreadable(l[k]))) ||
+    entries.some(l => unreadable(l.amount) || (trimmed(l.amount) === '' && trimmed(l.inputAmount) !== ''))) return []
+
+  const number = value => trimmed(value) === '' ? null : Big(trimmed(value))
+  const carries = value => value !== null && !value.eq(0)
+  const lines = invoices.map((l, i) => ({
+    row: i + 1,
+    entryId: trimmed(l.lineId) || null,
+    blocked: String(l.khongKhauTru) === 'true',
+    goods: number(l.tienHang),
+    tax: number(l.tienThue),
+    total: number(l.tongTien),
+    discount: number(l.giamTru != null ? l.giamTru : l.chietKhau) || Big(0)
+  })).filter(l => l.goods || l.tax || l.total)
+  if (!lines.length) return []
+
+  const found = []
+  const add = (severity, code, tab, line, field, expected, actual, message) => found.push({
+    severity, code, tab, row: line.row, field, entryId: line.entryId, currency,
+    expected: expected && expected.toFixed(), actual: actual && actual.toFixed(),
+    delta: expected && actual && actual.minus(expected).toFixed(), message
+  })
+  const money = value => moneyText(value.toFixed())
+  const missing = lines.filter(l => !l.goods && (carries(l.tax) || carries(l.total)))
+  for (const l of missing) add('error', 'invoice_goods_missing', 'invoiceIn', l, 'tienHang', null, null, 'Nhập tiền hàng trên hóa đơn')
+
+  const invoiceTax = sum(lines.filter(l => !l.blocked && l.tax).map(l => l.tax)).round(places, Big.roundHalfUp)
+  const invoiceGoods = sum(lines.filter(l => l.goods).map(l => l.goods.minus(l.discount))).round(places, Big.roundHalfUp)
+  const negative = lines.some(l => (l.tax && l.tax.lt(0)) || (l.total && l.total.lt(0)) || (l.goods && l.goods.minus(l.discount).lt(0)))
+
+  // 133 against 3331 is the month-end offset; 133 debit against 3331 is import VAT. Lines that pay a debt, pay tax
+  // or wages, or move value between the unit's own accounts are not purchase cost.
+  const booked = entries.map((l, i) => {
+    const debit = trimmed(l.debit)
+    const credit = trimmed(l.credit)
+    return {
+      row: i + 1,
+      entryId: trimmed(l.lineId) || null,
+      amount: number(l.amount) || Big(0),
+      taxDebit: debit.startsWith('133') && !credit.startsWith('3331'),
+      taxCredit: credit.startsWith('133') && !debit.startsWith('3331'),
+      importTax: debit.startsWith('133') && credit.startsWith('3331'),
+      cost: !/^(11|133|331|333|334|341)/.test(debit) && !/^(15|21|24|333)/.test(credit),
+      pays: debit.startsWith('331')
+    }
+  })
+  const total = pick => sum(booked.filter(pick).map(l => l.amount))
+  const tax = total(l => l.taxDebit).minus(total(l => l.taxCredit)).round(places, Big.roundHalfUp)
+  const importTax = total(l => l.importTax).round(places, Big.roundHalfUp)
+  const cost = total(l => l.cost).round(places, Big.roundHalfUp)
+  const costLines = booked.filter(l => l.cost)
+  const taxLine = booked.find(l => l.taxDebit || l.taxCredit || l.importTax)
+
+  if (!invoiceTax.eq(tax) && !invoiceTax.eq(tax.plus(importTax))) {
+    // An adjustment, or a payment of a debt that carries its invoice, is only pointed out.
+    const severity = negative || (!taxLine && cost.eq(0) && booked.some(l => l.pays)) ? 'warning' : 'error'
+    const message = taxLine
+      ? 'Thuế trên hóa đơn là ' + money(invoiceTax) + ', hạch toán Nợ 133 là ' + money(tax) + ', lệch ' + money(tax.minus(invoiceTax).abs()) + '.'
+      : 'Hóa đơn có thuế ' + money(invoiceTax) + ' nhưng chưa có dòng Nợ 133. Thêm dòng thuế hoặc đánh dấu Không khấu trừ.'
+    add(severity, 'invoice_tax_mismatch', taxLine ? 'entries' : 'invoiceIn',
+      taxLine || lines.find(l => !l.blocked && carries(l.tax)) || lines[0], taxLine ? 'amount' : 'tienThue', invoiceTax, tax, message)
   }
-  for (const row of invoices) {
-    // Tax that cannot be deducted is added to the cost at posting, not to the lines typed here.
-    const blocked = row.khongKhauTru === true
-    const v = blocked ? Big(0) : amount(row, 'tienThue', scale)
-    if (!stock.length) {
-      const total = blocked ? null : amount(row, 'tongTien', scale)
-      const goods = amount(row, 'tienHang', scale)
-      if (!total && !goods) return null
-      expected = expected.plus(total || goods.plus(v || 0))
-    } else if (v !== null) expected = expected.plus(v)
+
+  if (!negative && !missing.length && invoiceGoods.gt(0) && !cost.eq(invoiceGoods)) {
+    // A journal voucher books goods that came before the invoice, price differences and accruals.
+    const severity = cost.eq(0) || details.kindKey === 'chungtughiso' || (cost.gt(invoiceGoods) && costLines.length > 1) ? 'warning' : 'error'
+    let entered = 'hạch toán là ' + money(cost) + '.'
+    if (cost.eq(0)) entered = 'hạch toán chưa có dòng tiền hàng.'
+    else if (cost.lt(invoiceGoods)) entered = 'hạch toán mới có ' + money(cost) + '.'
+    else if (costLines.length === 1) entered += ' Nếu có khoản không có hóa đơn, tách thành dòng riêng.'
+    add(severity, 'invoice_goods_mismatch', costLines.length ? 'entries' : 'invoiceIn', costLines[0] || lines[0],
+      costLines.length ? 'amount' : 'tienHang', invoiceGoods, cost, 'Tiền hàng trên hóa đơn là ' + money(invoiceGoods) + ', ' + entered)
   }
-  let booked = Big(0)
-  for (const row of entries) {
-    const v = lineAmount(row, scale)
-    if (v === null) return null
-    booked = booked.plus(v)
-  }
-  const gap = booked.minus(expected)
-  return gap.eq(0) ? '' : moneyText(gap.toFixed())
+  return found
+}
+
+export const isInvoiceIssue = issue => /^invoice_(goods|tax)_/.test(issue.code)
+
+// A server finding in the words of the screen: tab, line and column, then its sentence.
+export function issueText(issue) {
+  const [tab, fields] = sections[issue.tab] || ['Đầu phiếu', []]
+  const column = fields.find(f => f[0] === issue.field)
+  return [tab, issue.row && 'dòng ' + issue.row, column && column[1]].filter(Boolean).join(', ') + ': ' + issue.message
 }
 
 export function serializeTaxRate(raw) {
