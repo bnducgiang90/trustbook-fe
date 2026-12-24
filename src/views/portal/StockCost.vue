@@ -354,6 +354,7 @@ export default {
     money(v) { return displayValue('amount', v) },
     qty(v) { return displayValue('quantity', v) },
     rowStatusLabel(row) {
+      if (row.status === null && row.costStatus === null) return 'Chưa tính được'
       return costStatusLabel(row.status || row.costStatus || 'official', Boolean(row.provisional))
     },
     formatTime(iso) {

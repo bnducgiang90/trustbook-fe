@@ -123,6 +123,15 @@ describe('C3 StockCost preview, pagination, blockers, 15m expiry, apply & stale 
     expect(parseCostError({ response: { status: 409, data: { code: 'cost_recalc_required' }}}).isCostCloseBlocker).toBe(true)
     expect(parseCostError({ response: { status: 409, data: { code: 'cost_run_failed' }}}).isCostCloseBlocker).toBe(true)
   })
+
+  test.each([
+    [{ status: null, costStatus: null }, 'Chưa tính được'],
+    [{ status: 'official', costStatus: null }, 'Chính thức'],
+    [{ status: null, costStatus: 'provisional' }, 'Giá tạm'],
+    [{ provisional: true }, 'Giá tạm']
+  ])('hiển thị trạng thái giá vốn %j là %s', (row, label) => {
+    expect(StockCost.methods.rowStatusLabel(row)).toBe(label)
+  })
 })
 
 describe('C3 TAB StockOut reference cost & NXT provisional notice', () => {
