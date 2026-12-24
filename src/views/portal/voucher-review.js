@@ -81,17 +81,37 @@ function lineNotes(line, tab, shown, entries) {
   return notes
 }
 
-function ledgerLines(body) {
+function postedVnd(line, rate, taxRows) {
+  const amount = text(line.amount)
+  if (!rate || !PLAIN.test(amount)) return ''
+  let value = Big(amount)
+  for (const row of taxRows) {
+    const extra = text(row.thueKhongKhauTru)
+    if (!extra) continue
+    if (!PLAIN.test(extra)) return ''
+    value = value.plus(extra)
+  }
+  // post_voucher adds linked non-deductible tax before rounding each ledger line.
+  return value.times(rate).round(0, Big.roundHalfUp).toFixed()
+}
+
+function ledgerLines(body, rate) {
   const lines = body.entries || []
-  return lines.map(line => {
+  const hasTax = rate && (body.invoiceIn || []).some(row => row && String(row.khongKhauTru) === 'true')
+  let baseTotal = rate && lines.length ? Big(0) : null
+  const entries = lines.map((line, index) => {
     const memo = text(line.memo) || text(line.dienGiai)
     const shown = ['debit', 'chiTietNo', 'credit', 'chiTietCo', 'amount', 'memo']
     if (text(line.dienGiai) === memo) shown.push('dienGiai')
+    const taxRows = hasTax ? [line, ...(body.stockIn || []).filter(row => row && text(row.dongHachToan) === String(index + 1))] : []
+    const baseAmount = postedVnd(line, rate, taxRows)
+    if (baseTotal) baseTotal = baseAmount ? baseTotal.plus(baseAmount) : null
     return {
       debit: text(line.debit), chiTietNo: text(line.chiTietNo), credit: text(line.credit), chiTietCo: text(line.chiTietCo),
-      amount: number(line.amount), memo, notes: lineNotes(line, 'entries', shown, lines)
+      amount: number(line.amount), baseAmount: moneyText(baseAmount), memo, notes: lineNotes(line, 'entries', shown, lines)
     }
   })
+  return { entries, baseTotal: baseTotal ? moneyText(baseTotal.toFixed()) : '' }
 }
 
 function detailTable(tab, body) {
@@ -170,10 +190,13 @@ function headerInfo(body, names) {
 
 export function reviewView(body, names = () => '') {
   const data = body || {}
+  const currency = text(data.currency).toUpperCase() || 'VND'
+  const rate = text(data.rate)
+  const ledger = ledgerLines(data, currency !== 'VND' && PLAIN.test(rate) && Big(rate).gt(0) ? rate : '')
   return {
     info: headerInfo(data, names),
-    currency: text(data.currency).toUpperCase() || 'VND',
-    entries: ledgerLines(data),
+    currency,
+    ...ledger,
     total: voucherTotal(data.entries),
     tables: TABS.map(tab => detailTable(tab, data)).filter(Boolean)
   }
