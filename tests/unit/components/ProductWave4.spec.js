@@ -164,18 +164,18 @@ describe('Khoảng ngày dễ đọc', () => {
 describe('Mở sổ trước, đối chiếu sau', () => {
   const { mstCheckDigit } = require('@/views/commerce/service/CheckoutForm.vue')
   test('số kiểm tra MST giống phía máy chủ', () => {
-    expect(mstCheckDigit('5701750144')).toBe(true)
-    expect(mstCheckDigit('5701750144-001')).toBe(true)
-    expect(mstCheckDigit('5701750145')).toBe(false)
+    expect(mstCheckDigit('9900000009')).toBe(true)
+    expect(mstCheckDigit('9900000009-001')).toBe(true)
+    expect(mstCheckDigit('9900000001')).toBe(false)
     expect(mstCheckDigit('12345')).toBe(false)
   })
 
   test('gõ nhầm MST thì có cảnh báo nhưng vẫn đặt được hàng', async() => {
     const wrapper = mount(CheckoutForm, { propsData: { offers, initialPlan: 'Basic', signup: true }, stubs: { 'router-link': true, 'order-summary': slot }})
-    wrapper.vm.unitMst = '5701750145'
+    wrapper.vm.unitMst = '9900000001'
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="mst-warning"]').text()).toMatch('không khớp số kiểm tra')
-    wrapper.vm.unitMst = '5701750144'
+    wrapper.vm.unitMst = '9900000009'
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="mst-warning"]').exists()).toBe(false)
   })

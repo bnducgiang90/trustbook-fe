@@ -13,11 +13,11 @@ describe('overflow titles', () => {
 
   it('gives a cut-off field its full value and keeps the field hint', () => {
     const input = sized(document.createElement('input'), 400, 120)
-    input.value = 'Bộ Chỉ Huy Quân Sự Tỉnh Hà Nam'
+    input.value = 'Trung Tâm Dịch Vụ Kiểm Thử Mẫu'
     input.title = 'F2 để tra cứu'
     document.body.appendChild(input)
     refreshTitle(input)
-    expect(input.title).toBe('Bộ Chỉ Huy Quân Sự Tỉnh Hà Nam\nF2 để tra cứu')
+    expect(input.title).toBe('Trung Tâm Dịch Vụ Kiểm Thử Mẫu\nF2 để tra cứu')
     // Value shortened so it fits: the hint comes back alone.
     sized(input, 120, 120)
     input.value = 'Ngắn'

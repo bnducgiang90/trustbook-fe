@@ -69,6 +69,42 @@ beforeEach(() => {
   readWork.mockResolvedValue([])
   global.crypto = { randomUUID: () => 'id' }
 })
+
+test.each([
+  ['1250000000', '1.250.000.000'],
+  ['-1250000000.25', '-1.250.000.000,25'],
+  ['-1.234,50', '-1.234,5']
+])('hiển thị %s thành %s ngoài lúc nhập và giữ nguyên dữ liệu lưu', async(raw, formatted) => {
+  const wrapper = await mount()
+  const vm = wrapper.vm
+  await vm.prepare()
+  const amount = () => wrapper.findAll('tbody tr').wrappers.find(row => row.find('td').text() === '01').find('input')
+  amount().setValue(raw)
+  await flush()
+
+  const payloads = []
+  for (let i = 0; i < 2; i++) {
+    saveWork.mockImplementationOnce(async(category, sheet) => {
+      expect(category).toBe('reports')
+      payloads.push(JSON.parse(JSON.stringify(sheet.details)))
+      return sheet
+    })
+  }
+  await vm.save()
+  const beforeFocus = amount().element.value
+  amount().trigger('focus')
+  await flush()
+  expect(amount().element.value).toBe(raw)
+  amount().trigger('blur')
+  await flush()
+  const afterBlur = amount().element.value
+  expect(vm.dirty).toBe(false)
+  await vm.save()
+  expect(payloads[0].lines.find(row => row.code === '01').value).toBe(raw)
+  expect(payloads[1]).toEqual(payloads[0])
+  expect([beforeFocus, afterBlur]).toEqual([formatted, formatted])
+  wrapper.destroy()
+})
 test('4 bộ lọc, ở lại, lưu lỗi, quay về, đổi đơn vị, bỏ sửa', async() => {
   const w = await mount()
   const vm = w.vm
@@ -88,7 +124,7 @@ test('4 bộ lọc, ở lại, lưu lỗi, quay về, đổi đơn vị, bỏ s�
     const old = controls.at(i).element.value
     change(i)
     await flush()
-    expect(w.find('tbody input:not([disabled]):not([readonly])').element.value).toBe('987654')
+    expect(w.find('tbody input:not([disabled]):not([readonly])').element.value).toBe('987.654')
     await click('Ở lại')
     expect(controls.at(i).element.value).toBe(old)
   }
