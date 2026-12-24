@@ -15,7 +15,7 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
 const entries = [{ debit: '152', credit: '331', amount: '10000000', memo: 'Nhập kho' }, { debit: '1331', credit: '331', amount: '1000000' }]
 const row = (id, state, extra = {}, body = {}) => ({
-  id, state, day: '2025-11-20', title: 'Phiếu ' + id, version: 1, may_review: true,
+  id, state, day: '2025-11-20', title: 'Phiếu ' + id, version: 1, may_review: true, submitted_by_name: 'Kế toán mẫu',
   body: JSON.stringify({ kindKey: 'phieunhapvattucongcu', entries, ...body }),
   history: JSON.stringify([{ action: 'submit', actor: 'ketoan', at: '2025-11-20T02:15:00Z' }]), ...extra
 })
@@ -98,7 +98,7 @@ test('chi tiết: thông tin có nhãn, dòng Cộng, các phần của phiếu,
     supportsAllocations: true
   })], { id: 'a' })
   expect(facts()).toEqual(['Loại chứng từ: Phiếu nhập vật tư - công cụ', 'Ngày chứng từ: 20/11/2025', 'Số chứng từ: Cấp khi duyệt',
-    'STT ghi sổ: Cấp khi ghi sổ', 'Đối tác: Công ty Minh An', 'Thanh toán: Chuyển khoản', 'Người gửi: ketoan'])
+    'STT ghi sổ: Cấp khi ghi sổ', 'Đối tác: Công ty Minh An', 'Thanh toán: Chuyển khoản', 'Người gửi: Kế toán mẫu'])
   expect(wrapper.find('[data-testid="review-total"]').text()).toBe('11.000.000')
   expect(wrapper.findAll('h3').wrappers.map(h => h.text())).toEqual(['Hạch toán', 'Hóa đơn mua vào', 'Nhập vật tư', 'Lịch sử'])
   expect(wrapper.find('[data-tab="stockIn"]').text()).toContain('VT01 Vật tư A')
@@ -110,6 +110,24 @@ test('người duyệt thấy câu nhắc CT03 trong lịch sử của phiếu',
   const history = JSON.stringify([{ action: 'submit', actor: 'ketoan', at: '2025-11-20T02:15:00Z', warnings: [{ message: 'Tiền hàng trên hóa đơn là 1.000.000, hạch toán là 1.050.000.' }] }])
   await open([row('a', 'pending', { history })], { id: 'a' })
   expect(wrapper.find('.review-warnings').text()).toBe('Tiền hàng trên hóa đơn là 1.000.000, hạch toán là 1.050.000.')
+})
+
+test('Người gửi và Lịch sử dùng tên hiển thị, thay mã bị thiếu tên bằng Không rõ', async() => {
+  const id = '00000000-0000-4444-8888-000000000001'
+  const at = '2025-11-20T03:15:00Z'
+  const history = JSON.stringify([
+    { action: 'submit', actor: id, actorName: 'Người Lập', at },
+    { action: 'approve', actor: id, actorName: null, at },
+    { action: 'reopen', actor: id, actorName: 'Người Ghi', reopenedBy: id, reopenedByName: 'Người Mở Lại', priorVersion: 2, priorApprovedBy: id, at }
+  ])
+  await open([row('a', 'pending', { history, submitted_by_name: null })], { id: 'a' })
+  expect(facts()).toContain('Người gửi: Không rõ')
+  const events = wrapper.findAll('.review-detail > ol > li').wrappers.map(item => item.text())
+  expect(events[0]).toContain('Người Lập')
+  expect(events[1]).toContain('Không rõ')
+  expect(events[2]).toContain('Người Mở Lại')
+  expect(events[2]).not.toContain('Người Ghi')
+  expect(wrapper.text()).not.toContain(id)
 })
 
 test.each([
