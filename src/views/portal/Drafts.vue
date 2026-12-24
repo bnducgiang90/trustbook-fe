@@ -2738,6 +2738,23 @@ export default {
 .mobile-lines {
   display: none;
 }
+@media (min-width: 681px) {
+  .voucher { padding-top: 20px; }
+  .voucher .tb-heading { margin-bottom: 16px; }
+  .voucher-heading-text { gap: 4px; }
+  .voucher .entry-panel .tb-form { gap: 8px 14px; padding-block: 10px; }
+  .voucher .entry-panel .tb-form label { gap: 4px; }
+  .voucher .identity { margin-block: 4px 8px; }
+  .voucher .transaction-info summary { padding-block: 8px; }
+  .voucher .transaction-info .tb-form { padding-block: 2px 10px; }
+  .voucher .check-field { margin-top: 24px; }
+  .voucher .section-tabs { margin-top: 10px; }
+  .voucher .grid-head { padding-top: 10px; }
+  .voucher .keys { padding-block: 4px; }
+  .voucher .grid-scroll .tb-grid :is(th, td) { padding-block: 5px; }
+  .voucher .grid-scroll .tb-grid input:not([type='checkbox']) { min-height: 34px; padding-block: 5px; }
+  .voucher .save-bar { padding-block: 8px; }
+}
 @media (max-width: 680px) {
   .mobile-lines {
     display: block;
