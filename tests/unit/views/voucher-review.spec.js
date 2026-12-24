@@ -84,6 +84,15 @@ test('ngoại tệ hiện tiền tệ, tỷ giá và tổng theo nguyên tệ; t
   expect(result.total).toBe('10,75')
 })
 
+test('phân bổ ngoại tệ: người duyệt thấy tiền quy đổi VND của từng phần', () => {
+  const result = view({
+    currency: 'USD', rate: '25000',
+    entries: [{ lineId: 'e1', debit: '152', credit: '331', amount: '10.5' }],
+    stockIn: [{ maVatTu: 'VT01', allocations: [{ entryId: 'e1', role: 'fee', amount: '10.5', baseAmount: '262500' }] }]
+  })
+  expect(rows(result, 'stockIn')[0]['thêm']).toEqual(['Phân bổ Phí phân bổ 10,5 vào dòng hạch toán 1, quy đổi 262.500 VND'])
+})
+
 test('tổng hạch toán: không cộng được thì để trống', () => {
   expect(voucherTotal([{ amount: '1' }, { amount: 2 }])).toBe('3')
   expect(voucherTotal([{ amount: '' }, { amount: '1.5' }])).toBe('1,5')

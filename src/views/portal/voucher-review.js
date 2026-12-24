@@ -66,7 +66,8 @@ function lineNotes(line, tab, shown, entries) {
     const at = entries.findIndex(e => part.entryId && (e.lineId === part.entryId || e.key === part.entryId))
     notes.push(['Phân bổ ' + (role ? role.label : text(part.role)), number(part.amount),
       'vào dòng hạch toán ' + (at < 0 ? 'không còn trên phiếu' : at + 1)].filter(Boolean).join(' ') +
-      (filled(part.account) ? ', TK ' + text(part.account) : '') + (filled(part.subjectId) ? ', chi tiết ' + text(part.subjectId) : ''))
+      (filled(part.account) ? ', TK ' + text(part.account) : '') + (filled(part.subjectId) ? ', chi tiết ' + text(part.subjectId) : '') +
+      (filled(part.baseAmount) ? ', quy đổi ' + number(part.baseAmount) + ' VND' : ''))
   }
   for (const [key, value] of Object.entries(line)) {
     if (shown.includes(key) || WORKING.includes(key) || !filled(value)) continue
