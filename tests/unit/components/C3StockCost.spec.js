@@ -17,7 +17,7 @@ jest.mock('@/views/portal/work', () => ({
   removeWork: jest.fn()
 }))
 jest.mock('@/views/portal/voucher-session', () => ({
-  voucherContext: jest.fn(),
+  voucherContext: jest.fn(() => ({ year: '2026' })),
   registerWorkGuard: jest.fn(),
   releaseWorkGuard: jest.fn()
 }))
@@ -28,6 +28,17 @@ describe('C3 StockCost preview, pagination, blockers, 15m expiry, apply & stale 
   beforeEach(() => {
     jest.clearAllMocks()
     global.crypto = { randomUUID: () => 'cost-req-1' }
+  })
+
+  test.each([
+    ['2026', '2026-03-01', '2026-03-15'],
+    ['2025', '2025-12-01', '2025-12-31'],
+    ['2027', '2027-01-01', '2027-01-31']
+  ])('năm làm việc %s: Từ ngày %s, Đến ngày %s', (year, from, to) => {
+    voucherContext.mockReturnValueOnce({ year })
+    const wrapper = shallowMount(StockCost, { stubs: ['router-link'], mocks: { $route: { query: {}}}})
+    expect(wrapper.vm.filters).toMatchObject({ from, to })
+    wrapper.destroy()
   })
 
   test('preview -> display affectedScopes, provisional rows, blockers block apply; clean run applies with requestId/version/sourceVersion', async() => {
