@@ -22,6 +22,12 @@ const GOODS = 'invoice_goods_mismatch'
 const MISSING = 'invoice_goods_missing'
 const noTaxLine = figure => 'Hóa đơn có thuế ' + figure + ' nhưng chưa có dòng Nợ 133. Thêm dòng thuế hoặc đánh dấu Không khấu trừ.'
 const noGoodsLine = figure => 'Tiền hàng trên hóa đơn là ' + figure + ', hạch toán chưa có dòng tiền hàng.'
+// Posting adds non-deductible tax to the cost by itself: booking it as well must not be advised as "its own line".
+const blockedBill = invoice(1000000, 100000, { khongKhauTru: true })
+const blockedTwice = 'Thuế không khấu trừ 100.000 được tự cộng khi ghi sổ. Hạch toán chỉ nhập tiền hàng 1.000.000, bỏ phần thuế.'
+// The goods amount of an import invoice or declaration may already include the import duty (Có 3333).
+const imported = duty => [entry('156', '331', 1000000), entry('156', duty, 200000), entry('1331', '33312', 120000)]
+const short = figure => 'Tiền hàng trên hóa đơn là ' + figure + ', hạch toán mới có 1.000.000.'
 
 export const cases = [
   ['1: no tax line', PN, [entry('156', '331', 1000000)], [bill],
@@ -82,6 +88,20 @@ export const cases = [
   ['an explicit zero goods amount is a value', PC, [entry('1331', '1111', 100000)], [invoice(0, 100000)], []],
   ['a line without any money is not checked', PC, [entry('6422', '1111', 5)], [{ soHoaDon: '4' }], []],
   // A number the server cannot read is refused there as invalid_number; the screen reports the cell itself.
+  ['non-deductible tax booked in one line', PC, [entry('6422', '1111', 1100000, { thueKhongKhauTru: '100000' })], [blockedBill],
+    [error(GOODS, 'entries', 1, 'amount', '1000000', '1100000', blockedTwice)]],
+  ['non-deductible tax booked in its own line', PC,
+    [entry('6422', '1111', 1000000, { thueKhongKhauTru: '100000' }), entry('6422', '1111', 100000)], [blockedBill],
+    [warning(GOODS, 'entries', 1, 'amount', '1000000', '1100000', blockedTwice)]],
+  ['non-deductible tax, any other excess keeps the usual sentence', PC, [entry('6422', '1111', 1150000)], [blockedBill],
+    [error(GOODS, 'entries', 1, 'amount', '1000000', '1150000',
+      'Tiền hàng trên hóa đơn là 1.000.000, hạch toán là 1.150.000. Nếu có khoản không có hóa đơn, tách thành dòng riêng.')]],
+  ['import goods amount including the duty', PN, imported('3333'), [invoice(1200000, 120000)], []],
+  ['import goods amount without the duty', PN, imported('3333'), [invoice(1000000, 120000)], []],
+  ['import goods amount matching neither', PN, imported('3333'), [invoice(1100000, 120000)],
+    [error(GOODS, 'entries', 1, 'amount', '1100000', '1000000', short('1.100.000'))]],
+  ['another tax credited is not import duty', PN, imported('3332'), [invoice(1200000, 120000)],
+    [error(GOODS, 'entries', 1, 'amount', '1200000', '1000000', short('1.200.000'))]],
   ['unreadable tax', PC, [entry('6422', '1111', 100)], [invoice(100, 10, { tienThue: 'abc' })], []],
   ['unreadable reduction', PC, [entry('6422', '1111', 100)], [invoice(100, 10, { giamTru: '1.100.000' })], []],
   ['unreadable entry amount', PC, [entry('6422', '1111', '1.100.000')], [invoice(100, 10)], []],

@@ -222,11 +222,13 @@ export function invoiceCheck(details) {
   for (const l of missing) add('error', 'invoice_goods_missing', 'invoiceIn', l, 'tienHang', null, null, 'Nhập tiền hàng trên hóa đơn')
 
   const invoiceTax = sum(lines.filter(l => !l.blocked && l.tax).map(l => l.tax)).round(places, Big.roundHalfUp)
+  const blockedTax = sum(lines.filter(l => l.blocked && l.tax).map(l => l.tax)).round(places, Big.roundHalfUp)
   const invoiceGoods = sum(lines.filter(l => l.goods).map(l => l.goods.minus(l.discount))).round(places, Big.roundHalfUp)
   const negative = lines.some(l => (l.tax && l.tax.lt(0)) || (l.total && l.total.lt(0)) || (l.goods && l.goods.minus(l.discount).lt(0)))
 
   // 133 against 3331 is the month-end offset; 133 debit against 3331 is import VAT. Lines that pay a debt, pay tax
   // or wages, or move value between the unit's own accounts are not purchase cost.
+  // A credit to 3333 is import duty, which the goods amount of an import invoice may already include.
   const booked = entries.map((l, i) => {
     const debit = trimmed(l.debit)
     const credit = trimmed(l.credit)
@@ -238,6 +240,7 @@ export function invoiceCheck(details) {
       taxCredit: credit.startsWith('133') && !debit.startsWith('3331'),
       importTax: debit.startsWith('133') && credit.startsWith('3331'),
       cost: !/^(11|133|331|333|334|341)/.test(debit) && !/^(15|21|24|333)/.test(credit),
+      duty: credit.startsWith('3333'),
       pays: debit.startsWith('331')
     }
   })
@@ -245,6 +248,7 @@ export function invoiceCheck(details) {
   const tax = total(l => l.taxDebit).minus(total(l => l.taxCredit)).round(places, Big.roundHalfUp)
   const importTax = total(l => l.importTax).round(places, Big.roundHalfUp)
   const cost = total(l => l.cost).round(places, Big.roundHalfUp)
+  const duty = total(l => l.duty).round(places, Big.roundHalfUp)
   const costLines = booked.filter(l => l.cost)
   const taxLine = booked.find(l => l.taxDebit || l.taxCredit || l.importTax)
 
@@ -258,15 +262,19 @@ export function invoiceCheck(details) {
       taxLine || lines.find(l => !l.blocked && carries(l.tax)) || lines[0], taxLine ? 'amount' : 'tienThue', invoiceTax, tax, message)
   }
 
-  if (!negative && !missing.length && invoiceGoods.gt(0) && !cost.eq(invoiceGoods)) {
+  if (!negative && !missing.length && invoiceGoods.gt(0) && !cost.eq(invoiceGoods) && !cost.plus(duty).eq(invoiceGoods)) {
     // A journal voucher books goods that came before the invoice, price differences and accruals.
     const severity = cost.eq(0) || details.kindKey === 'chungtughiso' || (cost.gt(invoiceGoods) && costLines.length > 1) ? 'warning' : 'error'
     let entered = 'hạch toán là ' + money(cost) + '.'
     if (cost.eq(0)) entered = 'hạch toán chưa có dòng tiền hàng.'
     else if (cost.lt(invoiceGoods)) entered = 'hạch toán mới có ' + money(cost) + '.'
     else if (costLines.length === 1) entered += ' Nếu có khoản không có hóa đơn, tách thành dòng riêng.'
+    // Posting adds the non-deductible tax to the cost by itself, so booking it too counts it twice.
+    const message = blockedTax.gt(0) && cost.minus(invoiceGoods).eq(blockedTax)
+      ? 'Thuế không khấu trừ ' + money(blockedTax) + ' được tự cộng khi ghi sổ. Hạch toán chỉ nhập tiền hàng ' + money(invoiceGoods) + ', bỏ phần thuế.'
+      : 'Tiền hàng trên hóa đơn là ' + money(invoiceGoods) + ', ' + entered
     add(severity, 'invoice_goods_mismatch', costLines.length ? 'entries' : 'invoiceIn', costLines[0] || lines[0],
-      costLines.length ? 'amount' : 'tienHang', invoiceGoods, cost, 'Tiền hàng trên hóa đơn là ' + money(invoiceGoods) + ', ' + entered)
+      costLines.length ? 'amount' : 'tienHang', invoiceGoods, cost, message)
   }
   return found
 }
