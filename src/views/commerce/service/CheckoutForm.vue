@@ -245,12 +245,12 @@ legend { padding: 0 6px; font-weight: 700; font-size: 16px; }
 .svc-dl dd { margin: 0; }
 .svc-terms { box-sizing: border-box; width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border: 0; padding: clamp(20px, 5vw, 80px); }
 .svc-terms__text { white-space: pre-line; }
-.svc-btn { display: inline-flex; align-items: center; justify-content: center; align-self: start; min-height: var(--tb-control-height); padding: 9px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; line-height: 20px; cursor: pointer; }
+.svc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tb-control-height); padding: 9px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; line-height: 20px; cursor: pointer; }
 .svc-btn:hover:not(:disabled) { background: var(--tb-action-hover); }
 .svc-btn:disabled { opacity: .55; cursor: default; }
 .svc-btn--ghost { background: var(--tb-surface); color: var(--tb-link); border-color: #A9B1C2; }
 .svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-link); border-color: var(--tb-brand); }
-.svc-btn--wide { width: 100%; }
+.svc-btn--wide { align-self: start; width: 100%; }
 .svc-checkout__side { position: sticky; top: 16px; }
 @media (max-width: 860px) {
   .svc-checkout { grid-template-columns: 1fr; }
