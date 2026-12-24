@@ -112,6 +112,32 @@ test('người duyệt thấy câu nhắc CT03 trong lịch sử của phiếu',
   expect(wrapper.find('.review-warnings').text()).toBe('Tiền hàng trên hóa đơn là 1.000.000, hạch toán là 1.050.000.')
 })
 
+test.each([
+  ['USD', '25345', ['3.054.073', '305.407', '3.359.480']],
+  ['USD', undefined, ['', '', '']],
+  ['VND', '25345', null]
+])('bảng Hạch toán của phiếu %s với tỷ giá %s', async(currency, rate, converted) => {
+  await open([row('a', 'pending', {}, {
+    currency, rate,
+    entries: [
+      { debit: '152', credit: '331', amount: '120.5' },
+      { debit: '1331', credit: '331', amount: '12.05' }
+    ]
+  })], { id: 'a' })
+  const table = wrapper.find('.review-ledger')
+  const headers = table.findAll('thead th').wrappers.map(th => th.text())
+  const column = headers.indexOf('Quy đổi (VND)')
+  if (!converted) {
+    expect(column).toBe(-1)
+    expect(table.find('tbody tr').findAll('td')).toHaveLength(4)
+    return
+  }
+  expect(column).toBe(3)
+  expect(table.findAll('tbody tr').wrappers.map(tr => tr.findAll('td').at(column).text()))
+    .toEqual(converted.slice(0, 2))
+  expect(table.findAll('tfoot td').at(column - 1).text()).toBe(converted[2])
+})
+
 test('phiếu đã ghi sổ có hóa đơn bán ra: bảng khi gửi duyệt ghi rõ, bảng điền hóa đơn giữ nguyên', async() => {
   const line = { line: 1, status: 'pending', tienHang: '500', tienThue: '50', soHoaDon: '' }
   await open([row('a', 'posted', { header_id: 'TBV1', mine: true, invoice_lines: [line] }, { invoiceOut: [{ tienHang: '500', tienThue: '50' }] })], { id: 'a' })
