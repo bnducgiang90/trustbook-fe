@@ -463,5 +463,5 @@ export default {
 .review-reason { display: grid; gap: 4px; flex: 1 1 240px; font-size: 13px; color: var(--tb-muted); }
 .review-reason input { min-width: 0; padding: 8px 10px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); background: var(--tb-surface); color: var(--tb-ink); }
 .review-invoice-form h4, .review-invoice-form > p { flex-basis: 100%; margin: 0; }
-.review-warnings { list-style: none; margin: 8px 0 0; }
+.review-warnings { list-style: none; margin: 8px 20px 0; padding: 10px 14px; border: 1px solid var(--tb-seal-text); border-radius: var(--tb-radius); }
 </style>
