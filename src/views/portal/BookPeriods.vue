@@ -102,7 +102,7 @@ export default {
 
 <style scoped>
 .tb-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.bp-year select { margin-left: 8px; min-height: 36px; }
+.bp-year { display: grid; gap: 6px; }
 .bp-act { text-align: right; }
 .bp-log { margin: 0; padding: 8px 20px 14px; list-style: none; }
 .bp-log li { padding: 6px 0; border-bottom: 1px solid var(--tb-line); }

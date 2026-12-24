@@ -185,7 +185,7 @@
           </dl>
         </details>
         <div class="mobile-lines">
-          <button type="button" @click="$refs.date.focus()">Trở về đầu phiếu</button>
+          <button type="button" class="tb-secondary" @click="$refs.date.focus()">Trở về đầu phiếu</button>
           <label>Dòng đang sửa
             <select v-model.number="mobileIndex">
               <option v-for="(row, i) in lines" :key="row.key" :value="i">Dòng {{ i + 1 }}</option>

@@ -180,7 +180,7 @@
     padding: 6px 0;
     font-weight: 650;
   }
-  :is(.actions, .return-box) > .back { min-height: var(--tb-control-height); }
+  .back { min-height: var(--tb-control-height); }
   .source:hover,
   .back:hover {
     text-decoration: underline;

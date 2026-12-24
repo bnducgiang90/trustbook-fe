@@ -19,8 +19,8 @@
     </el-dialog>
     <section v-if="mismatches.length" class="tb-panel" role="alert">
       <h3>Bản đã lưu có chênh lệch công thức</h3>
-      <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>Giá trị đã lưu</th><th>Kết quả tính lại</th></tr></thead>
-        <tbody><tr v-for="row in mismatches" :key="row.code"><td>{{ row.code }}</td><td>{{ row.label }}</td><td>{{ row.value }}</td><td>{{ row.expected }}</td></tr></tbody>
+      <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th class="numeric">Giá trị đã lưu</th><th class="numeric">Kết quả tính lại</th></tr></thead>
+        <tbody><tr v-for="row in mismatches" :key="row.code"><td class="tb-nowrap">{{ row.code }}</td><td>{{ row.label }}</td><td class="numeric">{{ row.value }}</td><td class="numeric">{{ row.expected }}</td></tr></tbody>
       </table>
       <button class="tb-primary" :disabled="busy" @click="recalculate">Áp dụng kết quả tính lại</button>
     </section>

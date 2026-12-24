@@ -275,14 +275,13 @@ export default {
 .ob-head .tb-help { margin: 4px 0 0; }
 .ob-status { display: grid; text-align: right; gap: 2px; }
 .ob-status span { color: var(--tb-muted); font-size: 13.5px; }
-.ob-actions { display: inline-flex; gap: 8px; }
+.ob-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .ob-issues { margin: 0; padding: 4px 20px 14px 38px; line-height: 1.6; }
 .ob-issues li { color: var(--tb-ink); }
 .ob-ok { margin: 0; padding: 4px 20px 14px; color: var(--tb-ok); font-weight: 600; }
 .ob-pad { padding: 0 20px 12px; margin: 0; }
-.ob-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 20px; }
-.ob-find { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.ob-find input { min-height: 36px; padding: 4px 10px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); }
+.ob-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 20px; }
+.ob-find { display: grid; gap: 6px; margin-left: auto; min-width: 0; }
 .ob-table-wrap { overflow-x: auto; }
 .ob-table td, .ob-table th { white-space: nowrap; }
 .ob-input { width: 150px; min-height: 32px; padding: 2px 8px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); text-align: right; font: inherit; font-variant-numeric: tabular-nums; }

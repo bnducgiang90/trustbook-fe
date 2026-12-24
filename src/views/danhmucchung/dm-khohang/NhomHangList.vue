@@ -222,7 +222,7 @@
             :model="vatTuDrawer.formData"
             :rules="vatTuDrawer.rules"
             label-width="140px"
-            label-position="left"
+            label-position="top"
           >
             <el-row :gutter="20">
               <el-col :span="12">
@@ -410,7 +410,7 @@
             :model="taiSanDrawer.formData"
             :rules="taiSanDrawer.rules"
             label-width="140px"
-            label-position="left"
+            label-position="top"
           >
             <el-row :gutter="20">
               <el-col :span="12">
@@ -1562,7 +1562,7 @@ export default {
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .toolbar .search-input { flex: 1 1 320px; max-width: 520px; }
 .toolbar-add {
-  display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-height: 36px; padding: 8px 14px;
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-height: var(--tb-control-height); padding: 8px 14px;
   border: 1px solid var(--tb-action); border-radius: 7px; background: var(--tb-action); color: #fff;
   font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }

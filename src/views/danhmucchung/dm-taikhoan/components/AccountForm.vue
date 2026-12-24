@@ -11,7 +11,7 @@
       :model="formData"
       :rules="rules"
       label-width="220px"
-      label-position="left"
+      label-position="top"
     >
       <el-row :gutter="20">
         <el-col :span="12">

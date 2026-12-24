@@ -308,7 +308,7 @@
             :model="subAccountDrawer.formData"
             :rules="subAccountDrawer.rules"
             label-width="150px"
-            label-position="left"
+            label-position="top"
           >
             <el-row :gutter="20">
               <el-col :span="12">

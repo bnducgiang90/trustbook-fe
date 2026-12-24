@@ -10,13 +10,13 @@
       <div class="tb-filters"><label class="review-search">Tìm chứng từ<input v-model="search" type="search" maxlength="180" placeholder="Diễn giải hoặc số chứng từ"></label></div>
       <div class="review-scroll">
         <table class="tb-grid review-list">
-          <thead><tr><th>Ngày</th><th>Chứng từ</th><th>Số chứng từ</th><th>STT ghi sổ</th><th class="numeric">Số tiền</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th>Ngày</th><th>Chứng từ</th><th>Số chứng từ</th><th class="numeric">STT ghi sổ</th><th class="numeric">Số tiền</th><th>Trạng thái</th></tr></thead>
           <tbody>
             <tr v-for="row in visibleRows" :key="row.id" :class="{ 'is-open': row.id === selected }" @click="open(row)">
               <td class="review-nowrap">{{ shortDate(row.day) }}</td>
               <td class="review-name"><button type="button" class="tb-link" :aria-current="row.id === selected ? 'true' : null">{{ row.title }}</button></td>
-              <td>{{ row.voucher_number || 'Chưa cấp' }}</td>
-              <td>{{ row.stt_gs != null ? row.stt_gs : 'Chưa cấp' }}</td>
+              <td class="tb-nowrap">{{ row.voucher_number || 'Chưa cấp' }}</td>
+              <td class="numeric">{{ row.stt_gs != null ? row.stt_gs : 'Chưa cấp' }}</td>
               <td class="numeric">{{ row.total || '-' }}<template v-if="row.total && row.currency !== 'VND'"> {{ row.currency }}</template></td>
               <td class="review-nowrap"><status-text :text="labels[row.state]" /><status-text v-if="awaitingInvoice(row)" tag="small" class="review-line" text="Chờ phát hành" /></td>
             </tr>

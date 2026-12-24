@@ -1,4 +1,4 @@
-:root, .login-container {
+:root {
   // Palette "Mực xanh, dấu son" (TrustBook_Nhan_dien_thuong_hieu.md, section 6). Same values as the public site.
   --tb-brand: #1B2E6E;
   --tb-brand-ink: #13235A;
@@ -108,6 +108,9 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     }
   }
   .el-date-editor, .el-select, .el-input-number { max-width: 100%; }
+  .el-form--label-top .el-form-item__label { display: block; padding-bottom: 6px; line-height: 20px; }
+  .el-form--label-top .el-form-item__content > :is(.el-select, .el-date-editor, .el-input-number) { width: 100%; }
+  .el-form--label-top .el-form-item__error { position: static; overflow-wrap: anywhere; }
   .el-button:not(:where(.el-button--text, .el-table *, td *, th *, .el-picker-panel *, .el-pagination *)) {
     min-height: var(--tb-control-height);
     padding-block: 10px;
@@ -231,12 +234,13 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
   .tb-grid :is(th, td):not(:last-child) { border-inline-end: 1px solid var(--tb-line); }
   .app-main .el-table .is-right, .tb-grid .numeric { font-variant-numeric: tabular-nums; }
   .tb-grid .numeric, .tb-grid .numeric input, .tb-money-input input { text-align: right; }
+  .tb-grid td.numeric, .tb-nowrap { white-space: nowrap; }
   .custom-table td:focus-within, .grid-scroll td:focus-within { box-shadow: inset 0 0 0 2px var(--tb-focus); }
   @media (max-width: 680px) {
     .grid-scroll .tb-grid :is(th, td):not(:last-child) { border-inline-end: 0; }
   }
   .tb-secondary, .tb-page .tb-primary, .tb-dialog .tb-primary, .tb-actions > .tb-link,
-  .tb-filters > .tb-link, :is(.tb-actions, .tb-filters, .tb-form) > button:not([class]) {
+  .tb-filters > .tb-link, :is(.tb-actions, .tb-filters, .tb-form, .tb-notice, .tb-heading) > button:not([class]) {
     box-sizing: border-box;
     display: inline-flex;
     justify-content: center;
@@ -339,6 +343,7 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     outline-offset: 1px;
   }
   .el-dialog { max-width: calc(100% - 24px); }
+  .el-drawer { max-width: 100%; }
   .app-main .el-table, .el-dialog .el-table { color: var(--tb-ink); }
   .app-main .el-table__empty-text, .el-dialog .el-table__empty-text { color: var(--tb-muted); }
   .el-breadcrumb .el-breadcrumb__separator { color: var(--tb-muted); }
@@ -438,6 +443,7 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     .el-dialog:has(.el-form, .form-value) { width: calc(100% - 24px) !important; }
     .app-main .el-pagination { white-space: normal; line-height: 30px; }
     .categories-container .el-row > [class*='el-col-'] { width: 100%; }
+    :is(.el-dialog, .el-drawer) .el-form--label-top .el-row > .el-col { width: 100%; }
     .categories-container .el-form-item__label { float: none; width: auto !important; text-align: left; }
     .categories-container .el-form-item__content { margin-left: 0 !important; }
   }
