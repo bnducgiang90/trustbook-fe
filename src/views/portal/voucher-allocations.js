@@ -1,7 +1,7 @@
 // Multi-target voucher allocations, F-06 Largest Remainder rounding, and reconciliation preview (FEAT-BA-1712 · B4R3).
 // Client-side checks aid the operator and never replace server-side portal_v2.voucher_check_v1.
 import Big from 'big.js'
-import { parseAmount, lineAmount, populated, moneyText } from './voucher-fields'
+import { parseAmount, lineAmount, populated, moneyText, sections, ledgerDetails, headerFields } from './voucher-fields'
 
 // Canonical 11 allocation roles shared with BE portal_v2.voucher_check (QA-06).
 export const ALLOCATION_ROLES = Object.freeze([
@@ -513,6 +513,24 @@ export function reconcileAllocations(data, scale = 0, rateValue = null) {
   return issues
 }
 
+const FIELD_LABELS = Object.values(sections).reduce((all, [, fields]) => all.concat(fields), [])
+  .concat(ledgerDetails, headerFields, [['baseAmount', 'Số tiền quy đổi']])
+const fieldLabel = key => (FIELD_LABELS.find(f => f[0] === key) || [])[1]
+const roleLabel = key => (ALLOCATION_ROLES.find(r => r.value === key) || {}).label
+const ROLE_WORDS = new RegExp('\\b(' + ALLOCATION_ROLES.map(r => r.value).join('|') + ')\\b', 'g')
+
+/** A server sentence with the words of the screen instead of tab, field, role and line keys. */
+export function plainMessage(message) {
+  return String(message || '')
+    .replace(/TAB (entries|stockIn|stockOut|invoiceIn|invoiceOut|assets)\b/g, (_, tab) => sections[tab][0])
+    .replace(/ ↔ /g, ' và ')
+    // "Hạch toán dòng 2 (line id, vế debit)": the line number already says which line.
+    .replace(/(Hạch toán dòng \d+) \([^()]*?(?:, vế (debit|credit))?\)(?= ·)/g,
+      (_, at, side) => side ? at + ' (vế ' + (side === 'debit' ? 'Nợ' : 'Có') + ')' : at)
+    .replace(ROLE_WORDS, roleLabel)
+    .replace(/\b[a-z]+[A-Z][A-Za-z]*\b/g, key => fieldLabel(key) || key)
+}
+
 /**
  * Formats a server-returned B4R3 issue object into a clear Vietnamese label with expected/actual/delta.
  */
@@ -520,9 +538,12 @@ export function formatServerIssue(issue, sectionLabels = {}) {
   if (!issue) return ''
   const tabName = issue.tab === 'header' ? 'Đầu phiếu' : (sectionLabels[issue.tab] || issue.tab || 'Chứng từ')
   const rowText = issue.row || issue.line ? ' · Dòng ' + (issue.row || issue.line) : ''
-  const fieldText = issue.field ? ' · ' + issue.field : ''
-  const baseMsg = issue.message || issue.code || 'Dữ liệu chưa khớp đối chiếu.'
-  const parts = [tabName + rowText + fieldText + ': ' + baseMsg]
+  const label = fieldLabel(issue.field) || roleLabel(issue.field)
+  const fieldText = label ? ' · ' + label : ''
+  const baseMsg = plainMessage(issue.message || 'Dữ liệu chưa khớp đối chiếu.')
+  // A sentence that already names its place is not given a second one.
+  const placed = [' dòng ', ' · ', ' và '].some(next => baseMsg.startsWith(tabName + next))
+  const parts = [placed ? baseMsg : tabName + rowText + fieldText + ': ' + baseMsg]
   if (issue.expected != null && issue.actual != null) {
     const unit = issue.currency ? ' ' + issue.currency : ''
     const delta = issue.delta != null ? ', chênh lệch ' + moneyText(issue.delta) + unit : ''

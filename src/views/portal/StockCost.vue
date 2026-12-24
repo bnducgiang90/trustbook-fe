@@ -19,7 +19,7 @@
         <label>Mã vật tư (cách nhau dấu phẩy)<input v-model.trim="filters.itemsText" placeholder="Để trống = tất cả vật tư" data-testid="cost-items"></label>
         <button type="submit" class="tb-primary" :disabled="busy" data-testid="cost-preview-btn">Xem trước tính giá vốn</button>
       </form>
-      <form class="sc-lookup" @submit.prevent="openExisting">
+      <form class="tb-filters sc-lookup" @submit.prevent="openExisting">
         <label>Hoặc mở lại đợt tính theo mã<input v-model.trim="lookupRunId" placeholder="Nhập mã đợt tính giá vốn"></label>
         <button type="submit" class="tb-secondary" :disabled="busy || !lookupRunId">Xem chi tiết</button>
       </form>
@@ -55,6 +55,7 @@
           <li v-for="(b, idx) in blockers" :key="idx">
             <strong>{{ help(b).title || b.code || 'BLOCKER' }}</strong>: {{ b.message }}<span v-if="b.scope"> ({{ b.scope }})</span>
             <p v-if="help(b).action && !(recalcFrom && b.code === 'cost_recalc_required')" class="tb-help">{{ help(b).action }}</p>
+            <router-link v-if="openingScreen(b)" class="tb-link" :to="openingScreen(b).to">{{ openingScreen(b).label }}</router-link>
           </li>
         </ul>
         <button v-if="recalcFrom" type="button" class="tb-secondary" :disabled="busy" data-testid="cost-recalc-btn" @click="previewFrom(recalcFrom)">
@@ -205,7 +206,7 @@
         </table>
       </div>
 
-      <form v-if="canApply" class="sc-apply" data-testid="cost-apply-form" @submit.prevent="apply">
+      <form v-if="canApply" class="tb-filters sc-apply" data-testid="cost-apply-form" @submit.prevent="apply">
         <label>Ghi chú áp dụng giá vốn
           <input v-model.trim="applyReason" maxlength="500" placeholder="Ví dụ: Chốt giá vốn tháng 03/2026" data-testid="cost-apply-reason">
         </label>
@@ -229,9 +230,10 @@ import StatusText from '@/components/StatusText'
 import { displayValue } from './catalog'
 import { dateToday } from './work'
 import { resendOnce } from './voucher-draft'
-import { registerWorkGuard, releaseWorkGuard } from './voucher-session'
+import { registerWorkGuard, releaseWorkGuard, voucherContext } from './voucher-session'
 import {
   COST_BLOCKER_HELP,
+  defaultRange,
   NEXT_YEAR_STATE_LABELS,
   nextYearImpacts,
   recalcFromDate,
@@ -252,11 +254,10 @@ export default {
   name: 'StockCost',
   components: { TablePager, StatusText },
   data() {
-    const today = dateToday()
+    // Changing the working year reloads the page, so reading it once is enough.
     return {
       filters: {
-        from: today.slice(0, 7) + '-01',
-        to: today,
+        ...defaultRange(voucherContext().year, dateToday()),
         warehousesText: '',
         itemsText: ''
       },
@@ -337,6 +338,14 @@ export default {
   },
   methods: {
     help(blocker) { return COST_BLOCKER_HELP[blocker.code] || {} },
+    // Where the missing opening is declared. A code with old cards only is not on the opening screen, and the
+    // server sentence then names the item catalogue.
+    openingScreen(blocker) {
+      if (blocker.code !== 'opening_missing') return null
+      return String(blocker.message).includes('Quản lý vật tư')
+        ? { label: 'Mở Quản lý vật tư', to: { path: '/dm-vatu-hanghoa' }}
+        : { label: 'Mở màn Số dư đầu kỳ', to: { path: '/portal/opening', query: { tab: 'stock' }}}
+    },
     impactLabel(impact) {
       if (impact.state === 'update' && this.run && this.run.state === 'applied') return 'Đã cập nhật'
       if (impact.state === 'update' && this.blockers.length) return 'Chưa cập nhật'
@@ -444,20 +453,20 @@ export default {
 </script>
 
 <style scoped>
-.sc-filters, .sc-lookup { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.sc-lookup { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--tb-line); }
 .sc-run-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .sc-expiry { text-align: right; display: grid; gap: 2px; font-size: 13.5px; }
 .sc-expiry.is-expired { color: var(--tb-seal-text); }
 .sc-scopes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 20px; font-size: 13.5px; }
 .sc-chip { padding: 2px 10px; border: 1px solid var(--tb-line); border-radius: 999px; background: var(--tb-tint); }
 .sc-blockers ul { margin: 6px 0 0; padding-left: 18px; }
+.sc-blockers li + li { margin-top: 14px; }
+.sc-blockers li .tb-help { margin: 4px 0; }
 .sc-blockers button { margin-top: 10px; }
 .sc-next-year { padding: 8px 20px; }
 .sc-next-year h3 { margin: 0 0 4px; font-size: 15px; }
 .sc-apply-note { flex-basis: 100%; margin: 0; font-weight: 600; }
 .sc-ok { color: var(--tb-ok); font-weight: 600; }
 .sc-table-wrap { overflow-x: auto; }
-.sc-apply { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--tb-line); }
+.sc-apply { justify-content: space-between; border-top: 1px solid var(--tb-line); }
 .sc-apply label { flex: 1 1 260px; display: grid; gap: 4px; }
 </style>

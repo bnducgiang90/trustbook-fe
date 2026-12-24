@@ -17,7 +17,7 @@ jest.mock('@/views/portal/work', () => ({
   removeWork: jest.fn()
 }))
 jest.mock('@/views/portal/voucher-session', () => ({
-  voucherContext: jest.fn(),
+  voucherContext: jest.fn(() => ({ year: '2026' })),
   registerWorkGuard: jest.fn(),
   releaseWorkGuard: jest.fn()
 }))
@@ -28,6 +28,17 @@ describe('C3 StockCost preview, pagination, blockers, 15m expiry, apply & stale 
   beforeEach(() => {
     jest.clearAllMocks()
     global.crypto = { randomUUID: () => 'cost-req-1' }
+  })
+
+  test.each([
+    ['2026', '2026-03-01', '2026-03-15'],
+    ['2025', '2025-12-01', '2025-12-31'],
+    ['2027', '2027-01-01', '2027-01-31']
+  ])('năm làm việc %s: Từ ngày %s, Đến ngày %s', (year, from, to) => {
+    voucherContext.mockReturnValueOnce({ year })
+    const wrapper = shallowMount(StockCost, { stubs: ['router-link'], mocks: { $route: { query: {}}}})
+    expect(wrapper.vm.filters).toMatchObject({ from, to })
+    wrapper.destroy()
   })
 
   test('preview -> display affectedScopes, provisional rows, blockers block apply; clean run applies with requestId/version/sourceVersion', async() => {
@@ -352,6 +363,34 @@ describe('UAT-9 BUG-02: số chuyển sang năm sau', () => {
     expect(wrapper.vm.impactLabel(impact)).toBe('Chưa cập nhật')
     expect(wrapper.find('[data-testid="cost-next-year-note"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="cost-apply-btn"]').attributes('disabled')).toBeTruthy()
+    wrapper.destroy()
+  })
+})
+
+describe('Tính giá vốn: thiếu tồn đầu chỉ rõ chỗ khai báo', () => {
+  beforeEach(() => jest.clearAllMocks())
+
+  // Blocker of portal_v2.compute_stock_cost: the sentence names the year, item, warehouse and account.
+  const missing = (item, tail = '') => ({ code: 'opening_missing', warehouse: 'K1', itemCode: item, account: '152',
+    message: 'Chưa xác nhận tồn đầu kỳ năm 2026 cho vật tư ' + item + ' kho K1 TK 152.' + tail })
+
+  test('hiện nguyên câu của máy chủ, tiêu đề tiếng Việt và đường dẫn đúng màn', async() => {
+    request.post.mockResolvedValueOnce({ id: 'run-o', state: 'preview', version: 1, sourceVersion: 'src-o', rows: [], blockers: [
+      missing('VT1'), missing('CU2', ' Vào Quản lý vật tư, sửa thẻ của mã này ở kho K1: chọn Năm 2026, nhập Lượng đầu kỳ và Giá trị đầu kỳ.')
+    ] })
+    const wrapper = shallowMount(StockCost, {
+      stubs: { 'router-link': { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' }, 'status-text': true, 'table-pager': true },
+      mocks: { $route: { query: {}, path: '/portal/stock-cost' }}
+    })
+    await wrapper.vm.runPreview()
+    const items = wrapper.findAll('[data-testid="cost-blockers"] li')
+    expect(items.at(0).text()).toContain('Chưa có tồn đầu đã xác nhận: Chưa xác nhận tồn đầu kỳ năm 2026 cho vật tư VT1 kho K1 TK 152.')
+    expect(items.at(0).text()).not.toContain('opening_missing')
+    expect(items.at(0).find('a').text()).toBe('Mở màn Số dư đầu kỳ')
+    expect(JSON.parse(items.at(0).find('a').attributes('data-to'))).toEqual({ path: '/portal/opening', query: { tab: 'stock' }})
+    // An old card has no line on the opening screen: its opening is declared in the item catalogue.
+    expect(items.at(1).find('a').text()).toBe('Mở Quản lý vật tư')
+    expect(JSON.parse(items.at(1).find('a').attributes('data-to'))).toEqual({ path: '/dm-vatu-hanghoa' })
     wrapper.destroy()
   })
 })

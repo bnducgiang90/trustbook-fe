@@ -92,6 +92,7 @@
             <el-input-number
               :controls="false"
               class="catalog-number" v-model="formData.nam" :min="2000" :max="2100" style="width: 100%" placeholder="Năm" />
+            <p v-if="yearNotice" class="year-notice" role="status">{{ yearNotice }}</p>
           </el-form-item>
         </el-col>
       </el-row>
@@ -215,9 +216,30 @@ export default {
         ],
         trang_thai: [
           { required: true, message: 'Vui lòng chọn trạng thái', trigger: 'change' }
+        ],
+        nam: [
+          {
+            // An existing opening must not be saved without a year the user chose.
+            validator: (rule, value, callback) => {
+              const opening = Number(this.formData.luong_dau_ky) || Number(this.formData.gia_tri_dau_ky)
+              callback(this.isEdit && !value && opening ? new Error('Chọn năm của tồn đầu trước khi lưu.') : undefined)
+            },
+            trigger: 'change'
+          }
         ]
       }
     };
+  },
+  computed: {
+    // A card keeps the opening of one year only.
+    yearNotice() {
+      if (!this.isEdit || !this.materialData) return ''
+      const stored = Number(this.materialData.nam)
+      if (!stored) return this.formData.nam ? '' : 'Thẻ này chưa ghi năm của tồn đầu. Chọn năm trước khi lưu.'
+      return this.formData.nam && this.formData.nam !== stored
+        ? 'Thẻ chỉ giữ tồn đầu một năm. Lưu sẽ thay số của năm ' + stored + '.'
+        : ''
+    }
   },
   watch: {
     async visible(newVal) {
@@ -305,7 +327,8 @@ export default {
           he_so_quy_doi: this.materialData.he_so_quy_doi || 0,
           ma_don_vi_quy_doi: this.materialData.ma_don_vi_quy_doi || '',
           vi_tri_luu_tru: this.materialData.vi_tri_luu_tru || '',
-          nam: this.materialData.nam || new Date().getFullYear(),
+          // undefined, not null: the number box turns null into its minimum, 2000.
+          nam: this.materialData.nam || undefined,
           ghi_chu: this.materialData.ghi_chu || '',
           trang_thai: this.materialData.trang_thai != null ? this.materialData.trang_thai : 1
         };
@@ -345,7 +368,8 @@ export default {
     },
     async handleSubmit() {
       try {
-        const valid = await this.$refs.form.validate();
+        // An invalid field shows its own message, so it is not reported as a failed save.
+        const valid = await this.$refs.form.validate().catch(() => false)
         if (!valid) return;
         this.loading = true;
         const payload = {
@@ -381,5 +405,11 @@ export default {
 <style scoped>
 .dialog-footer {
   text-align: right;
+}
+.year-notice {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tb-seal-text);
 }
 </style> 
