@@ -11,6 +11,10 @@
       <strong>Đã nhận tiền, đang kích hoạt.</strong> Mã tra cứu: <span class="mono">{{ lookupCode }}</span>.
       Không cần chuyển khoản lại hoặc tạo đơn thay thế; theo dõi tiến trình tại đây hoặc liên hệ hỗ trợ kèm mã tra cứu.
     </p>
+    <p v-if="refunding" class="svc-detail__note" role="status" data-testid="order-refund">
+      <strong>{{ order.display_state === 'refunded' ? 'Đơn đã đóng và đã hoàn tiền.' : 'Đơn đã đóng, đang hoàn tiền.' }}</strong>
+      Không chuyển khoản thêm cho đơn này. Cần dùng gói thì đặt đơn mới.
+    </p>
     <dl class="svc-detail__dl">
       <dt>Bên mua</dt><dd>{{ order.buyer_name }}</dd>
       <dt v-if="order.buyer_tax">MST</dt><dd v-if="order.buyer_tax" class="mono">{{ order.buyer_tax }}</dd>
@@ -22,7 +26,8 @@
       <dt v-if="order.replaces">Thay thế đơn</dt><dd v-if="order.replaces" class="mono">{{ order.replaces }}</dd>
       <dt>Hóa đơn</dt>
       <dd>
-        <template v-if="order.invoice_state">{{ order.invoice_reference || (order.invoice_state === 'error' ? 'Chờ xử lý lỗi phát hành' : 'Đang xử lý') }}
+        <template v-if="refunding && !order.invoice_reference">Không phát hành hóa đơn cho đơn này</template>
+        <template v-else-if="order.invoice_state">{{ order.invoice_reference || (order.invoice_state === 'error' ? 'Chờ xử lý lỗi phát hành' : 'Đang xử lý') }}
           <a v-if="order.lookup_url" :href="order.lookup_url" target="_blank" rel="noopener noreferrer">Tra cứu hóa đơn</a></template>
         <template v-else>Phát hành sau khi đơn đã thanh toán</template>
       </dd>
@@ -67,7 +72,7 @@
       <router-link :to="'/hop-dong/' + encodeURIComponent(order.terms_version)" target="_blank">Mở phiên bản {{ order.terms_version }} ở trang riêng</router-link></p>
     <div class="svc-detail__actions">
       <router-link :to="print('contract')" target="_blank" class="svc-btn svc-btn--ghost">Xem và lưu hợp đồng (PDF)</router-link>
-      <router-link :to="print('confirm')" target="_blank" class="svc-btn svc-btn--ghost">In xác nhận đặt hàng</router-link>
+      <router-link v-if="!refunding" :to="print('confirm')" target="_blank" class="svc-btn svc-btn--ghost">In xác nhận đặt hàng</router-link>
       <router-link v-if="order.state === 'paid'" :to="print('receipt')" target="_blank" class="svc-btn svc-btn--ghost">In biên nhận</router-link>
       <button v-if="order.state === 'expired' && canRecreate" type="button" class="svc-btn" @click="$emit('recreate', order)">Tạo lại đơn</button>
     </div>
@@ -77,7 +82,7 @@
 <script>
 import SealStamp from '../site/SealStamp'
 import OrderTimeline from './OrderTimeline'
-import { MAIL_NAMES, ORDER_STATES, date, money, orderTitle, time } from './format'
+import { MAIL_NAMES, ORDER_STATES, date, isRefund, money, orderTitle, time } from './format'
 import { isPaidPendingActivation, orderDisplayState } from '../trial/trial-policy'
 
 // R7.6, R7.7, R8.8: contract, payments, invoice, timeline and mails of one order.
@@ -91,6 +96,7 @@ export default {
     canRecreate: { type: Boolean, default: false }
   },
   computed: {
+    refunding() { return isRefund(this.order) },
     pendingActivation() { return isPaidPendingActivation(this.order) },
     lookupCode() { return this.order.reference || this.order.transfer_code || this.order.id },
     stateText() { const st = orderDisplayState(this.order); return ORDER_STATES[st] || st },
@@ -111,7 +117,7 @@ export default {
 <style scoped>
 .svc-detail { padding: 4px 0; }
 .svc-detail__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.svc-detail__head h3 { margin: 0; font-size: 19px; color: var(--tb-brand); }
+.svc-detail__head h3 { margin: 0; font-size: 19px; color: var(--tb-link); }
 .svc-detail__head p { margin: 4px 0 0; }
 .svc-detail__note { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--tb-line); }
 .svc-detail__dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 16px 0; }
@@ -122,9 +128,9 @@ export default {
 .svc-detail__list li { padding: 7px 0; border-bottom: 1px solid var(--tb-line); }
 .svc-detail__muted { display: block; font-size: 13px; color: var(--tb-muted); }
 .svc-detail__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.svc-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
-.svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
-.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
+.svc-btn { display: inline-flex; align-items: center; min-height: var(--tb-control-height); padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.svc-btn--ghost { background: var(--tb-surface); color: var(--tb-link); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-link); border-color: var(--tb-brand); }
 .svc-link { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--tb-link); font: inherit; text-decoration: underline; cursor: pointer; }
 .mono { font-family: var(--tb-mono); }
 .num { font-variant-numeric: tabular-nums; }

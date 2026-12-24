@@ -18,7 +18,7 @@
           </p>
         </div>
         <div class="tb-actions">
-          <button type="button" class="tb-secondary" :disabled="sampleBusy || trialPhaseValue === 'archived'" data-testid="dashboard-sample-toggle" @click="toggleSample">
+          <button v-if="sampleContext || sampleEntry" type="button" class="tb-secondary" :disabled="sampleBusy || trialPhaseValue === 'archived'" data-testid="dashboard-sample-toggle" @click="toggleSample">
             {{ sampleContext ? 'Quay lại dữ liệu thật' : 'Mở dữ liệu mẫu' }}
           </button>
           <router-link v-if="trialStatus.canBill && trialPhaseValue !== 'archived'" class="tb-primary" :to="{ path: '/portal/service', query: { workspace: trialStatus.workspace, buy: '1' }}">Giữ không gian này</router-link>
@@ -30,7 +30,7 @@
         <div class="tb-stat"><span>Báo cáo đã xem</span><strong>{{ trialViewedReports }}</strong></div>
         <div class="tb-stat"><span>Người đã mời</span><strong>{{ trialInvitedPeople }}</strong></div>
       </div>
-      <p v-if="trialProgress && trialProgress.nextStep" class="tb-help" data-testid="dashboard-trial-next-step">Bước tiếp theo: <strong>{{ trialProgress.nextStep }}</strong></p>
+      <p v-if="nextStep" class="tb-help" data-testid="dashboard-trial-next-step">Bước tiếp theo: <strong>{{ nextStep }}</strong></p>
       <p v-if="sampleError" class="tb-notice" role="alert">{{ sampleError }}</p>
     </section>
     <p v-if="error" role="alert" class="tb-notice">Không tải được tổng quan. {{ errorMessage }} <button @click="load">Thử lại</button></p>
@@ -66,7 +66,7 @@ import { readWork } from './work'
 import RowAction from '@/components/RowAction'
 import YearReminder from './YearReminder'
 import { expiryBanner } from '@/views/commerce/billing/rules'
-import { fetchTrialProgress, trialPhase, parseTrialError } from '@/views/commerce/trial/trial-policy'
+import { TRIAL_SAMPLE, trialNextStep, fetchTrialProgress, trialPhase, parseTrialError } from '@/views/commerce/trial/trial-policy'
 import { getSampleContext, switchSampleMode } from '@/views/commerce/trial/sample-context'
 export default {
   name: 'WorkspaceOverview',
@@ -79,6 +79,8 @@ export default {
   },
   computed: {
     isSampleView() { return Boolean(this.sampleContext || (this.scope && this.scope.isSample)) },
+    sampleEntry() { return TRIAL_SAMPLE.entry },
+    nextStep() { return trialNextStep(this.trialProgress) },
     trialBanner() { return expiryBanner(this.trialStatus) },
     trialPhaseValue() { return trialPhase(this.trialStatus) },
     trialPhaseLabel() {

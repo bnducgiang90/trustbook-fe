@@ -58,16 +58,16 @@ export default {
 <style scoped>
 .search { max-width: 620px; margin-bottom: 16px; }
 .search label { display: block; margin-bottom: 6px; font-weight: 600; }
-.row { display: flex; gap: 8px; }
-.row input { flex: 1; min-height: 38px; padding: 6px 10px; border: 1px solid #A9B1C2; border-radius: 6px; font: inherit; }
-.tb-primary { min-height: 38px; padding: 6px 16px; border: 1px solid #1B2E6E; border-radius: 6px; background: #1B2E6E; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row input { flex: 1 1 12rem; }
+.tb-primary { min-height: var(--tb-control-height); padding: 6px 16px; border: 1px solid var(--tb-action); border-radius: var(--tb-radius); background: var(--tb-action); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .tb-primary:disabled { opacity: .6; }
-.customer { margin-bottom: 14px; padding: 14px 16px; background: #fff; border: 1px solid #D5DAE5; }
-.customer h3 { margin: 0 0 4px; color: #1B2E6E; }
+.customer { margin-bottom: 14px; padding: 14px 16px; background: var(--tb-surface); border: 1px solid #D5DAE5; }
+.customer h3 { margin: 0 0 4px; color: var(--tb-link); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; margin-top: 10px; }
 .grid h4 { margin: 0 0 4px; font-size: 13px; }
 .grid ul { margin: 0; padding-left: 18px; }
-.muted { color: #3D4659; font-size: 13px; }
+.muted { color: var(--tb-muted); font-size: 13px; }
 .error { color: #B42318; font-weight: 600; }
 .mono { font-family: 'IBM Plex Mono', monospace; }
 </style>

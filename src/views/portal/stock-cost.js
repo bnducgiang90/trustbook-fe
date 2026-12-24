@@ -39,7 +39,15 @@ export const COST_ERROR_MESSAGES = Object.freeze({
 })
 
 // What the accountant reads instead of the server code, with the next step.
+// The month so far in the current working year. A past year opens on its December, a later one on its January.
+export function defaultRange(year, today) {
+  if (!year || today.startsWith(year)) return { from: today.slice(0, 7) + '-01', to: today }
+  const month = year < today.slice(0, 4) ? '-12' : '-01'
+  return { from: year + month + '-01', to: year + month + '-31' }
+}
+
 export const COST_BLOCKER_HELP = Object.freeze({
+  opening_missing: { title: 'Chưa có tồn đầu đã xác nhận', action: 'Khai báo tồn đầu rồi bấm Xem trước lại.' },
   cost_recalc_required: { title: 'Còn phát sinh chưa tính giá vốn', action: 'Chọn Từ ngày sớm hơn để tính cả phát sinh cũ, rồi bấm Xem trước lại.' },
   transfer_cycle: { title: 'Điều chuyển vòng giữa các kho', action: 'Kiểm tra ngày và kho của các phiếu điều chuyển, sửa phiếu sai rồi bấm Xem trước lại.' },
   invalid_transfer: { title: 'Phiếu điều chuyển chưa đúng', action: 'Bổ sung đủ vế xuất, vế nhập và chọn hai kho khác nhau rồi bấm Xem trước lại.' },

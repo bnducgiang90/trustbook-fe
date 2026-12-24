@@ -118,7 +118,11 @@ export default {
       this.error = ''
       try {
         const r = await request.post('/commerce/ops/payments/' + this.entry.id + '/decide', { approve, note: this.note, openBook: this.book && this.book.status === 'awaiting_payment' ? this.openBook : null }, { localErrors: true })
-        this.$emit('decided', !approve ? 'Đã trả lại ghi nhận.' : r.paid ? 'Đã duyệt. Đơn đã thanh toán đủ.' : 'Đã duyệt. Đơn còn thiếu tiền.')
+        // Nothing applied: the order takes no money (refunded or closed), so it is not short and the buyer owes nothing more.
+        const allBack = Number(r.applied) === 0 && Number(r.refund) > 0
+        this.$emit('decided', !approve ? 'Đã trả lại ghi nhận.'
+          : allBack ? 'Đã duyệt. Cả khoản ' + this.money(r.refund) + ' đã vào danh sách phải hoàn lại cho người chuyển, không ghi vào đơn.'
+            : r.paid ? 'Đã duyệt. Đơn đã thanh toán đủ.' : 'Đã duyệt. Đơn còn thiếu tiền.')
       } catch (e) {
         this.error = (e.response && e.response.data && e.response.data.message) || 'Không thể hoàn tất.'
       } finally { this.busy = false }

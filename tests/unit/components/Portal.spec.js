@@ -3,6 +3,14 @@ import { csvCell, displayValue } from '@/views/portal/catalog'
 import { invoiceFromXml } from '@/views/portal/invoice-xml'
 import forms from '@/views/portal/report-forms.json'
 
+test('bảng cổng kế toán giữ nguyên năm, số hóa đơn, số thứ tự và mã', () => {
+  expect(displayValue('year', 2026)).toBe('2026')
+  expect(displayValue('code', '0001234')).toBe('0001234')
+  expect(displayValue('book_number', 12345)).toBe('12345')
+  expect(displayValue('series', '001')).toBe('001')
+  expect(displayValue('invoices', 12345)).toBe('12.345')
+})
+
 test('kết quả kinh doanh DNN dùng số thập phân đúng và trừ chi phí', () => {
   const rows = [{ account:'511', debit:'0', credit:'9007199254740993.25' }, { account:'632', debit:'1.15', credit:'0' }]
   const result = incomeStatement(rows,'dnn')

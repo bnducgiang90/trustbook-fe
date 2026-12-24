@@ -53,11 +53,7 @@
         <el-table-column prop="hang_taisan" label="Hãng tài sản" width="120" />
         <el-table-column prop="congsuat_thietke" label="Công suất thiết kế" width="140" />
         <el-table-column prop="nuoc_sanxuat" label="Nước sản xuất" width="120" />
-        <el-table-column prop="nam_sanxuat" label="Năm sản xuất" width="120" align="center">
-          <template slot-scope="scope">
-            {{ formatNumber(scope.row.nam_sanxuat) }}
-          </template>
-        </el-table-column>
+        <el-table-column prop="nam_sanxuat" label="Năm sản xuất" width="120" align="center" />
         <el-table-column prop="trang_thai" label="Trạng thái" width="100" align="center">
           <template slot-scope="scope">
             <span :class="['catalog-state', { 'catalog-state--off': !(scope.row.trang_thai === 1) }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}</span>
@@ -117,7 +113,7 @@
       </el-table>
       <table-pager :page="pagination.page" :page-size="pagination.pageSize" :total="pagination.total" @change="handlePageChange" />
     <AssetForm
-      :locked-to-year="lockedToYear"
+      :opening-figures="openingFigures"
       :visible.sync="formDialog.visible"
       :is-edit="formDialog.isEdit"
       :asset-data="formDialog.assetData"
@@ -140,7 +136,6 @@ import CatalogRowActions from '@/components/CatalogRowActions'
 import service from '@/utils/request';
 import AssetForm from './components/AssetForm.vue';
 import AssetDetail from './components/AssetDetail.vue';
-import { loadLockedFirstYear } from '@/utils/opening-year'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
@@ -157,7 +152,7 @@ export default {
       searchQuery: '',
       assets: [],
       loading: false,
-      lockedToYear: null,
+      openingFigures: null,
       pagination: {
         page: 1,
         pageSize: 10,
@@ -189,6 +184,7 @@ export default {
         const res = await service.post(`${baseUrl}/dm/search`, payload);
         console.log('API result:', res);
         this.assets = (res.data.items || []);
+        this.openingFigures = res.data.openingFigures || null
         this.pagination.total = res.data.total || 0;
       } catch (e) {
         console.error('Error fetching data:', e);
@@ -323,7 +319,6 @@ export default {
   },
   created() {
     this.fetchAssets();
-    loadLockedFirstYear().then(year => { this.lockedToYear = year })
   },
 };
 </script>
@@ -333,4 +328,4 @@ export default {
 /* Responsive adjustments for better visibility */
 @media screen and (max-width: 1200px) {
   }
-</style> 
+</style>

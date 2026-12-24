@@ -5,8 +5,12 @@ export const ORDER_STATES = {
   paid_pending_activation: 'Đã nhận tiền, đang kích hoạt',
   paid: 'Đã thanh toán',
   expired: 'Đơn hết hạn',
-  cancelled: 'Đã hủy'
+  cancelled: 'Đã hủy',
+  refund_pending: 'Đang hoàn tiền',
+  refunded: 'Đã hoàn tiền'
 }
+// A paid order that was closed to send the money back. Its state is cancelled; display_state says which step.
+export function isRefund(o) { return ['refund_pending', 'refunded'].includes(o.display_state) }
 export const BUYER_KINDS = [
   { value: 'company', label: 'Doanh nghiệp' },
   { value: 'household', label: 'Hộ kinh doanh' },
@@ -42,10 +46,15 @@ export function left(o) { return Number(o.total) - Number(o.allocated) }
 // Five milestones of an order (spec R7.5, R8.8). Done steps carry their time.
 export function milestones(o, claims = []) {
   const reported = claims.filter(c => c.order_id === o.id).map(c => c.created_at).sort()[0]
-  return [
+  const steps = [
     { key: 'created', label: 'Đã tạo đơn', at: o.accepted_at },
     { key: 'claimed', label: 'Đã báo chuyển khoản', at: reported || (o.paid_at ? o.paid_at : null), skipped: !reported && Boolean(o.paid_at) },
-    { key: 'paid', label: 'Đã xác nhận thanh toán', at: o.paid_at },
+    { key: 'paid', label: 'Đã xác nhận thanh toán', at: o.paid_at }
+  ]
+  // A refunded order gets no plan and no invoice, so neither step is promised.
+  if (isRefund(o)) return [...steps, { key: 'refund', label: ORDER_STATES[o.display_state], at: null, done: o.display_state === 'refunded' }]
+  return [
+    ...steps,
     { key: 'active', label: 'Gói có hiệu lực', at: o.period_start },
     { key: 'invoiced', label: 'Đã có hóa đơn', at: o.issued_at }
   ]

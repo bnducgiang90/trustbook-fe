@@ -44,8 +44,8 @@ export default {
 
 <style scoped>
 .tb-period__label { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
-.tb-period__group { display: inline-flex; border: 2px solid var(--tb-primary); border-radius: var(--tb-radius); overflow: hidden; background: #fff; }
-.tb-period__option { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 54px; min-width: 112px; padding: 6px 16px; border: 0; border-right: 1px solid var(--tb-line); background: #fff; color: var(--tb-ink); font: inherit; font-weight: 700; line-height: 1.3; cursor: pointer; }
+.tb-period__group { display: inline-flex; border: 2px solid var(--tb-primary); border-radius: var(--tb-radius); overflow: hidden; background: var(--tb-surface); }
+.tb-period__option { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 54px; min-width: 112px; padding: 6px 16px; border: 0; border-right: 1px solid var(--tb-line); background: var(--tb-surface); color: var(--tb-ink); font: inherit; font-weight: 700; line-height: 1.3; cursor: pointer; }
 .tb-period__option:last-child { border-right: 0; }
 .tb-period__option.is-on { background: var(--tb-primary); color: #fff; }
 .tb-period__sub { font-size: 12.5px; font-weight: 500; color: var(--tb-ink-2); }

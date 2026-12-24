@@ -10,8 +10,7 @@
       ref="form"
       :model="formData"
       :rules="rules"
-      label-width="180px"
-      label-position="left"
+      label-position="top"
     >
       <el-row :gutter="20">
         <el-col :span="12">
@@ -39,7 +38,7 @@
       </el-row>
       <el-row :gutter="20">
         <el-col :span="12">
-          <el-form-item label="Mã tài sản" prop="ma_taisan">
+          <el-form-item label="Mã tài sản" prop="ma_taisan" :error="codeError">
             <el-input v-model="formData.ma_taisan" placeholder="Nhập mã tài sản" clearable :disabled="isEdit" />
           </el-form-item>
         </el-col>
@@ -142,44 +141,50 @@
           </el-form-item>
         </el-col>
       </el-row>
+      <opening-figures-note :figures="openingFigures" :is-edit="isEdit" :form="formData" @leave="handleClose" />
       <el-form-item label="Số lượng đầu kỳ" prop="soluong_dauky">
         <el-input-number
           v-model="formData.soluong_dauky"
           :controls="false"
-          :disabled="openingReadOnly"
+          :disabled="locked.includes('soluong_dauky')"
           :min="0"
           class="catalog-number"
           style="width: 100%"
-          placeholder="0"
+          :placeholder="locked.includes('soluong_dauky') ? '' : '0'"
         />
       </el-form-item>
       <el-form-item label="Nguyên giá (VND)" prop="nguyengia">
         <el-input-number
           v-model="formData.nguyengia"
           :controls="false"
-          :disabled="openingReadOnly"
+          :disabled="locked.includes('nguyengia')"
           :min="0"
           class="catalog-number"
           style="width: 100%"
-          placeholder="0"
+          :placeholder="locked.includes('nguyengia') ? '' : '0'"
         />
       </el-form-item>
       <el-form-item label="Hao mòn lũy kế (VND)" prop="haomon_luyke">
         <el-input-number
           v-model="formData.haomon_luyke"
           :controls="false"
-          :disabled="openingReadOnly"
+          :disabled="locked.includes('haomon_luyke')"
           :min="0"
           class="catalog-number"
           style="width: 100%"
-          placeholder="0"
+          :placeholder="locked.includes('haomon_luyke') ? '' : '0'"
         />
       </el-form-item>
-      <p v-if="openingReadOnly" class="tb-help" data-testid="first-year-note">{{ lockNote }}</p>
       <el-form-item label="Giá trị còn lại (VND)" prop="giatri_conlai">
         <el-input-number
-              :controls="false"
-              class="catalog-number" v-model="formData.giatri_conlai" :min="0" style="width: 100%" placeholder="0" />
+          v-model="formData.giatri_conlai"
+          :controls="false"
+          :disabled="locked.includes('giatri_conlai')"
+          :min="0"
+          class="catalog-number"
+          style="width: 100%"
+          :placeholder="locked.includes('giatri_conlai') ? '' : '0'"
+        />
       </el-form-item>
       <el-form-item label="Số năm phân bổ" prop="so_nam_phanbo">
         <el-input-number
@@ -217,11 +222,12 @@
 import { selectedUnit } from '@/utils/work-unit'
 import AccountSelect from '@/components/AccountSelect'
 import service from '@/utils/request';
-import { assetFirstYearNote } from '@/utils/opening-year'
+import { blankNewCard, lockedFigures, openNumbers, sendEmptyNumbers } from '../../asset-numbers'
+import OpeningFiguresNote from '../../OpeningFiguresNote'
 const baseUrl = process.env.VUE_APP_KLKT_APP_BASE_API;
 
 export default {
-  components: { AccountSelect },
+  components: { AccountSelect, OpeningFiguresNote },
   name: 'AssetForm',
   props: {
     visible: {
@@ -232,8 +238,9 @@ export default {
       type: Boolean,
       default: false
     },
-    lockedToYear: {
-      type: [Number, String],
+    // data.openingFigures of /dm/search.
+    openingFigures: {
+      type: Object,
       default: null
     },
     assetData: {
@@ -244,6 +251,7 @@ export default {
   data() {
     return {
       loading: false,
+      codeError: '',
       formData: {
         mst: selectedUnit(),
         sohieutk: '',
@@ -301,12 +309,8 @@ export default {
     };
   },
   computed: {
-    lockNote() {
-      return assetFirstYearNote(this.lockedToYear)
-    },
-    // A new asset is a normal purchase in any year; only an existing one keeps its opening figures.
-    openingReadOnly() {
-      return this.isEdit && Boolean(this.lockedToYear)
+    locked() {
+      return lockedFigures(this.openingFigures, this.isEdit, this.assetData)
     },
     dialogVisible: {
       get() {
@@ -322,6 +326,10 @@ export default {
       if (val) {
         this.initForm();
       }
+    },
+    // The list may answer after the form is already open.
+    openingFigures(figures) {
+      if (!this.isEdit) blankNewCard(figures, this.formData)
     }
   },
   methods: {
@@ -331,14 +339,15 @@ export default {
           ...this.formData,
           ...this.assetData,
           trang_thai: this.assetData.trang_thai != null ? this.assetData.trang_thai : 1,
-          // The number input would turn a missing year into 1900 and save it.
-          nam_sanxuat: this.assetData.nam_sanxuat || undefined,
+          ...openNumbers(this.assetData),
           ma_kho: this.assetData.ma_kho || '',
           ma_nhom: this.assetData.ma_nhom || ''
         };
       } else {
         this.resetForm();
       }
+      this.codeError = ''
+      if (!this.isEdit) blankNewCard(this.openingFigures, this.formData)
     },
     resetForm() {
       this.formData = {
@@ -396,7 +405,11 @@ export default {
           payload[field] = this.formData[field] ? 1 : 0;
         });
         // Assets have no id: the server finds the row by the code fields, which are locked while editing.
-        if (this.isEdit) payload.is_new = false
+        if (this.isEdit) {
+          payload.is_new = false
+          sendEmptyNumbers(payload)
+        }
+        this.codeError = ''
         await service.post(`${baseUrl}/dm/upsert`, payload, { localErrors: true })
         this.$emit('success', this.formData);
         this.dialogVisible = false;
@@ -404,6 +417,7 @@ export default {
         // G14: show the server reason (for example a duplicate asset code) instead of a generic error.
         const data = (e && e.response && e.response.data) || {}
         const reason = data.errorMessage || data.message
+        if (data.code === 'asset_retired') this.codeError = reason
         this.$message.error(reason || 'Có lỗi xảy ra khi lưu dữ liệu');
       } finally {
         this.loading = false;
@@ -421,4 +435,4 @@ export default {
 .dialog-footer {
   text-align: right;
 }
-</style> 
+</style>

@@ -1,5 +1,6 @@
 // Trial lifecycle, 4-plan limits, 7 in-app milestones, P09 paid_pending_activation, and trial APIs (FEAT-BA-1712).
 import request from '@/utils/request'
+import { isRefund } from '../service/format'
 
 function makeUuid() {
   if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
@@ -15,9 +16,26 @@ export const TRIAL_PLAN_LIMITS = Object.freeze({
   Partner: Object.freeze({ units: null, clients: 10, seats: 10, label: '10 khách hàng, 10 người dùng' })
 })
 
+// P2-02: the sample data screens are still empty, so the way in is hidden. Set entry to true to bring it back.
+// Leaving sample mode never depends on this flag.
+export const TRIAL_SAMPLE = { entry: false }
+
+// The server still lists opening the sample as one of its five steps; while hidden, do not ask for it.
+export function trialNextStep(progress) {
+  if (!progress) return ''
+  const items = Array.isArray(progress.items) ? progress.items : []
+  if (TRIAL_SAMPLE.entry || !items.some(i => i.key === 'sample' && !i.done)) return progress.nextStep || ''
+  const open = items.find(i => i.key !== 'sample' && !i.done)
+  return open ? open.label : ''
+}
+
+export function trialItemLabel(item) {
+  return !TRIAL_SAMPLE.entry && item.key === 'sample' && !item.done ? item.label + ' (tạm chưa mở)' : item.label
+}
+
 // F-05 (R3-09/R3-10): exactly 7 in-app milestones; no trial email settings or email sending.
 export const TRIAL_IN_APP_MILESTONES = Object.freeze([
-  { key: 'T+0', offset: 'T+0', title: 'Bắt đầu dùng thử và mở không gian dữ liệu mẫu' },
+  { key: 'T+0', offset: 'T+0', title: TRIAL_SAMPLE.entry ? 'Bắt đầu dùng thử và mở không gian dữ liệu mẫu' : 'Bắt đầu dùng thử' },
   { key: 'T+3', offset: 'T+3', title: 'Gợi ý lập chứng từ thật đầu tiên nếu chưa phát sinh' },
   { key: 'T+7', offset: 'T+7', title: 'Tổng kết tiến độ 7 ngày dùng thử' },
   { key: 'E-3', offset: 'E-3', title: 'Nhắc còn 3 ngày dùng thử với bảng giá chuẩn' },
@@ -54,6 +72,7 @@ export function trialLimitSummary(plan, limits) {
  */
 export function orderDisplayState(order) {
   if (!order) return ''
+  if (isRefund(order)) return order.display_state
   if (order.display_state === 'paid_pending_activation' || order.state === 'paid_pending_activation') {
     return 'paid_pending_activation'
   }

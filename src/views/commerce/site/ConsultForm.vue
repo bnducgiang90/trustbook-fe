@@ -76,10 +76,9 @@ export default {
 
 <style scoped>
 form { display: flex; flex-direction: column; gap: 14px; }
-label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: #101828; }
-input, select, textarea { padding: 10px 12px; border: 1px solid #A9B1C2; border-radius: 6px; font: inherit; font-weight: 400; background: #fff; }
+label { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 14px; font-weight: 700; color: var(--tb-ink); }
 .tb-consult-form__actions { display: flex; justify-content: flex-end; gap: 10px; }
 .tb-consult-form__error { margin: 0; color: #9A3412; font-weight: 600; }
-.tb-consult-form__done p { margin: 0 0 12px; color: #101828; }
+.tb-consult-form__done p { margin: 0 0 12px; color: var(--tb-ink); }
 .tb-consult-form__title { font-size: 17px; font-weight: 800; }
 </style>

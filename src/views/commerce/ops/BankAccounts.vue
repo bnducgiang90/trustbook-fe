@@ -77,17 +77,17 @@ export default {
 </script>
 
 <style scoped>
-.bank-intro { color: #3D4659; max-width: 760px; }
+.bank-intro { color: var(--tb-muted); max-width: 760px; }
 .bank-box { padding: 12px 16px; margin: 12px 0; border: 1px solid #D5DAE5; }
-.bank-box h3, .bank h3 { margin: 0 0 8px; font-size: 15px; color: #1B2E6E; }
+.bank-box h3, .bank h3 { margin: 0 0 8px; font-size: 15px; color: var(--tb-link); }
 .bank dl { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; margin: 0; }
-.bank dt { color: #3D4659; }
+.bank dt { color: var(--tb-muted); }
 .bank dd { margin: 0; }
 .bank-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .bank-actions .el-input { max-width: 320px; }
 .bank-form { max-width: 460px; }
 .bank-warn { margin: 10px 0 0; }
 .bank-warn strong { color: #C9461C; }
-.muted { color: #3D4659; }
+.muted { color: var(--tb-muted); }
 .mono { font-family: 'IBM Plex Mono', monospace; }
 </style>

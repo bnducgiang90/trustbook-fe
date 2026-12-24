@@ -34,12 +34,12 @@ export default {
 </script>
 
 <style scoped>
-.svc-bell { min-height: 40px; padding: 8px 14px; background: #fff; border: 1px solid #A9B1C2; border-radius: var(--tb-radius); font: inherit; font-weight: 600; color: var(--tb-brand); cursor: pointer; }
+.svc-bell { min-height: 40px; padding: 8px 14px; background: var(--tb-surface); border: 1px solid #A9B1C2; border-radius: var(--tb-radius); font: inherit; font-weight: 600; color: var(--tb-link); cursor: pointer; }
 .svc-bell__count { display: inline-block; margin-left: 8px; min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--tb-seal-text); color: #fff; font-size: 13px; line-height: 22px; text-align: center; }
 .svc-bell__empty { margin: 0; color: var(--tb-muted); }
 .svc-bell__item { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--tb-line); }
 .svc-bell__item:last-child { border-bottom: 0; }
 .svc-bell__item span { font-size: 13px; color: var(--tb-muted); }
-.svc-bell__item.is-new strong { color: var(--tb-brand); }
-.svc-bell__link { justify-self: start; padding: 0; border: 0; background: none; color: var(--tb-brand); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.svc-bell__item.is-new strong { color: var(--tb-link); }
+.svc-bell__link { justify-self: start; padding: 0; border: 0; background: none; color: var(--tb-link); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 </style>

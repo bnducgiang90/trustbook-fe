@@ -64,10 +64,10 @@
       </section>
       <section v-if="space.trial && trialProgress" class="svc-invite" data-testid="trial-progress-card">
         <h2>Tiến độ dùng thử ({{ trialMilestonesDone }}/{{ trialProgress.milestonesTotal || 5 }} mốc)</h2>
-        <p v-if="trialProgress.nextStep">Bước tiếp theo: <strong>{{ trialProgress.nextStep }}</strong></p>
+        <p v-if="trialNextStep(trialProgress)">Bước tiếp theo: <strong>{{ trialNextStep(trialProgress) }}</strong></p>
         <ul v-if="Array.isArray(trialProgress.items) && trialProgress.items.length" data-testid="trial-milestone-items">
           <li v-for="item in trialProgress.items" :key="item.key">
-            <strong>{{ item.done ? '[Xong]' : '[Chưa]' }}</strong> {{ item.label }}
+            <strong>{{ item.done ? '[Xong]' : '[Chưa]' }}</strong> {{ trialItemLabel(item) }}
           </li>
         </ul>
         <div v-if="showTrialOnboardingGuide" class="svc-trial-guide" data-testid="trial-onboarding-guidance">
@@ -165,7 +165,9 @@ import {
   trialPhase,
   requestTrialExtension,
   changeTrialPlan,
-  fetchTrialProgress
+  fetchTrialProgress,
+  trialNextStep,
+  trialItemLabel
 } from './trial/trial-policy'
 import { switchSampleMode } from './trial/sample-context'
 import { SERVER_ERROR_TEXT, isServerError } from '@/utils/server-error'
@@ -293,6 +295,8 @@ export default {
   created() { this.reload(); this.fitDrawer(); window.addEventListener('resize', this.fitDrawer) },
   beforeDestroy() { window.removeEventListener('resize', this.fitDrawer) },
   methods: {
+    trialNextStep,
+    trialItemLabel,
     fitDrawer() { this.drawerSize = window.innerWidth < 640 ? '100%' : '560px' },
     setTab(tab) { if (this.$route.query.tab !== tab) replaceQuery(this.$router, { ...this.$route.query, tab }) },
     tabChanged() { this.error = '' },
@@ -553,20 +557,21 @@ export default {
 </script>
 <style scoped>
 .svc { max-width: 1040px; margin: auto; padding: 24px; color: var(--tb-ink); }
-.svc-error { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--tb-line); background: #fff; }
-.svc-loading { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--tb-line); background: #fff; color: var(--tb-ink, #1B2E6E); }
+.svc-error { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--tb-line); background: var(--tb-surface); }
+.svc-loading { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--tb-line); background: var(--tb-surface); color: var(--tb-ink, #1B2E6E); }
 .svc-loading > i { font-size: 20px; margin-top: 2px; }
 .svc-loading strong { display: block; }
-.svc-loading span { color: #3D4659; font-size: 14px; }
+.svc-loading span { color: var(--tb-muted); font-size: 14px; }
 .svc-error strong { color: var(--tb-seal-text); }
-.svc-invite { padding: 16px 18px; margin-bottom: 16px; border: 1px solid var(--tb-line); background: #fff; }
+.svc-invite { padding: 16px 18px; margin-bottom: 16px; border: 1px solid var(--tb-line); background: var(--tb-surface); }
 .svc-invite h2 { margin: 0 0 10px; font-size: 18px; }
-.svc-orders__bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-.svc-latest { padding: 16px 18px; margin-bottom: 18px; background: #fff; border: 1px solid var(--tb-line); }
+.svc-orders__bar { display: flex; justify-content: flex-end; align-items: end; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.svc-orders__bar > label { display: grid; gap: 6px; }
+.svc-latest { padding: 16px 18px; margin-bottom: 18px; background: var(--tb-surface); border: 1px solid var(--tb-line); }
 .svc-drawer { padding: 0 20px 24px; }
 .svc-btn { min-height: 40px; padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .svc-btn:disabled { opacity: .55; cursor: default; }
-.svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
-.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
+.svc-btn--ghost { background: var(--tb-surface); color: var(--tb-link); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-link); border-color: var(--tb-brand); }
 @media (max-width: 640px) { .svc { padding: 14px; } }
 </style>

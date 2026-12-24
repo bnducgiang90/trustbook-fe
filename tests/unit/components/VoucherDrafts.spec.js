@@ -21,7 +21,7 @@ beforeEach(async() => {
   global.crypto = { randomUUID: () => String(++id) }
   voucherContext.mockReturnValue({ owner: 'u', mst: 'm', year: '2026' })
   request.get.mockImplementation(async path => {
-    if (path === '/dm/accounts') return { items: ['111', '131', '331', '33311'].map(sohieutk => ({ sohieutk, trang_thai: 1 })) }
+    if (path === '/dm/accounts') return { items: ['111', '131', '1331', '331', '33311'].map(sohieutk => ({ sohieutk, trang_thai: 1 })) }
     if (path === '/portal/payment_methods') return { rows: [] }
     if (path === '/portal/settings/vouchers') return { numbering: 'on_approve', overstock: 'warn', pending_invoice: false, version: 0, may_edit: false }
     return []
@@ -77,6 +77,8 @@ test('gửi thuế thuần, giữ nháp và chặn sai tenant', async() => {
   fill(vm.data.header, { tenNguoiGiaoDich: 'Khách lẻ' })
   fill(vm.data.entries[0], { debit: '111', credit: '331', chiTietCo: 'NCC', amount: '116' })
   fill(vm.data.invoiceIn[0], { tienHang: '105', thueSuat: '10%', tienThue: '11', soHoaDon: '1', ngayHoaDon: '01012026', maSoThue: 'M' })
+  // CT03: the invoice tax has to be booked before the voucher can be sent.
+  vm.data.entries.push({ key: 'tax', lineId: 'tax', debit: '1331', credit: '331', chiTietCo: 'NCC', amount: '11' })
   await vm.submitReview()
   expect(request.post).toHaveBeenCalledTimes(1)
   expect(request.post.mock.calls[0][1].payload.invoiceIn[0].thueSuat).toBe('10')

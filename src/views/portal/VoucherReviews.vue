@@ -1,47 +1,69 @@
 <template>
-  <main class="tb-page">
+  <main class="tb-page reviews">
     <header class="tb-heading"><div><router-link to="/portal/documents">Sổ chứng từ</router-link><h1>Duyệt chứng từ</h1><p>MST {{ context.mst }} · Năm {{ context.year }}</p></div>
       <button class="tb-secondary" :disabled="busy" @click="load">Tải lại</button></header>
     <p v-if="error" class="tb-notice" role="alert">{{ error }}</p>
-    <section class="tb-panel"><label>Trạng thái <select v-model="filter"><option value="">Tất cả</option><option v-for="state in ['pending','approved','returned','posted']" :key="state" :value="state">{{ labels[state] }}</option></select></label><table class="tb-grid"><thead><tr><th>Ngày</th><th>Chứng từ</th><th>Số chứng từ</th><th>STT ghi sổ</th><th>Trạng thái</th></tr></thead>
-      <tbody><tr v-for="row in visibleRows" :key="row.id"><td class="review-nowrap">{{ row.day }}</td><td><button class="tb-link" @click="selected=row.id; reason=''">{{ row.title }}</button></td><td>{{ row.voucher_number || 'Chưa cấp' }}</td><td>{{ row.stt_gs != null ? row.stt_gs : 'Chưa cấp' }}</td><td><status-text :text="labels[row.state]" /><status-text v-if="awaitingInvoice(row)" tag="small" class="review-line" text="Chờ phát hành" /></td></tr></tbody></table>
-      <p v-if="!busy && !visibleRows.length">Chưa có chứng từ trong năm làm việc.</p></section>
-    <section v-if="detail" class="tb-panel"><h2>{{ detail.title }}</h2><p>{{ detail.day }} · {{ labels[detail.state] }}<template v-if="awaitingInvoice(detail)"> · <status-text text="Chờ phát hành" /></template></p>
-      <p>Số chứng từ: {{ detail.voucher_number || (detail.signing_required && detail.state === 'approved' && !detail.signed_by ? 'Chờ ký cấp hai' : 'Chưa cấp (cấp khi duyệt)') }}</p>
-      <p>STT ghi sổ: {{ detail.stt_gs != null ? detail.stt_gs : 'Chưa cấp (cấp khi ghi sổ)' }}</p>
+    <section class="tb-panel">
+      <div class="tb-tabbar review-tabs" role="group" aria-label="Lọc theo trạng thái">
+        <button v-for="tab in tabs" :key="tab.key" type="button" :data-state="tab.key || 'all'" :aria-pressed="String(filter === tab.key)" @click="filter = tab.key">{{ tab.label }} <b>{{ tab.count }}</b></button>
+      </div>
+      <div class="tb-filters"><label class="review-search">Tìm chứng từ<input v-model="search" type="search" maxlength="180" placeholder="Diễn giải hoặc số chứng từ"></label></div>
+      <div class="review-scroll">
+        <table class="tb-grid review-list">
+          <thead><tr><th>Ngày</th><th>Chứng từ</th><th>Số chứng từ</th><th class="numeric">STT ghi sổ</th><th class="numeric">Số tiền</th><th>Trạng thái</th></tr></thead>
+          <tbody>
+            <tr v-for="row in visibleRows" :key="row.id" :class="{ 'is-open': row.id === selected }" @click="open(row)">
+              <td class="review-nowrap">{{ shortDate(row.day) }}</td>
+              <td class="review-name"><button type="button" class="tb-link" :aria-current="row.id === selected ? 'true' : null">{{ row.title }}</button></td>
+              <td class="tb-nowrap">{{ row.voucher_number || 'Chưa cấp' }}</td>
+              <td class="numeric">{{ row.stt_gs != null ? row.stt_gs : 'Chưa cấp' }}</td>
+              <td class="numeric">{{ row.total || '-' }}<template v-if="row.total && row.currency !== 'VND'"> {{ row.currency }}</template></td>
+              <td class="review-nowrap"><status-text :text="labels[row.state]" /><status-text v-if="awaitingInvoice(row)" tag="small" class="review-line" text="Chờ phát hành" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-if="!busy && !visibleRows.length" class="review-empty">{{ rows.length ? 'Không có chứng từ phù hợp.' : 'Chưa có chứng từ trong năm làm việc.' }}</p>
+    </section>
+    <section v-if="detail" class="tb-panel review-detail">
+      <div class="tb-section">
+        <h2>{{ detail.title }}</h2>
+        <span class="review-state"><status-text :text="labels[detail.state]" /><status-text v-if="awaitingInvoice(detail)" class="review-waiting" text="Chờ phát hành" /></span>
+      </div>
+      <dl class="review-info">
+        <div v-for="(item,i) in info" :key="i"><dt>{{ item[0] }}</dt><dd>{{ item[1] }}</dd></div>
+      </dl>
       <ul v-if="warnings.length" class="tb-notice review-warnings" role="status"><li v-for="(warning,i) in warnings" :key="i">{{ warning.message }}</li></ul>
-      <table class="tb-grid"><thead><tr><th>Nợ</th><th>Có</th><th>Số tiền (VND)</th><th>Diễn giải</th></tr></thead><tbody>
-        <tr v-for="(line,index) in detail.body.entries" :key="index"><td>{{ line.debit }}<small v-if="line.chiTietNo" class="review-line review-object">{{ objectText(line.debit, line.chiTietNo) }}</small></td><td>{{ line.credit }}<small v-if="line.chiTietCo" class="review-line review-object">{{ objectText(line.credit, line.chiTietCo) }}</small></td><td>{{ money(line.amount) }}</td><td>{{ line.memo }}</td></tr></tbody></table>
-      <details><summary>Thông tin chứng từ gửi duyệt</summary><pre>{{ JSON.stringify(detail.body,null,2) }}</pre></details>
-      <div v-if="detail.may_review && detail.state==='pending'" class="tb-actions">
-        <label>Lý do trả lại<input v-model.trim="reason" maxlength="500"></label>
-        <button class="tb-secondary" :disabled="busy || !reason" @click="decide('return')">Trả lại</button>
-        <button class="tb-primary" :disabled="busy" @click="decide('approve')">Duyệt</button></div>
-      <p v-if="detail.state==='approved' && detail.signing_required">{{ detail.signed_by ? 'Đã ký cấp hai' : 'Chờ ký cấp hai' }}</p>
-      <button v-if="detail.state==='approved' && detail.signing_required && !detail.signed_by && detail.may_sign" class="tb-primary" :disabled="busy" @click="decide('sign')">Ký cấp hai</button>
-      <button v-if="detail.may_review && detail.state==='approved' && (!detail.signing_required || detail.signed_by)" class="tb-primary" :disabled="busy" @click="decide('post')">Ghi sổ</button>
-      <button v-if="canReopen" type="button" class="tb-secondary" :disabled="busy" data-testid="reopen-open" @click="openReopen">Mở lại phiếu đã duyệt</button>
-      <form v-if="reopening && canReopen" class="tb-form review-reopen-form" data-testid="reopen-form" novalidate @submit.prevent="submitReopen">
-        <h4>Mở lại phiếu đã duyệt</h4>
-        <p class="review-reopen-meta">
-          Số chứng từ: <strong>{{ detail.voucher_number || 'Chưa cấp' }}</strong> ·
-          Phiên bản: <strong>v{{ detail.version }}</strong> ·
-          Người duyệt: <strong>{{ detail.approved_by_name || detail.approved_by || '-' }}</strong> ·
-          Chữ ký: <strong>{{ detail.signed_by ? 'Đã ký' : 'Chưa ký' }}</strong>
-        </p>
-        <p class="tb-notice" role="alert" data-testid="reopen-warning">
-          Cảnh báo: Mở lại phiếu sẽ xóa hiệu lực duyệt và chữ ký hiện tại, tăng phiên bản và chuyển phiếu về trạng thái trả lại. Sau khi sửa và duyệt lại, bắt buộc phải ký mới đúng phiên bản trước khi ghi sổ.
-        </p>
-        <label>Lý do mở lại (1–500 ký tự)
-          <input v-model.trim="reopenReason" maxlength="500" required data-testid="reopen-reason">
-        </label>
-        <div class="tb-actions">
-          <button type="submit" class="tb-primary" :disabled="busy || !validReopenReason" data-testid="reopen-submit">Xác nhận mở lại</button>
-          <button type="button" class="tb-secondary" :disabled="busy" @click="reopening = false">Hủy</button>
+      <h3>Hạch toán</h3>
+      <div class="review-scroll">
+        <table class="tb-grid review-ledger">
+          <thead><tr><th>Nợ</th><th>Có</th><th class="numeric">Số tiền ({{ view.currency }})</th><th v-if="view.currency !== 'VND'" class="numeric">Quy đổi (VND)</th><th>Diễn giải</th></tr></thead>
+          <tbody>
+            <tr v-for="(line,index) in view.entries" :key="index">
+              <td>{{ line.debit }}<small v-if="line.chiTietNo" class="review-line review-object">{{ objectText(line.debit, line.chiTietNo) }}</small></td>
+              <td>{{ line.credit }}<small v-if="line.chiTietCo" class="review-line review-object">{{ objectText(line.credit, line.chiTietCo) }}</small></td>
+              <td class="numeric">{{ line.amount }}</td>
+              <td v-if="view.currency !== 'VND'" class="numeric">{{ line.baseAmount }}</td>
+              <td class="review-memo">{{ line.memo }}<small v-for="(note,n) in line.notes" :key="n" class="review-line review-note">{{ note }}</small></td>
+            </tr>
+          </tbody>
+          <tfoot><tr><td colspan="2">Cộng</td><td class="numeric" data-testid="review-total">{{ view.total || 'Không cộng được' }}</td><td v-if="view.currency !== 'VND'" class="numeric">{{ view.baseTotal }}</td><td /></tr></tfoot>
+        </table>
+      </div>
+      <template v-for="table in view.tables">
+        <h3 :key="table.tab + '-title'">{{ table.tab === 'invoiceOut' && invoiceLines.length ? table.title + ' khi gửi duyệt' : table.title }}</h3>
+        <div :key="table.tab" class="review-scroll">
+          <table class="tb-grid" :data-tab="table.tab">
+            <thead><tr><th v-for="(column,c) in table.columns" :key="c" :class="{ numeric: column.numeric }">{{ column.label }}</th></tr></thead>
+            <tbody>
+              <template v-for="(row,r) in table.rows">
+                <tr :key="r"><td v-for="(value,c) in row.cells" :key="c" :class="{ numeric: table.columns[c].numeric }">{{ value }}</td></tr>
+                <tr v-if="row.notes.length" :key="r + '-notes'" class="review-notes"><td :colspan="table.columns.length || 1"><small v-for="(note,n) in row.notes" :key="n" class="review-line review-note">Dòng {{ r + 1 }}: {{ note }}</small></td></tr>
+              </template>
+            </tbody>
+          </table>
         </div>
-      </form>
-      <router-link v-if="detail.header_id" :to="{path:'/portal/entries',query:{ref:detail.header_id,from:detail.day,to:detail.day}}">Xem hạch toán {{ detail.header_id }}</router-link>
-      <router-link v-if="detail.state==='returned' && detail.mine && detail.body.schemaVersion" :to="{path:'/portal/drafts',query:{id:detail.id}}">Sửa bản nháp</router-link>
+      </template>
       <div v-if="invoiceLines.length" class="review-invoices">
         <h3>Hóa đơn bán ra</h3>
         <table class="tb-grid"><thead><tr><th>Dòng</th><th>Người mua</th><th class="numeric">Tiền hàng</th><th class="numeric">Tiền thuế</th><th>Ký hiệu</th><th>Số hóa đơn</th><th>Ngày hóa đơn</th><th>Tình trạng</th></tr></thead>
@@ -61,7 +83,43 @@
           <div class="tb-actions"><button type="submit" class="tb-primary" :disabled="busy">Lưu hóa đơn</button><button type="button" class="tb-secondary" :disabled="busy" @click="invoice=null">Thôi</button></div>
         </form>
       </div>
-      <h3>Lịch sử</h3><ol><li v-for="(event,i) in detail.history" :key="i">{{ eventLabel(event) }} · {{ new Date(event.reopenedAt || event.at).toLocaleString('vi-VN') }} · {{ event.reopenedBy || event.actor }} {{ event.reason }}<small v-if="event.action === 'invoice'" class="review-line">{{ invoiceChange(event) }}</small><small v-if="event.action === 'reopen' && hasPriorReopen(event)" class="review-line" data-testid="reopen-prior-info">Bản trước: v{{ priorVersionOf(event) }}<template v-if="priorApprovedByOf(event)"> · duyệt {{ priorApprovedByOf(event) }}</template><template v-if="priorSignedByOf(event)"> · ký {{ priorSignedByOf(event) }}</template></small></li></ol>
+      <h3>Lịch sử</h3><ol><li v-for="(event,i) in detail.history" :key="i">{{ eventLabel(event) }} · {{ new Date(event.reopenedAt || event.at).toLocaleString('vi-VN') }} · {{ eventName(event) }} {{ event.reason }}<small v-if="event.action === 'invoice'" class="review-line">{{ invoiceChange(event) }}</small><small v-if="event.action === 'reopen' && hasPriorReopen(event)" class="review-line" data-testid="reopen-prior-info">Bản trước: v{{ priorVersionOf(event) }}<template v-if="priorApprovedByOf(event)"> · duyệt {{ historyName(priorApprovedByOf(event)) }}</template><template v-if="priorSignedByOf(event)"> · ký {{ historyName(priorSignedByOf(event)) }}</template></small></li></ol>
+      <div v-if="problems.length" class="tb-notice" role="alert" data-testid="review-problems">
+        <p v-for="(problem,i) in problems" :key="i">{{ problem }}</p>
+        <strong>{{ remedy }}</strong>
+      </div>
+      <div class="review-actions">
+        <template v-if="detail.may_review && detail.state==='pending'">
+          <label class="review-reason">Lý do trả lại<input v-model.trim="reason" maxlength="500"></label>
+          <button class="tb-secondary" :disabled="busy || !reason" @click="decide('return')">Trả lại</button>
+          <button class="tb-primary" :disabled="busy" @click="decide('approve')">Duyệt</button>
+        </template>
+        <p v-if="detail.state==='approved' && detail.signing_required">{{ detail.signed_by ? 'Đã ký cấp hai' : 'Chờ ký cấp hai' }}</p>
+        <button v-if="detail.state==='approved' && detail.signing_required && !detail.signed_by && detail.may_sign" class="tb-primary" :disabled="busy" @click="decide('sign')">Ký cấp hai</button>
+        <button v-if="detail.may_review && detail.state==='approved' && (!detail.signing_required || detail.signed_by)" class="tb-primary" :disabled="busy" @click="decide('post')">Ghi sổ</button>
+        <button v-if="canReopen" type="button" class="tb-secondary" :disabled="busy" data-testid="reopen-open" @click="openReopen">Mở lại phiếu đã duyệt</button>
+        <router-link v-if="detail.header_id" :to="{path:'/portal/entries',query:{ref:detail.header_id,from:detail.day,to:detail.day}}">Xem hạch toán {{ detail.header_id }}</router-link>
+        <router-link v-if="detail.state==='returned' && detail.mine && detail.body.schemaVersion" :to="{path:'/portal/drafts',query:{id:detail.id}}">Sửa bản nháp</router-link>
+      </div>
+      <form v-if="reopening && canReopen" class="tb-form review-reopen-form" data-testid="reopen-form" novalidate @submit.prevent="submitReopen">
+        <h4>Mở lại phiếu đã duyệt</h4>
+        <p class="review-reopen-meta">
+          Số chứng từ: <strong>{{ detail.voucher_number || 'Chưa cấp' }}</strong> ·
+          Phiên bản: <strong>v{{ detail.version }}</strong> ·
+          Người duyệt: <strong>{{ detail.approved_by_name || detail.approved_by || '-' }}</strong> ·
+          Chữ ký: <strong>{{ detail.signed_by ? 'Đã ký' : 'Chưa ký' }}</strong>
+        </p>
+        <p class="tb-notice" role="alert" data-testid="reopen-warning">
+          Cảnh báo: Mở lại phiếu sẽ xóa hiệu lực duyệt và chữ ký hiện tại, tăng phiên bản và chuyển phiếu về trạng thái trả lại. Sau khi sửa và duyệt lại, bắt buộc phải ký mới đúng phiên bản trước khi ghi sổ.
+        </p>
+        <label>Lý do mở lại (1–500 ký tự)
+          <input v-model.trim="reopenReason" maxlength="500" required data-testid="reopen-reason">
+        </label>
+        <div class="tb-actions">
+          <button type="submit" class="tb-primary" :disabled="busy || !validReopenReason" data-testid="reopen-submit">Xác nhận mở lại</button>
+          <button type="button" class="tb-secondary" :disabled="busy" @click="reopening = false">Hủy</button>
+        </div>
+      </form>
     </section>
   </main>
 </template>
@@ -71,22 +129,49 @@ import { voucherContext } from './voucher-session'
 import StatusText from '@/components/StatusText'
 import { resendOnce, noAnswer } from './voucher-draft'
 import { parseCostError } from './stock-cost'
+import { isInvoiceIssue, issueText } from './voucher-assist'
+import { reviewView, voucherTotal } from './voucher-review'
+import { plainMessage } from './voucher-allocations'
+import { fold } from './voucher-fields'
 
 // Accounts 131 and 331 hold a partner code.
 const partnerSide = account => ({ 131: 'customer', 331: 'supplier' })[String(account || '').slice(0, 3)] || ''
+const personName = value => typeof value === 'string' ? value.trim() : ''
 export default {
   name: 'VoucherReviews',
   components: { StatusText },
   data() {
-    return { filter: '', rows: [], selected: this.$route.query.id, busy: false, error: '', reason: '', invoice: null, context: voucherContext(),
-      reopening: false, reopenReason: '', reopenRequestId: '',
+    return { filter: null, search: '', rows: [], selected: this.$route.query.id, busy: false, error: '', reason: '', invoice: null, context: voucherContext(),
+      reopening: false, reopenReason: '', reopenRequestId: '', problems: [],
       partners: null, ownDetails: [], namesAsked: false,
       invoiceFields: [{ key: 'mauHoaDon', label: 'Mẫu số', max: 20 }, { key: 'kyHieu', label: 'Ký hiệu', max: 20 }, { key: 'soHoaDon', label: 'Số hóa đơn', max: 15 }, { key: 'ngayHoaDon', label: 'Ngày hóa đơn', type: 'date' }, { key: 'maTraCuu', label: 'Mã tra cứu (nếu có)', max: 50 }],
       labels: { pending: 'Chờ duyệt', approved: 'Đã duyệt', posted: 'Đã ghi sổ', returned: 'Đã trả lại', submit: 'Gửi duyệt', resubmit: 'Gửi lại', approve: 'Duyệt', sign: 'Ký cấp hai', post: 'Ghi sổ', return: 'Trả lại', invoice: 'Điền hóa đơn', reopen: 'Mở lại' }}
   },
   computed: {
-    visibleRows() { return this.rows.filter(r => !this.filter || r.state === this.filter) },
+    tabs() {
+      return ['pending', 'approved', 'posted', 'returned', ''].map(key => ({
+        key, label: key ? this.labels[key] : 'Tất cả', count: this.rows.filter(r => !key || r.state === key).length
+      }))
+    },
+    visibleRows() {
+      const wanted = fold(this.search)
+      return this.rows.filter(r => (!this.filter || r.state === this.filter) &&
+        (!wanted || fold(r.title + ' ' + (r.voucher_number || '')).includes(wanted)))
+    },
     detail() { return this.rows.find(r => r.id === this.selected) },
+    view() { return reviewView(this.detail && this.detail.body, this.partnerById) },
+    // The facts of the voucher row between what its content says.
+    info() {
+      const detail = this.detail
+      const list = this.view.info.slice()
+      const waiting = detail.signing_required && detail.state === 'approved' && !detail.signed_by
+      list.splice(list.length && list[0][0] === 'Loại chứng từ' ? 1 : 0, 0,
+        ['Ngày chứng từ', this.shortDate(detail.day)],
+        ['Số chứng từ', detail.voucher_number || (waiting ? 'Chờ ký cấp hai' : 'Cấp khi duyệt')],
+        ['STT ghi sổ', detail.stt_gs != null ? detail.stt_gs : 'Cấp khi ghi sổ'])
+      list.push(['Người gửi', personName(detail.submitted_by_name) || 'Không rõ'])
+      return list
+    },
     // Stock warnings of the latest submit, approval or posting. The history keeps them, so the approver
     // reads what the sender was told before posting.
     warnings() {
@@ -100,12 +185,19 @@ export default {
       return stored && stored.id === this.selected ? stored.list : []
     },
     needsNames() {
-      const entries = (this.detail && (this.detail.body || {}).entries) || []
-      return entries.some(l => (partnerSide(l.debit) && l.chiTietNo) || (partnerSide(l.credit) && l.chiTietCo))
+      const body = (this.detail && this.detail.body) || {}
+      const header = body.header || {}
+      return Boolean(header.khachHang || header.nhaCungCap) || (body.entries || []).some(l => (partnerSide(l.debit) && l.chiTietNo) || (partnerSide(l.credit) && l.chiTietCo))
     },
     invoiceLines() {
       const detail = this.detail
       return (detail && detail.state === 'posted' && detail.invoice_lines) || []
+    },
+    // What the sender has to do when the content of the voucher is refused.
+    remedy() {
+      if (this.detail.state === 'pending') return 'Bấm Trả lại (ghi lý do) để người lập sửa rồi gửi lại.'
+      return this.canReopen ? 'Bấm Mở lại phiếu đã duyệt để người lập sửa rồi gửi lại.'
+        : 'Nhờ người có quyền mở lại phiếu (không phải người lập) bấm Mở lại phiếu.'
     },
     canReopen() {
       const d = this.detail
@@ -117,7 +209,7 @@ export default {
     }
   },
   watch: {
-    selected() { this.invoice = null; this.reopening = false; this.reopenReason = ''; this.reopenRequestId = '' },
+    selected() { this.problems = []; this.invoice = null; this.reopening = false; this.reopenReason = ''; this.reopenRequestId = '' },
     needsNames(needed) { if (needed) this.loadNames() }
   },
   created() { this.load() },
@@ -157,6 +249,14 @@ export default {
       return code + ', ' + this.partnerName(side, code)
     },
     money(value) { return Number(value).toLocaleString('vi-VN') },
+    partnerById(id) {
+      const found = (this.partners || []).find(p => String(p.customer_id) === id || String(p.supplier_id) === id)
+      return found ? found.name + ' (' + found.partner_code + ')' : ''
+    },
+    open(row) {
+      this.selected = row.id
+      this.reason = ''
+    },
     shortDate(value) { return value ? value.split('-').reverse().join('/') : '' },
     // Posted vouchers carry the state from the server. Before posting, a sales line with neither number nor date waits.
     awaitingInvoice(row) {
@@ -215,6 +315,13 @@ export default {
     eventLabel(event) {
       return event.action === 'invoice' && event.old && event.old.soHoaDon ? 'Sửa hóa đơn' : this.labels[event.action]
     },
+    eventName(event) {
+      return (event.action === 'reopen' && personName(event.reopenedByName)) || personName(event.actorName) || 'Không rõ'
+    },
+    historyName(id) {
+      const match = this.detail.history.find(event => event.actor === id && personName(event.actorName))
+      return match ? personName(match.actorName) : 'Không rõ'
+    },
     priorVersionOf(event) {
       return event.priorVersion != null ? event.priorVersion : event.previous_version
     },
@@ -233,10 +340,14 @@ export default {
       return 'Dòng ' + event.line + ': ' + text(event.new || {}) + before
     },
     async load() {
-      this.busy = true; this.error = ''
+      this.busy = true; this.error = ''; this.problems = []
+      const before = this.detail && this.detail.state
       try {
         const rows = await request.get('/portal/voucher-reviews', { localErrors: true })
-        this.rows = rows.map(r => ({ ...r, body: JSON.parse(r.body), history: JSON.parse(r.history) }))
+        this.rows = rows.map(r => {
+          const body = JSON.parse(r.body)
+          return { ...r, body, history: JSON.parse(r.history), total: voucherTotal(body.entries), currency: String(body.currency || 'VND').toUpperCase() }
+        })
         // G15: opened from the document ledger with ?header=TBV..., select that voucher to show its history.
         const header = this.$route.query.header
         if (header) {
@@ -244,7 +355,15 @@ export default {
           if (match) this.selected = match.id
           else this.error = 'Chứng từ ' + header + ' không qua luồng duyệt trong năm này, hoặc bạn không phải người lập hay người duyệt nên chưa xem được nhật ký.'
         }
+        this.showTab(before)
       } catch (e) { this.error = 'Chưa tải được danh sách chứng từ.' } finally { this.busy = false }
+    },
+    // First visit: the tab of the voucher asked for, else what waits for approval. Later the tab follows the
+    // open voucher when its state changes, so it stays in the list.
+    showTab(before) {
+      const state = this.detail && this.detail.state
+      if (this.filter === null) this.filter = state || (this.rows.some(r => r.state === 'pending') ? 'pending' : '')
+      else if (this.filter && this.filter === before && state) this.filter = state
     },
     openReopen() {
       this.reopening = true
@@ -292,7 +411,7 @@ export default {
       } finally { this.busy = false }
     },
     async decide(action) {
-      this.busy = true; this.error = ''
+      this.busy = true; this.error = ''; this.problems = []
       const url = '/portal/voucher-reviews/' + this.selected
       const body = { action, version: this.detail.version, reason: this.reason }
       try {
@@ -311,19 +430,47 @@ export default {
         const data = (e.response && e.response.data) || {}
         if (data.code === 'version_conflict') await this.load()
         const parsed = parseCostError(e, 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.')
-        this.error = (!noAnswer(e) && (data.message || (parsed.isCostCloseBlocker ? parsed.message : ''))) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.'
+        this.error = (!noAnswer(e) && (plainMessage(data.message) || (parsed.isCostCloseBlocker ? parsed.message : ''))) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.'
+        // Figures that do not match, or cannot be read: name each place. The server message is one of them.
+        const wrong = (data.issues || data.errors || []).filter(i => i.severity !== 'warning' && (isInvoiceIssue(i) || i.code === 'invalid_number'))
+        this.problems = wrong.map(i => isInvoiceIssue(i) ? issueText(i) : plainMessage(i.message))
+        if (this.problems.length) this.error = 'Chứng từ chưa hợp lệ. Xem chi tiết bên dưới.'
       } finally { this.busy = false }
     }
   }
 }
 </script>
-<style scoped>pre { white-space:pre-wrap; overflow-wrap:anywhere }
+<style scoped>
 .review-line { display: block; }
-.review-object { color: var(--tb-muted); overflow-wrap: anywhere; }
-.review-invoices { overflow-x: auto; }
+.review-object, .review-note { color: var(--tb-muted); overflow-wrap: anywhere; }
+.review-tabs { margin: 0; padding: 8px 20px 4px; border: 0; border-radius: 0; }
+.review-tabs + .tb-filters { padding-top: 8px; }
+.review-tabs b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.review-search { flex: 1 1 220px; max-width: 420px; }
 /* The tables scroll sideways on a phone, so words, dates and amounts are not broken apart. */
-.tb-grid th, .tb-grid td { overflow-wrap: normal; }
+.review-scroll, .review-invoices { overflow-x: auto; }
+.tb-grid th, .tb-grid td { overflow-wrap: normal; vertical-align: top; }
 .review-nowrap, .tb-grid .numeric { white-space: nowrap; }
+.tb-grid .numeric { text-align: right; }
+.review-list tbody tr { cursor: pointer; }
+.review-list tbody tr.is-open td { background: var(--tb-head); }
+.review-list .tb-link { text-align: left; }
+.review-name, .review-memo { min-width: 180px; }
+.review-ledger tfoot td { font-weight: 700; background: var(--tb-tint); }
+.review-empty { margin: 0; padding: 16px 20px; }
+.review-detail h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.review-state { display: flex; gap: 12px; flex-wrap: wrap; }
+.review-detail h3 { margin: 20px 20px 8px; font-size: 15px; color: var(--tb-link); }
+.review-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 20px; margin: 0; padding: 0 20px 8px; }
+.review-info dt { font-size: 13px; color: var(--tb-muted); }
+.review-info dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.review-detail > ol { margin: 0 20px 16px; padding-left: 18px; }
 .review-invoices td:nth-child(2) { min-width: 180px; }
+.review-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--tb-line); background: var(--tb-tint); }
+.review-actions p { margin: 0; align-self: center; }
+.review-actions > a { align-self: center; }
+.review-reason { display: grid; gap: 4px; flex: 1 1 240px; font-size: 13px; color: var(--tb-muted); }
+.review-reason input { min-width: 0; padding: 8px 10px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); background: var(--tb-surface); color: var(--tb-ink); }
 .review-invoice-form h4, .review-invoice-form > p { flex-basis: 100%; margin: 0; }
-.review-warnings { list-style: none; margin: 0; }</style>
+.review-warnings { list-style: none; margin: 8px 20px 0; padding: 10px 14px; border: 1px solid var(--tb-seal-text); border-radius: var(--tb-radius); }
+</style>

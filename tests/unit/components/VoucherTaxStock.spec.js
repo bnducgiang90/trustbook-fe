@@ -70,9 +70,9 @@ test('không khấu trừ: không còn dòng 1331, thuế cộng vào hàng; đ�
   const deductible = ledger(vm)
   expect(deductible).toEqual([['1561', '1.000.000', ''], ['1331', '100.000', '']])
   mark(vm, true)
-  const marked = () => [ledger(vm), vm.data.stockIn[0].thueKhongKhauTru, vm.data.stockIn[0].dongHachToan, vm.gap]
+  const marked = () => [ledger(vm), vm.data.stockIn[0].thueKhongKhauTru, vm.data.stockIn[0].dongHachToan, vm.invoiceHints]
   const first = marked()
-  expect(first).toEqual([[['1561', '1.000.000', '']], '100000', '1', ''])
+  expect(first).toEqual([[['1561', '1.000.000', '']], '100000', '1', []])
   await vm.$nextTick()
   expect(wrapper.find('.deduction').text()).toContain('Thuế không khấu trừ 100.000')
   mark(vm, false)

@@ -176,7 +176,8 @@ describe('Trial 02: SubscriptionBanner, PlanStatus, F-10/Q06, and 7 in-app miles
     expect(partnerTrial.find('[data-testid="trial-phase-badge"]').text()).toContain('2/5 mốc')
     expect(partnerTrial.find('[data-testid="trial-extend-btn"]').exists()).toBe(true)
     expect(partnerTrial.find('[data-testid="trial-switch-btn"]').exists()).toBe(true)
-    expect(partnerTrial.find('[data-testid="trial-sample-btn"]').exists()).toBe(true)
+    // P2-02: the way into sample data is hidden for now; Ba1712FixB.spec.js covers the flag.
+    expect(partnerTrial.find('[data-testid="trial-sample-btn"]').exists()).toBe(false)
     partnerTrial.destroy()
   })
 

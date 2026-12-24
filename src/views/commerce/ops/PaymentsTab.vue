@@ -49,6 +49,8 @@
         <el-table-column label="Đơn" width="110"><template slot-scope="{row}"><span class="mono">{{ row.transfer_code }}</span></template></el-table-column>
         <el-table-column label="Giao dịch gốc" min-width="200"><template slot-scope="{row}"><span class="mono">{{ row.reference }}</span></template></el-table-column>
         <el-table-column label="Số tiền hoàn" width="130" align="right"><template slot-scope="{row}"><span class="num">{{ money(row.amount) }}</span></template></el-table-column>
+        <el-table-column label="Loại" width="110"><template slot-scope="{row}">{{ row.kind === 'order' ? 'Cả đơn' : 'Phần thừa' }}</template></el-table-column>
+        <el-table-column label="Lý do" prop="reason" min-width="180" />
         <el-table-column label="Lập lúc" width="150"><template slot-scope="{row}">{{ time(row.created_at) }}</template></el-table-column>
         <el-table-column label="Thao tác" width="84" align="center"><template slot-scope="{row}"><row-action v-if="me.canApprove" icon="el-icon-finished" label="Đã hoàn tiền" :disabled="busy" @click="refundDone(row)" /></template></el-table-column>
       </el-table>
@@ -141,7 +143,13 @@ export default {
     },
     refundDone(row) {
       return this.$prompt('Mã giao dịch hoàn tiền trên sao kê', 'Đã hoàn tiền ' + this.money(row.amount), { inputPattern: /\S{3,}/, inputErrorMessage: 'Nhập mã giao dịch hoàn tiền' })
-        .then(({ value }) => this.run(() => request.post('/commerce/ops/payments/refunds/' + row.id + '/done', { reference: value }, local)).then(this.load))
+        .then(async({ value }) => {
+          await this.run(() => request.post('/commerce/ops/payments/refunds/' + row.id + '/done', { reference: value }, local))
+          // Reading the list again clears the message, so the server's refusal is put back.
+          const refused = this.error
+          await this.load()
+          if (refused) this.error = refused
+        })
         .catch(() => {})
     },
     saved() { this.recording = null; this.$message.success('Đã ghi nhận. Chờ người thứ hai duyệt.'); return this.load() },

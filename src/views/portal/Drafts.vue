@@ -93,7 +93,7 @@
                 </select>
               </label>
               <div v-else-if="isLookup(f[2])" :key="f[0]" class="lookup-field">
-                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :data-header="f[0]" :maxlength="{ soTaiKhoan: 50, nganHang: 150 }[f[0]]" :aria-label="f[1]" :title="'F2 để tra cứu ' + f[1]" @input="headerInput(f[0])" @keydown="lookupKey($event, data.header, f[0], f[2])"><small v-if="f[0]==='tenNguoiGiaoDich'">{{ data.header.maNguoiGiaoDich }}</small></label>
+                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :data-header="f[0]" :maxlength="{ soTaiKhoan: 50, nganHang: 150 }[f[0]]" :aria-label="f[1]" :title="'F2 để tra cứu ' + f[1]" @input="headerInput(f[0])" @keydown="lookupKey($event, data.header, f[0], f[2])"></label>
                 <button
                   type="button"
                   :aria-label="'Tra cứu ' + f[1]"
@@ -102,6 +102,7 @@
                 >
                   <i class="el-icon-search" aria-hidden="true" />
                 </button>
+                <small v-if="f[0] === 'tenNguoiGiaoDich' && data.header.maNguoiGiaoDich" class="lookup-code">{{ data.header.maNguoiGiaoDich }}</small>
               </div>
               <label v-else-if="f[0]==='email'" :key="f[0]">Email<input v-model="data.header.email" data-header="email" maxlength="254" inputmode="email" @blur="trimEmail"></label>
               <label v-else :key="f[0]">{{ f[1] }}<input v-model="data.header[f[0]]"></label>
@@ -126,7 +127,7 @@
             </button>
             <router-link v-if="issue.link" :key="'link-' + n" class="tb-link issue-link" :to="issue.link">Mở màn khai báo</router-link>
           </template>
-          <button type="button" @click="submitReview">Thử lại</button>
+          <button type="button" @click="retryAction === 'submit' ? submitReview() : save()">Thử lại</button>
         </div>
         <div v-if="conflicts.length" class="tb-notice">
           Dữ liệu sửa tay khác đối tác hoặc tài khoản mới.
@@ -184,7 +185,7 @@
           </dl>
         </details>
         <div class="mobile-lines">
-          <button type="button" @click="$refs.date.focus()">Trở về đầu phiếu</button>
+          <button type="button" class="tb-secondary" @click="$refs.date.focus()">Trở về đầu phiếu</button>
           <label>Dòng đang sửa
             <select v-model.number="mobileIndex">
               <option v-for="(row, i) in lines" :key="row.key" :value="i">Dòng {{ i + 1 }}</option>
@@ -325,7 +326,7 @@
         <footer class="save-bar">
           <div>
             Tổng hạch toán<span v-if="data.currency"> ({{ data.currency.toUpperCase() }})</span> <strong>{{ totals.total }}</strong><span v-if="vndTotal">, quy đổi <strong>{{ vndTotal }}</strong> VND</span> · {{ entryCount }} dòng
-            <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small><small v-if="gap" class="gap-note"> Hạch toán {{ gap.startsWith('-') ? 'thiếu' : 'thừa' }} {{ gap.replace('-', '') }} so với vật tư và thuế đầu vào.</small><span role="status">{{ status }}</span>
+            <small v-if="totals.invalid"> · {{ totals.invalid }} dòng chưa tính</small><small v-if="gap" class="gap-note" data-testid="stock-gap"> Hạch toán {{ gap.startsWith('-') ? 'thiếu' : 'thừa' }} {{ gap.replace('-', '') }} so với vật tư và thuế đầu vào.</small><small v-for="hint in invoiceHints" :key="hint" class="gap-note" data-testid="invoice-hint"> {{ hint }}</small><span role="status">{{ status }}</span>
           </div>
           <button v-if="canDelete" type="button" class="tb-secondary draft-delete" :disabled="busy" @click="removeDraft">Xóa nháp</button>
           <button type="button" class="tb-secondary" :disabled="busy" @click="submitReview">Gửi duyệt</button>
@@ -496,8 +497,8 @@ import { banks } from './banks'
 import { readWork, saveWork, removeWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
-import { expandAmount, derive, columnTotals, purchaseGap, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
-import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
+import { expandAmount, derive, columnTotals, stockGap, invoiceCheck, isInvoiceIssue, issueText, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
+import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue, plainMessage } from './voucher-allocations'
 import { quickCreateItem, normalizeItem, openingStatusText, groupCodeFor, isUuid, servesWarehouse, holdsAccount, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
 import { SERVER_ERROR_TEXT } from '@/utils/server-error'
 import { fetchCostReference } from './stock-cost'
@@ -531,7 +532,7 @@ export default {
       mountedPath: this.$route.path,
       vouchers,
       sections,
-      issues: [], conflicts: [], paymentManual: false, validating: false, detailsCache: {},
+      issues: [], retryAction: 'save', conflicts: [], paymentManual: false, validating: false, detailsCache: {},
       context: voucherContext(),
       unitName: '',
       unitYears: [],
@@ -780,8 +781,17 @@ export default {
     hasTotals() {
       return this.fields.some(f => f[2] === 'money') && this.lines.filter(populated).length > 1
     },
+    // Stock without a purchase invoice. With one, the CT03 findings below take its place.
     gap() {
-      return this.tabs.includes('stockIn') || this.tabs.includes('invoiceIn') ? purchaseGap(this.data, this.scale) : null
+      return this.tabs.includes('stockIn') ? stockGap(this.data, this.scale) : null
+    },
+    // CT03 on what a save would send. The server only checks from submit on, so a draft learns it from here.
+    invoiceFindings() {
+      if (!this.draft || !this.allowedTabs.includes('invoiceIn')) return []
+      return invoiceCheck(storedDraft(this.draft, this.context.year).details)
+    },
+    invoiceHints() {
+      return [...new Set(this.invoiceFindings.map(finding => finding.message))]
     },
     autoHint() {
       return { stockIn: 'Thành tiền và Thanh toán tự tính', stockOut: 'Thành tiền và Thanh toán tự tính',
@@ -1652,9 +1662,11 @@ export default {
       const fieldKey = field === 'thueKhongKhauTru' ? (tab === 'stockIn' ? 'thanhTien' : 'amount') : field
       const elementRef = tab === 'header' ? fieldKey : [tab, rowIndex, fieldKey].join('-')
       const sectionLabels = Object.fromEntries(Object.entries(sections).map(([k, [label]]) => [k, label]))
-      const message = (raw.expected != null || raw.actual != null || raw.delta != null || raw.message)
+      let message = (raw.expected != null || raw.actual != null || raw.delta != null || raw.message)
         ? formatServerIssue(raw, sectionLabels)
         : fallbackMessage
+      // CT03 sentences already state the figures.
+      if (isInvoiceIssue(raw)) message = issueText(raw)
       return { server: true, tab, rowIndex, fieldKey, message, link, elementRef, code: raw.code, entryId: raw.entryId }
     },
     awaitingIssue(row) {
@@ -1756,6 +1768,11 @@ export default {
           }
         })
       }
+      for (const finding of this.invoiceFindings.filter(f => f.severity === 'error')) {
+        // A finding counts the lines that are sent; the blank ones are not.
+        const sent = this.data[finding.tab].map((row, i) => (isPopulatedDraftLine(row) ? i : null)).filter(i => i !== null)
+        add(finding.tab, sent[finding.row - 1], finding.field, finding.message)
+      }
       return errors
     },
     deriveForReview() {
@@ -1775,12 +1792,18 @@ export default {
       this.validating = true
       await this.repairGroupCodes()
       const before = signature(this.draft)
+      this.retryAction = 'submit'
       try { this.issues = await this.validateForSubmit() } finally { this.validating = false }
       if (!this.sameContext()) return
       if (before !== signature(this.draft)) { this.error = 'Phiếu đã thay đổi. Vui lòng kiểm tra và gửi lại.'; return }
       if (this.issues.length) return this.focusIssue(this.issues[0])
       const kind = vouchers.find(v => v[0] === this.data.kind)
-      if (!kind || !(await this.save())) return
+      if (!kind) return
+      if (!(await this.save())) {
+        // The save was a step of sending: "Thử lại" sends again.
+        this.retryAction = 'submit'
+        return
+      }
       const snapshot = storedDraft(this.draft, this.context.year)
       this.busy = true
       let sending = false
@@ -1843,13 +1866,14 @@ export default {
         this.error = data.message || 'Phiên bản trình duyệt hiện tại chưa hỗ trợ đủ dữ liệu phân bổ nhiều đích. Tải lại trang để cập nhật, dữ liệu đang nhập vẫn được giữ.'
         return
       }
-      this.error = data.message || 'Chưa gửi được chứng từ.'
+      this.error = plainMessage(data.message) || 'Chưa gửi được chứng từ.'
       if (data.code === 'version_conflict') return this.loadReviewMeta(id)
       const list = Array.isArray(data.issues) && data.issues.length ? data.issues : (data.errors || [])
       const issues = list.map(error => this.serverIssue(error, this.error)).filter(Boolean)
       if (!issues.length) return
       this.error = ''
       this.issues = issues
+      this.retryAction = 'submit'
       this.busy = false
       this.$nextTick(() => this.focusIssue(issues[0]))
     },
@@ -1907,6 +1931,7 @@ export default {
         }
         this.$set(editing.details, 'savedAt', saved.details.savedAt)
         this.baseline = signature(snapshot)
+        this.issues = []
         this.rows = [saved, ...this.rows.filter((r) => r.id !== saved.id)]
         this.$store.dispatch('vouchers/loadCounts')
         this.$message.success('Đã lưu chứng từ nháp')
@@ -1914,6 +1939,7 @@ export default {
       } catch (e) {
         if (e.response && e.response.status === 401) this.expired = true
         const data = (e.response && e.response.data) || {}
+        this.retryAction = 'save'
         const serverIssues = Array.isArray(data.issues) && data.issues.length
           ? data.issues.map(item => this.serverIssue(item, data.message || '')).filter(Boolean)
           : []
@@ -1928,7 +1954,7 @@ export default {
             : e.response && e.response.status === 401
               ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
               : data.code && data.message
-                ? data.message
+                ? plainMessage(data.message)
                 : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
         return false
       } finally {
@@ -2551,8 +2577,9 @@ export default {
 .voucher .entry-panel .tb-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-  align-items: end;
+  align-items: start;
 }
+.voucher .entry-panel .tb-form label { line-height: 20px; }
 .voucher .tb-form input,
 .voucher .tb-form select,
 .lookup-field label {
@@ -2580,15 +2607,15 @@ export default {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: var(--tb-control-height);
+  margin-top: 26px;
 }
 .voucher .entry-panel form > .issue { margin: 0 20px 12px; }
 .voucher input[type='checkbox'] {
   width: auto;
 }
-.lookup-field button {
-  flex: none;
-}
+.lookup-field button { width: var(--tb-control-height); height: var(--tb-control-height); padding: 0; }
+.lookup-code { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .bank-ask {
   grid-column: 1 / -1;
   display: flex;
@@ -2602,8 +2629,7 @@ export default {
 .voucher .deduction label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .voucher .stock-cell small { display: block; }
 .alloc-editor { display: grid; gap: 10px; }
-.alloc-row { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1fr auto; gap: 8px; align-items: center; }
-.alloc-row input, .alloc-row select { min-height: 36px; padding: 4px 8px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); min-width: 0; }
+.alloc-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) auto; gap: 8px; align-items: center; }
 .tb-dark .voucher .save-bar {
   background: var(--tb-tint);
 }
@@ -2620,8 +2646,7 @@ export default {
 }
 .section-tabs,
 .save-bar,
-.cell,
-.lookup-field {
+.cell {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2634,11 +2659,11 @@ export default {
   background: var(--tb-action);
   color: white;
 }
-.lookup-field label {
-  flex: 1;
-}
 .lookup-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
+  gap: 6px;
 }
 .grid-scroll {
   overflow: auto;
@@ -2712,6 +2737,23 @@ export default {
 }
 .mobile-lines {
   display: none;
+}
+@media (min-width: 681px) {
+  .voucher { padding-top: 20px; }
+  .voucher .tb-heading { margin-bottom: 16px; }
+  .voucher-heading-text { gap: 4px; }
+  .voucher .entry-panel .tb-form { gap: 8px 14px; padding-block: 10px; }
+  .voucher .entry-panel .tb-form label { gap: 4px; }
+  .voucher .identity { margin-block: 4px 8px; }
+  .voucher .transaction-info summary { padding-block: 8px; }
+  .voucher .transaction-info .tb-form { padding-block: 2px 10px; }
+  .voucher .check-field { margin-top: 24px; }
+  .voucher .section-tabs { margin-top: 10px; }
+  .voucher .grid-head { padding-top: 10px; }
+  .voucher .keys { padding-block: 4px; }
+  .voucher .grid-scroll .tb-grid :is(th, td) { padding-block: 5px; }
+  .voucher .grid-scroll .tb-grid input:not([type='checkbox']) { min-height: 34px; padding-block: 5px; }
+  .voucher .save-bar { padding-block: 8px; }
 }
 @media (max-width: 680px) {
   .mobile-lines {

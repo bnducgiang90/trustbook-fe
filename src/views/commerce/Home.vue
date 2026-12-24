@@ -146,15 +146,15 @@ export default {
 .tb-hero__links a:hover { color: #FFB596; }
 
 .tb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 16px; }
-.tb-tile { display: flex; flex-direction: column; gap: 8px; padding: 22px; background: #fff; border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); color: var(--tb-ink); text-decoration: none; }
+.tb-tile { display: flex; flex-direction: column; gap: 8px; padding: 22px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); color: var(--tb-ink); text-decoration: none; }
 .tb-tile:hover { border-color: var(--tb-ink-2); border-top-color: var(--tb-seal); color: var(--tb-ink); }
-.tb-tile__plan { display: flex; align-items: center; gap: 8px; color: var(--tb-primary); font-size: 14px; font-weight: 700; }
+.tb-tile__plan { display: flex; align-items: center; gap: 8px; color: var(--tb-link); font-size: 14px; font-weight: 700; }
 .tb-tile h3 { margin: 0; font-size: 20px; line-height: 1.3; }
 .tb-tile__need { color: var(--tb-ink-2); font-size: 15px; }
 .tb-tile__foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--tb-line); display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--tb-ink-2); }
 .tb-tile__foot { flex-wrap: wrap; }
 .tb-tile__foot > span { white-space: nowrap; }
-.tb-tile__more { font-weight: 700; color: var(--tb-primary); }
+.tb-tile__more { font-weight: 700; color: var(--tb-link); }
 
 .tb-block-gap { margin-top: 88px; }
 .tb-band { background: var(--tb-bg-2); border-top: 1px solid var(--tb-line); border-bottom: 1px solid var(--tb-line); padding: 64px 0; }
@@ -164,7 +164,7 @@ export default {
 .tb-benefits p { margin: 6px 0 0; color: var(--tb-ink-2); }
 
 .tb-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 24px 0 0; padding: 0; list-style: none; }
-.tb-start li { padding: 22px; background: #fff; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); }
+.tb-start li { padding: 22px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-radius: var(--tb-radius); }
 .tb-start__no { font-size: 14px; font-weight: 700; color: var(--tb-seal-text); }
 .tb-start h3 { margin: 6px 0 0; font-size: 19px; }
 .tb-start p { margin: 6px 0 0; color: var(--tb-ink-2); }

@@ -64,16 +64,15 @@ export default {
 </script>
 
 <style scoped>
-.tab-help { margin: 0 0 12px; color: #3D4659; font-size: 13px; }
+.tab-help { margin: 0 0 12px; color: var(--tb-muted); font-size: 13px; }
 .error { color: #B42318; font-weight: 600; }
-.member-form { display: grid; gap: 8px; max-width: 640px; margin-bottom: 18px; padding: 14px 16px; background: #fff; border: 1px solid #D5DAE5; }
+.member-form { display: grid; gap: 8px; max-width: 640px; margin-bottom: 18px; padding: 14px 16px; background: var(--tb-surface); border: 1px solid #D5DAE5; }
 .member-form > label { font-weight: 600; }
-.member-form input[type=email] { min-height: 38px; padding: 6px 10px; border: 1px solid #A9B1C2; border-radius: 6px; font: inherit; }
 fieldset { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0; padding: 8px 10px; border: 1px solid #D5DAE5; }
 legend { padding: 0 4px; font-weight: 600; }
 .role { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
 .actions { display: flex; align-items: center; gap: 14px; }
-.tb-primary { min-height: 36px; padding: 6px 14px; border: 1px solid #1B2E6E; border-radius: 6px; background: #1B2E6E; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.tb-primary { min-height: var(--tb-control-height); padding: 6px 14px; border: 1px solid var(--tb-action); border-radius: var(--tb-radius); background: var(--tb-action); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .tb-primary:disabled { opacity: .6; cursor: default; }
-.tb-link { padding: 0; border: 0; background: none; color: #1B2E6E; text-decoration: underline; font: inherit; cursor: pointer; }
+.tb-link { padding: 0; border: 0; background: none; color: var(--tb-link); text-decoration: underline; font: inherit; cursor: pointer; }
 </style>

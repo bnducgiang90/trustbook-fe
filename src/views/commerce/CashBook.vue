@@ -1,21 +1,21 @@
 <template>
-  <main class="cashbook"><router-link to="/portal/service">Gói dịch vụ</router-link><h1>Sổ thu chi của hộ</h1>
+  <main class="tb-page cashbook"><router-link class="tb-link" to="/portal/service">Gói dịch vụ</router-link><h1>Sổ thu chi của hộ</h1>
     <p>Đơn vị {{ mst }}</p>
     <year-reminder :mst="mst" />
-    <label>Tháng <input v-model="month" type="month" @change="load"></label>
+    <label class="cashbook-month">Tháng <input v-model="month" type="month" @change="load"></label>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="loaded">Tổng thu {{ money(received) }} · Tổng chi {{ money(spent) }} · Chênh lệch {{ money(received-spent) }}</p>
     <form @submit.prevent="save"><label>Loại phiếu<select v-model="direction"><option value="receipt">Thu tiền</option><option value="expense">Chi tiền</option></select></label>
       <label>Thanh toán công nợ<select v-model="dueId"><option value="">Phiếu thông thường</option><option v-for="d in dues.filter(d=>d.direction===direction && Number(d.remaining)>0)" :key="d.id" :value="d.id">{{ d.partner }} · {{ money(d.remaining) }}</option></select></label>
       <label>Ngày giao dịch<input v-model="day" required type="date"></label>
       <label>Số tiền (VND)<input v-model.number="amount" required type="number" min="1" max="1000000000000" step="1"></label>
-      <label>Nội dung<input v-model.trim="memo" required maxlength="150"></label>
-      <button :disabled="busy">Ghi phiếu</button></form>
+      <label class="cashbook-wide">Nội dung<input v-model.trim="memo" required maxlength="150"></label>
+      <button class="tb-primary" :disabled="busy">Ghi phiếu</button></form>
     <section><h2>Công nợ đến cuối tháng</h2><p v-for="d in dues" :key="d.id">{{ d.partner }} · {{ d.direction==='receipt'?'Phải thu':'Phải trả' }} · Còn {{ money(d.remaining) }}</p>
       <details><summary>Ghi khoản công nợ</summary><form @submit.prevent="addDue"><label>Đối tác<input v-model.trim="partner" required maxlength="150"></label>
         <label>Loại công nợ<select v-model="dueDirection"><option value="receipt">Phải thu</option><option value="expense">Phải trả</option></select></label>
         <label>Ngày ghi nợ<input v-model="dueDay" required type="date"></label><label>Giá trị khoản nợ (VND)<input v-model.number="dueAmount" required min="1" step="1" type="number"></label>
-        <button :disabled="busy">Ghi công nợ</button></form></details></section>
+        <button class="tb-primary" :disabled="busy">Ghi công nợ</button></form></details></section>
     <article v-for="r in rows" :key="r.id"><strong>{{ r.direction==='receipt'?'Thu':'Chi' }} {{ money(r.amount) }}</strong>
       <p>{{ r.day }} · {{ r.memo }}</p><small>Mã phiếu {{ r.id }}</small></article>
   </main>
@@ -62,5 +62,14 @@ export default {
 }
 </script>
 <style scoped>
-.cashbook{max-width:760px;margin:auto;padding:24px}.cashbook form{display:grid;gap:12px;max-width:440px;margin:20px 0}.cashbook label{display:grid;gap:4px}.cashbook input,.cashbook select,.cashbook button{padding:9px}.cashbook article{border-top:1px solid #ccd8e2;padding:14px 0}.cashbook button{background:#155bc4;color:white;border:0}.cashbook [role=alert]{color:#962525}
+.cashbook { max-width: 760px; }
+.cashbook form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 20px 0; }
+.cashbook label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.cashbook-month { width: fit-content; max-width: 100%; }
+.cashbook-wide, .cashbook form button { grid-column: 1 / -1; }
+.cashbook form button { justify-self: start; }
+.cashbook input[type='number'] { text-align: right; font-variant-numeric: tabular-nums; }
+.cashbook article { border-top: 1px solid var(--tb-line); padding: 14px 0; }
+.cashbook [role='alert'] { color: var(--tb-debit); }
+@media (max-width: 520px) { .cashbook form { grid-template-columns: minmax(0, 1fr); } }
 </style>

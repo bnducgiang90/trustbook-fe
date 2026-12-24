@@ -8,7 +8,7 @@
     :append-to-body="true"
     @close="$emit('close')"
   >
-    <el-form :model="form" :rules="rules" ref="formRef" label-width="120px" label-position="left">
+    <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
       <el-row :gutter="16">
         <el-col :span="12">
           <el-form-item label="MST đơn vị" prop="mst">
@@ -111,4 +111,4 @@ export default {
 </script>
 <style scoped>
 .dialog-footer { text-align: right; }
-</style> 
+</style>

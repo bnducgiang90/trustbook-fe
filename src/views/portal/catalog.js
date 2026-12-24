@@ -29,7 +29,9 @@ export const views = {
   units: { title: 'Đơn vị kế toán', columns: 'code name address phone email' },
   // The menu title; the screen itself is the partner catalog (/dm-doi-tac).
   partners: { title: 'Đối tác' },
-  assets: { title: 'Tài sản & chi phí trả trước', columns: 'code name kind account warehouse cost accumulated residual', actions: [['Quản lý tài sản', '/dm-tai-san'], ['Quản lý chi phí trả trước', '/dm-chiphi-tratruoc']] },
+  assets: { title: 'Tài sản & chi phí trả trước', columns: 'code name kind account warehouse cost accumulated residual',
+    // The figures on the cards are those at the start of bookkeeping, not today's.
+    labels: { cost: 'Nguyên giá đầu kỳ', accumulated: 'Hao mòn đầu kỳ', residual: 'Giá trị còn lại đầu kỳ' }, actions: [['Quản lý tài sản', '/dm-tai-san'], ['Quản lý chi phí trả trước', '/dm-chiphi-tratruoc']] },
   warehouses: { title: 'Danh mục kho', columns: 'code name account', actions: [['Quản lý kho', '/dm-kho-hang']] },
   items: { title: 'Vật tư hàng hóa', columns: 'code name category account unit available', actions: [['Quản lý vật tư', '/dm-vatu-hanghoa']] },
   stock: { title: 'Sổ giao dịch vật tư', period: true, columns: 'date code name warehouse_debit warehouse_credit unit quantity amount' },
@@ -69,9 +71,10 @@ const bookAmounts = new Set([
 
 export function columnLabel(view, field, row) {
   if (field === 'rate') return row && row.currency ? 'Tỷ giá (VND/' + row.currency + ')' : 'Tỷ giá (VND/đơn vị ngoại tệ)'
-  if (!bookAmounts.has(field)) return labels[field]
+  const label = ((views[view] || {}).labels || {})[field] || labels[field]
+  if (!bookAmounts.has(field)) return label
   const unit = ['inbox', 'unlisted'].includes(view) ? (row ? row.currency || 'chưa rõ đơn vị' : 'nguyên tệ') : 'VND'
-  return labels[field] + ' (' + unit + ')'
+  return label + ' (' + unit + ')'
 }
 
 const numericColumns = new Set([...bookAmounts, 'available', 'opening_qty', 'incoming', 'outgoing', 'closing_qty', 'quantity', 'rate', 'invoices'])

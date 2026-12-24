@@ -62,11 +62,7 @@
         </el-table-column>
         <el-table-column prop="ma_don_vi_quy_doi" label="Mã đơn vị quy đổi" width="140" />
         <el-table-column prop="vi_tri_luu_tru" label="Vị trí lưu trữ" min-width="150" />
-        <el-table-column prop="nam" label="Năm" width="80" align="center">
-          <template slot-scope="scope">
-            {{ formatNumber(scope.row.nam) }}
-          </template>
-        </el-table-column>
+        <el-table-column prop="nam" label="Năm" width="80" align="center" />
         <el-table-column prop="trang_thai" label="Trạng thái" width="120" align="center">
           <template slot-scope="scope">
             <span :class="['catalog-state', { 'catalog-state--off': !(scope.row.trang_thai === 1) }]">{{ scope.row.trang_thai === 1 ? 'Hoạt động' : 'Hủy kích hoạt' }}</span>
@@ -270,4 +266,4 @@ export default {
 /* Responsive adjustments for better visibility */
 @media screen and (max-width: 1200px) {
   }
-</style> 
+</style>
