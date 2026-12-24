@@ -565,7 +565,8 @@ export default {
 .svc-error strong { color: var(--tb-seal-text); }
 .svc-invite { padding: 16px 18px; margin-bottom: 16px; border: 1px solid var(--tb-line); background: var(--tb-surface); }
 .svc-invite h2 { margin: 0 0 10px; font-size: 18px; }
-.svc-orders__bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.svc-orders__bar { display: flex; justify-content: flex-end; align-items: end; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.svc-orders__bar > label { display: grid; gap: 6px; }
 .svc-latest { padding: 16px 18px; margin-bottom: 18px; background: var(--tb-surface); border: 1px solid var(--tb-line); }
 .svc-drawer { padding: 0 20px 24px; }
 .svc-btn { min-height: 40px; padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
