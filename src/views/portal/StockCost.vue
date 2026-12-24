@@ -55,6 +55,7 @@
           <li v-for="(b, idx) in blockers" :key="idx">
             <strong>{{ help(b).title || b.code || 'BLOCKER' }}</strong>: {{ b.message }}<span v-if="b.scope"> ({{ b.scope }})</span>
             <p v-if="help(b).action && !(recalcFrom && b.code === 'cost_recalc_required')" class="tb-help">{{ help(b).action }}</p>
+            <router-link v-if="openingScreen(b)" class="tb-link" :to="openingScreen(b).to">{{ openingScreen(b).label }}</router-link>
           </li>
         </ul>
         <button v-if="recalcFrom" type="button" class="tb-secondary" :disabled="busy" data-testid="cost-recalc-btn" @click="previewFrom(recalcFrom)">
@@ -337,6 +338,14 @@ export default {
   },
   methods: {
     help(blocker) { return COST_BLOCKER_HELP[blocker.code] || {} },
+    // Where the missing opening is declared. A code with old cards only is not on the opening screen, and the
+    // server sentence then names the item catalogue.
+    openingScreen(blocker) {
+      if (blocker.code !== 'opening_missing') return null
+      return String(blocker.message).includes('Quản lý vật tư')
+        ? { label: 'Mở Quản lý vật tư', to: { path: '/dm-vatu-hanghoa' }}
+        : { label: 'Mở màn Số dư đầu kỳ', to: { path: '/portal/opening', query: { tab: 'stock' }}}
+    },
     impactLabel(impact) {
       if (impact.state === 'update' && this.run && this.run.state === 'applied') return 'Đã cập nhật'
       if (impact.state === 'update' && this.blockers.length) return 'Chưa cập nhật'
