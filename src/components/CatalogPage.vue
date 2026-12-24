@@ -19,7 +19,7 @@
         <label class="tb-keyword-filter">Tìm kiếm
           <input :value="query" type="search" maxlength="250" :placeholder="placeholder" @input="$emit('update:query', $event.target.value)">
         </label>
-        <button type="submit" class="tb-primary"><i class="el-icon-search" aria-hidden="true" /> Tìm kiếm</button>
+        <button type="submit" class="tb-primary catalog-page__search"><i class="el-icon-search" aria-hidden="true" /> Tìm kiếm</button>
         <button v-if="query" type="button" class="tb-secondary" @click="clear">Xóa tìm kiếm</button>
         <span v-if="total !== null" class="catalog-page__count" role="status">{{ total }} kết quả</span>
       </form>
@@ -67,7 +67,7 @@ export default {
 .catalog-page__back { justify-self: start; font-size: 14px; }
 .catalog-page__title p { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
 .catalog-page__sub { color: var(--tb-muted); }
-.catalog-page__add { gap: 6px; }
+.catalog-page__add, .catalog-page__search { gap: 6px; }
 .catalog-page__filters .tb-keyword-filter { flex: 1 1 360px; }
 .catalog-page__filters .tb-keyword-filter input { width: 100%; }
 .catalog-page__count { margin-left: auto; align-self: center; color: var(--tb-muted); font-size: 14px; font-variant-numeric: tabular-nums; }

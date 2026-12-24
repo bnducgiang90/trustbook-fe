@@ -207,7 +207,7 @@
               <tr v-for="(row, i) in lines" :key="row.key" :class="{ 'mobile-selected': i === mobileIndex }">
                 <th scope="row">{{ i + 1 }}</th>
                 <template v-for="(f, col) in fields">
-                  <td :key="f[0]" :data-label="f[1]">
+                  <td :key="f[0]" :data-label="f[1]" :class="{ 'ledger-memo': tab === 'entries' && f[0] === 'memo' }">
                     <div class="cell">
                       <input
                         v-if="f[2] === 'flag'"
@@ -2680,6 +2680,7 @@ export default {
 @media (min-width: 681px) {
   .grid-scroll td:has([data-cell]) { min-width: 9.75em; }
   .grid-scroll td:has(.numeric) { min-width: 8em; }
+  .grid-scroll td.ledger-memo { min-width: 180px; }
 }
 .grid-scroll {
   /* Margin, not padding: sticky cells stick to the padding edge and would let scrolled cells show beside them. */

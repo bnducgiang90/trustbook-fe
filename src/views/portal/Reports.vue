@@ -32,7 +32,17 @@
       <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th :class="{ numeric: sheetTemplate.kind !== 'notes' }">Giá trị</th><th>Nguồn</th></tr></thead><tbody>
         <tr v-for="(line,i) in sheet.details.lines" :key="i"><td>{{ line.code }}</td><td>{{ reportLineLabel(sheet.details.form, line) }}</td><td :class="{ numeric: reportLineUnit(sheet.details.form, line) }">
           <textarea v-if="sheetTemplate.kind==='notes'" v-model="line.value" :readonly="busy" :aria-label="reportLineLabel(sheet.details.form, line)" @input="editLine(line)" />
-          <input v-else v-model="line.value" :aria-label="reportLineLabel(sheet.details.form, line)" :placeholder="line.source === 'Tiêu đề' ? '' : 'Chưa có số liệu'" :readonly="busy || isFormula(line)" :disabled="line.source === 'Tiêu đề'" @input="editLine(line)">
+          <input
+            v-else
+            :value="displayAmount(line)"
+            :aria-label="reportLineLabel(sheet.details.form, line)"
+            :placeholder="line.source === 'Tiêu đề' ? '' : 'Chưa có số liệu'"
+            :readonly="busy || isFormula(line)"
+            :disabled="line.source === 'Tiêu đề'"
+            @focus="activeAmount = line"
+            @blur="activeAmount = null"
+            @input="line.value = $event.target.value; editLine(line)"
+          >
           <span class="tb-print-value">{{ line.value }}</span>
         </td><td><template v-if="isFormula(line)">Công thức</template><router-link v-else-if="mappedAccount(line)" class="tb-link" :to="{path:'/portal/trial',query:{ref:mappedAccount(line),from:sheet.details.from,to:sheet.details.to}}">{{ line.source }}</router-link><router-link v-else-if="!['Chưa nhập','Nhập tay','Tiêu đề'].includes(line.source)" class="tb-link" :to="sourceLink">{{ line.source }}</router-link><template v-else>{{ line.source }}</template> <row-action v-if="sheetTemplate.kind!=='notes' && !isFormula(line) && line.source!=='Tiêu đề'" icon="el-icon-download" label="Lấy từ sổ" @click="selectSource(line)" /></td></tr>
       </tbody></table>
@@ -63,6 +73,7 @@ import { parseReportNumber, detectReportMismatches, recalculateReportLines, repo
 import { voucherContext, registerWorkGuard, releaseWorkGuard } from './voucher-session'
 import { applyPrintWatermark, isTrialWatermarkRequired } from '@/utils/trial-watermark'
 import RowAction from '@/components/RowAction'
+import { moneyText } from './voucher-fields'
 
 let sourceReturn = null
 function clearSourceReturn() { sourceReturn = null }
@@ -72,7 +83,7 @@ export default {
   props: { tax: Boolean },
   data() {
     return { selected: '', start: '', end: '', scope: '', records: [], sheet: null, busy: false, error: '', revision: 0,
-      baseline: '', context: voucherContext(), pendingLeave: null, mismatches: [],
+      baseline: '', context: voucherContext(), pendingLeave: null, mismatches: [], activeAmount: null,
       filterForm: '', filterDate: '', filterState: '', mapping: false, mappedLine: null, account: '', metric: 'closing', reverse: false, cashMethod: 'direct' }
   },
   computed: {
@@ -176,6 +187,11 @@ export default {
     isFormula(line) {
       return this.formulas.has(String(line.code)) ||
         (this.sheet.details.form === 'tax-vat' && ['27', '28'].includes(String(line.code)))
+    },
+    displayAmount(line) {
+      if (this.tax || line === this.activeAmount || !reportLineUnit(this.sheet.details.form, line)) return line.value
+      const amount = parseReportNumber(line.value)
+      return amount ? moneyText(amount.toFixed()) : line.value
     },
     editLine(line) {
       line.source = 'Nhập tay'
