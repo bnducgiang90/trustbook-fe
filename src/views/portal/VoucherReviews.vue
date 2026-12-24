@@ -37,16 +37,17 @@
       <h3>Hạch toán</h3>
       <div class="review-scroll">
         <table class="tb-grid review-ledger">
-          <thead><tr><th>Nợ</th><th>Có</th><th class="numeric">Số tiền ({{ view.currency }})</th><th>Diễn giải</th></tr></thead>
+          <thead><tr><th>Nợ</th><th>Có</th><th class="numeric">Số tiền ({{ view.currency }})</th><th v-if="view.currency !== 'VND'" class="numeric">Quy đổi (VND)</th><th>Diễn giải</th></tr></thead>
           <tbody>
             <tr v-for="(line,index) in view.entries" :key="index">
               <td>{{ line.debit }}<small v-if="line.chiTietNo" class="review-line review-object">{{ objectText(line.debit, line.chiTietNo) }}</small></td>
               <td>{{ line.credit }}<small v-if="line.chiTietCo" class="review-line review-object">{{ objectText(line.credit, line.chiTietCo) }}</small></td>
               <td class="numeric">{{ line.amount }}</td>
+              <td v-if="view.currency !== 'VND'" class="numeric">{{ line.baseAmount }}</td>
               <td class="review-memo">{{ line.memo }}<small v-for="(note,n) in line.notes" :key="n" class="review-line review-note">{{ note }}</small></td>
             </tr>
           </tbody>
-          <tfoot><tr><td colspan="2">Cộng</td><td class="numeric" data-testid="review-total">{{ view.total || 'Không cộng được' }}</td><td /></tr></tfoot>
+          <tfoot><tr><td colspan="2">Cộng</td><td class="numeric" data-testid="review-total">{{ view.total || 'Không cộng được' }}</td><td v-if="view.currency !== 'VND'" class="numeric">{{ view.baseTotal }}</td><td /></tr></tfoot>
         </table>
       </div>
       <template v-for="table in view.tables">
