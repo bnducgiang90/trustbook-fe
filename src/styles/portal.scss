@@ -17,6 +17,7 @@
   --tb-grid-head-line: #33478A;
   --tb-ink: #101828;
   --tb-muted: #3D4659;
+  --tb-placeholder: #687284;
   --tb-chart-revenue: #1B2E6E;
   --tb-chart-cost: #C9461C;
   --tb-canvas: #F3F5FA;
@@ -45,6 +46,7 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     --tb-grid-head-line: #4459A6;
     --tb-ink: #E8ECF7;
     --tb-muted: #C2CAE3;
+    --tb-placeholder: #9EAAC6;
     --tb-chart-revenue: #9FB2EA;
     --tb-chart-cost: #FF8A5C;
     --tb-canvas: #0C1533;
@@ -76,7 +78,7 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     &:disabled { background-color: var(--tb-tint); cursor: not-allowed; }
     &[aria-invalid='true'] { border-color: var(--tb-debit); }
     &:focus-visible { outline: 2px solid var(--tb-focus); outline-offset: 1px; }
-    &::placeholder { color: var(--tb-muted); }
+    &::placeholder { color: var(--tb-placeholder); opacity: 1; }
   }
   select:not([multiple], [size]) {
     appearance: none;
@@ -91,6 +93,7 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
     border-color: var(--tb-field-line);
     border-radius: var(--tb-radius);
     max-width: 100%;
+    &::placeholder { color: var(--tb-placeholder); opacity: 1; }
   }
   :is(.el-input > .el-input__inner, .el-range-editor.el-input__inner):not(:where(.el-pagination *, .el-picker-panel *, td *, th *)) {
     height: var(--tb-control-height);
@@ -467,8 +470,6 @@ button, input, select, textarea, .el-button, .el-input__inner, .el-textarea__inn
       color: var(--tb-ink); background: var(--tb-surface); border-color: var(--tb-line);
     }
     .app-main .el-pagination .el-pager li.active { color: var(--tb-link); background: var(--tb-head); }
-    .app-main .el-input__inner::placeholder, .el-dialog .el-input__inner::placeholder,
-    .el-dialog .el-textarea__inner::placeholder { color: var(--tb-muted); }
     #app .app-main .el-card, #page-container, #page-container .grp-table,
     #page-container .grp-nhat-ky-chung, #page-container .grp-control,
     #page-container .left-panel, #page-container .right-panel, #page-container .panel-label {
