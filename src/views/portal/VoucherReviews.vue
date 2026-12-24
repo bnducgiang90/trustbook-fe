@@ -130,6 +130,7 @@ import { resendOnce, noAnswer } from './voucher-draft'
 import { parseCostError } from './stock-cost'
 import { isInvoiceIssue, issueText } from './voucher-assist'
 import { reviewView, voucherTotal } from './voucher-review'
+import { plainMessage } from './voucher-allocations'
 import { fold } from './voucher-fields'
 
 // Accounts 131 and 331 hold a partner code.
@@ -421,10 +422,10 @@ export default {
         const data = (e.response && e.response.data) || {}
         if (data.code === 'version_conflict') await this.load()
         const parsed = parseCostError(e, 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.')
-        this.error = (!noAnswer(e) && (data.message || (parsed.isCostCloseBlocker ? parsed.message : ''))) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.'
+        this.error = (!noAnswer(e) && (plainMessage(data.message) || (parsed.isCostCloseBlocker ? parsed.message : ''))) || 'Chưa xử lý được. Tải lại và kiểm tra trạng thái.'
         // Figures that do not match, or cannot be read: name each place. The server message is one of them.
         const wrong = (data.issues || data.errors || []).filter(i => i.severity !== 'warning' && (isInvoiceIssue(i) || i.code === 'invalid_number'))
-        this.problems = wrong.map(i => isInvoiceIssue(i) ? issueText(i) : i.message)
+        this.problems = wrong.map(i => isInvoiceIssue(i) ? issueText(i) : plainMessage(i.message))
         if (this.problems.length) this.error = 'Chứng từ chưa hợp lệ. Xem chi tiết bên dưới.'
       } finally { this.busy = false }
     }

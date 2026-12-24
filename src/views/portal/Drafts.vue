@@ -126,7 +126,7 @@
             </button>
             <router-link v-if="issue.link" :key="'link-' + n" class="tb-link issue-link" :to="issue.link">Mở màn khai báo</router-link>
           </template>
-          <button type="button" @click="submitReview">Thử lại</button>
+          <button type="button" @click="retryAction === 'submit' ? submitReview() : save()">Thử lại</button>
         </div>
         <div v-if="conflicts.length" class="tb-notice">
           Dữ liệu sửa tay khác đối tác hoặc tài khoản mới.
@@ -497,7 +497,7 @@ import { readWork, saveWork, removeWork } from './work'
 import request from '@/utils/request'
 import VoucherLookup from './VoucherLookup'
 import { expandAmount, derive, columnTotals, stockGap, invoiceCheck, isInvoiceIssue, issueText, taxRate, taxDiff, serializeTaxRate, syncTaxEntry, nonDeductibleTax, goodsLines, expenseLines, allocateTax } from './voucher-assist'
-import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue } from './voucher-allocations'
+import { ALLOCATION_ROLES, allocateLargestRemainder, ensureLineId, moveEntryRow, reconcileAllocations, formatServerIssue, plainMessage } from './voucher-allocations'
 import { quickCreateItem, normalizeItem, openingStatusText, groupCodeFor, isUuid, servesWarehouse, holdsAccount, DEFAULT_STOCK_ACCOUNTS } from './item-warehouse'
 import { SERVER_ERROR_TEXT } from '@/utils/server-error'
 import { fetchCostReference } from './stock-cost'
@@ -531,7 +531,7 @@ export default {
       mountedPath: this.$route.path,
       vouchers,
       sections,
-      issues: [], conflicts: [], paymentManual: false, validating: false, detailsCache: {},
+      issues: [], retryAction: 'save', conflicts: [], paymentManual: false, validating: false, detailsCache: {},
       context: voucherContext(),
       unitName: '',
       unitYears: [],
@@ -1791,12 +1791,18 @@ export default {
       this.validating = true
       await this.repairGroupCodes()
       const before = signature(this.draft)
+      this.retryAction = 'submit'
       try { this.issues = await this.validateForSubmit() } finally { this.validating = false }
       if (!this.sameContext()) return
       if (before !== signature(this.draft)) { this.error = 'Phiếu đã thay đổi. Vui lòng kiểm tra và gửi lại.'; return }
       if (this.issues.length) return this.focusIssue(this.issues[0])
       const kind = vouchers.find(v => v[0] === this.data.kind)
-      if (!kind || !(await this.save())) return
+      if (!kind) return
+      if (!(await this.save())) {
+        // The save was a step of sending: "Thử lại" sends again.
+        this.retryAction = 'submit'
+        return
+      }
       const snapshot = storedDraft(this.draft, this.context.year)
       this.busy = true
       let sending = false
@@ -1859,13 +1865,14 @@ export default {
         this.error = data.message || 'Phiên bản trình duyệt hiện tại chưa hỗ trợ đủ dữ liệu phân bổ nhiều đích. Tải lại trang để cập nhật, dữ liệu đang nhập vẫn được giữ.'
         return
       }
-      this.error = data.message || 'Chưa gửi được chứng từ.'
+      this.error = plainMessage(data.message) || 'Chưa gửi được chứng từ.'
       if (data.code === 'version_conflict') return this.loadReviewMeta(id)
       const list = Array.isArray(data.issues) && data.issues.length ? data.issues : (data.errors || [])
       const issues = list.map(error => this.serverIssue(error, this.error)).filter(Boolean)
       if (!issues.length) return
       this.error = ''
       this.issues = issues
+      this.retryAction = 'submit'
       this.busy = false
       this.$nextTick(() => this.focusIssue(issues[0]))
     },
@@ -1923,6 +1930,7 @@ export default {
         }
         this.$set(editing.details, 'savedAt', saved.details.savedAt)
         this.baseline = signature(snapshot)
+        this.issues = []
         this.rows = [saved, ...this.rows.filter((r) => r.id !== saved.id)]
         this.$store.dispatch('vouchers/loadCounts')
         this.$message.success('Đã lưu chứng từ nháp')
@@ -1930,6 +1938,7 @@ export default {
       } catch (e) {
         if (e.response && e.response.status === 401) this.expired = true
         const data = (e.response && e.response.data) || {}
+        this.retryAction = 'save'
         const serverIssues = Array.isArray(data.issues) && data.issues.length
           ? data.issues.map(item => this.serverIssue(item, data.message || '')).filter(Boolean)
           : []
@@ -1944,7 +1953,7 @@ export default {
             : e.response && e.response.status === 401
               ? 'Phiên đã hết hạn. Đăng nhập lại cùng tài khoản rồi thử lưu.'
               : data.code && data.message
-                ? data.message
+                ? plainMessage(data.message)
                 : 'Chưa lưu được bản nháp. Nội dung đang nhập vẫn ở đây, bạn có thể thử lại.'
         return false
       } finally {
