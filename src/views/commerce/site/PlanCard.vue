@@ -70,12 +70,12 @@ export default {
 </script>
 
 <style scoped>
-.tb-plan { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); padding: 24px 22px 22px; }
+.tb-plan { display: flex; flex-direction: column; background: var(--tb-surface); border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); padding: 24px 22px 22px; }
 .tb-plan:hover { border-color: var(--tb-ink-2); border-top-color: var(--tb-primary); }
 .tb-plan.is-recommended { border: 3px solid var(--tb-seal); border-top-width: 8px; }
 .tb-plan.selected { outline: 3px solid var(--tb-primary); outline-offset: 3px; }
 .tb-plan__tag { align-self: flex-start; margin-bottom: 12px; padding: 3px 10px; border-radius: 4px; background: var(--tb-seal); color: var(--tb-ink); font-size: 13px; font-weight: 800; }
-.tb-plan__audience { display: flex; align-items: center; gap: 8px; color: var(--tb-primary); font-size: 15px; font-weight: 700; }
+.tb-plan__audience { display: flex; align-items: center; gap: 8px; color: var(--tb-link); font-size: 15px; font-weight: 700; }
 .tb-plan__name { margin: 6px 0 0; font-size: 28px; line-height: 1.2; font-weight: 800; }
 .tb-plan__desc { margin: 6px 0 0; min-height: 48px; color: var(--tb-ink-2); font-size: 15px; }
 .tb-plan__price { margin-top: 20px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }

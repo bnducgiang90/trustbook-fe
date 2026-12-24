@@ -111,18 +111,18 @@ export default {
 <style scoped>
 .tb-sol-hero { background: var(--tb-bg-2); border-bottom: 1px solid var(--tb-line); padding: 40px 0 48px; }
 .tb-crumb { font-size: 14px; color: var(--tb-ink-2); }
-.tb-sol-hero__plan { display: flex; align-items: center; gap: 8px; margin-top: 24px; color: var(--tb-primary); font-weight: 700; }
+.tb-sol-hero__plan { display: flex; align-items: center; gap: 8px; margin-top: 24px; color: var(--tb-link); font-weight: 700; }
 .tb-sol-hero h1 { margin: 8px 0 0; font-size: clamp(34px, 5vw, 56px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.08; }
 .tb-sol-hero__rule { width: 280px; max-width: 70%; margin-top: 14px; }
 .tb-sol-hero__need { margin: 18px 0 0; max-width: 720px; font-size: 19px; }
 .tb-sol-hero__result { margin: 10px 0 0; max-width: 720px; color: var(--tb-ink-2); }
 .tb-sol-hero__cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .tb-sol-config { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.tb-sol-config div { padding: 22px; background: #fff; border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); }
+.tb-sol-config div { padding: 22px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); }
 .tb-sol-config h3 { margin: 0; font-size: 19px; }
 .tb-sol-config p { margin: 6px 0 0; color: var(--tb-ink-2); }
 .tb-sol-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 24px 0 0; padding: 0; list-style: none; }
-.tb-sol-steps li { padding: 18px; background: #fff; border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); }
+.tb-sol-steps li { padding: 18px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); }
 .tb-sol-steps__no { font-size: 13px; font-weight: 700; color: var(--tb-seal-text); }
 .tb-sol-steps h3 { margin: 4px 0 0; font-size: 17px; }
 .tb-sol-steps p { margin: 4px 0 0; font-size: 14.5px; color: var(--tb-ink-2); }

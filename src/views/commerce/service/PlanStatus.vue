@@ -161,22 +161,22 @@ export default {
 </script>
 
 <style scoped>
-.svc-plan { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(220px, 1.2fr) auto; gap: 20px; align-items: start; padding: 20px 22px; margin-bottom: 18px; background: #fff; border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-brand); }
+.svc-plan { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(220px, 1.2fr) auto; gap: 20px; align-items: start; padding: 20px 22px; margin-bottom: 18px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-brand); }
 .svc-plan__label { margin: 0; font-size: 13px; color: var(--tb-muted); }
-.svc-plan h2 { margin: 2px 0 6px; font-size: 30px; font-weight: 800; color: var(--tb-brand); letter-spacing: -0.02em; }
+.svc-plan h2 { margin: 2px 0 6px; font-size: 30px; font-weight: 800; color: var(--tb-link); letter-spacing: -0.02em; }
 .svc-plan p { margin: 0 0 4px; }
 .svc-plan__late { color: var(--tb-seal-text); font-weight: 700; }
 .svc-plan__role, .svc-plan__note { color: var(--tb-muted); font-size: 14px; }
 .svc-plan__actions { display: grid; gap: 8px; justify-items: start; }
-.svc-btn { min-height: 44px; padding: 8px 18px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.svc-btn { min-height: var(--tb-control-height); padding: 8px 18px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .svc-btn:hover:not(:disabled) { background: var(--tb-action-hover); }
 .svc-btn:disabled { opacity: .55; cursor: default; }
-.svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
-.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
+.svc-btn--ghost { background: var(--tb-surface); color: var(--tb-link); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-link); border-color: var(--tb-brand); }
 .svc-plan--empty { grid-template-columns: minmax(0, 1fr) auto; }
 .svc-plan--empty p { max-width: 640px; }
 .svc-plan__guide { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--tb-line); }
 .svc-plan__guide-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
-.svc-plan__guide-link { color: var(--tb-brand); font-weight: 600; text-decoration: underline; }
+.svc-plan__guide-link { color: var(--tb-link); font-weight: 600; text-decoration: underline; }
 @media (max-width: 760px) { .svc-plan, .svc-plan--empty { grid-template-columns: 1fr; } }
 </style>

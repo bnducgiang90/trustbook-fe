@@ -101,15 +101,15 @@ export default {
 </script>
 
 <style scoped>
-.svc-pay { padding: 20px 22px; margin: 4px 0 20px; background: #fff; border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-seal); }
-.svc-pay__head h2 { margin: 0; font-size: 22px; color: var(--tb-brand); }
+.svc-pay { padding: 20px 22px; margin: 4px 0 20px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-seal); }
+.svc-pay__head h2 { margin: 0; font-size: 22px; color: var(--tb-link); }
 .svc-pay__head p { margin: 4px 0 14px; }
 .svc-pay__notice { padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--tb-line); }
 .svc-pay__notice p { margin: 0 0 4px; }
 .svc-pay__notice strong { color: var(--tb-seal-text); }
 .svc-pay__grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
 .svc-pay__qr { margin: 0; }
-.svc-pay__qr img { display: block; width: 220px; height: 220px; padding: 8px; border: 1px solid var(--tb-line); background: #fff; }
+.svc-pay__qr img { display: block; width: 220px; height: 220px; padding: 8px; border: 1px solid var(--tb-line); background: var(--tb-surface); }
 .svc-pay__qr figcaption { margin-top: 6px; font-size: 13px; color: var(--tb-muted); max-width: 236px; }
 .svc-pay__noqr { display: grid; place-items: center; width: 220px; height: 220px; margin: 0; padding: 12px; border: 1px dashed #A9B1C2; color: var(--tb-muted); font-size: 14px; text-align: center; }
 .svc-pay__lead { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
@@ -118,11 +118,11 @@ export default {
 .svc-pay__dl dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 36px; overflow-wrap: anywhere; }
 .svc-pay__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
 .svc-hint { font-size: 13.5px; color: var(--tb-muted); }
-.svc-btn { min-height: 44px; padding: 8px 18px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.svc-btn { min-height: var(--tb-control-height); padding: 8px 18px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .svc-btn:hover:not(:disabled) { background: var(--tb-action-hover); }
 .svc-btn:disabled { opacity: .55; cursor: default; }
-.svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
-.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
+.svc-btn--ghost { background: var(--tb-surface); color: var(--tb-link); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-link); border-color: var(--tb-brand); }
 .svc-link { padding: 0; border: 0; background: none; color: var(--tb-link); font: inherit; text-decoration: underline; cursor: pointer; }
 .mono { font-family: var(--tb-mono); }
 .num { font-variant-numeric: tabular-nums; }

@@ -123,22 +123,22 @@ function passwordStrength(value) {
 .account h1{font-weight:800;letter-spacing:-0.02em;text-wrap:balance}
 .account__plan{margin:-4px 0 20px;color:var(--tb-ink-2)}
 .account form,.account label{display:grid;gap:8px;margin:14px 0;font-weight:600}
-.account input{padding:10px 12px;border:1px solid var(--tb-line-strong);border-radius:var(--tb-radius);font:inherit;font-weight:400}
+.account input{font-weight:400}
 .account small{font-weight:400;font-size:14px;color:var(--tb-ink-2)}
 .account__lede{margin:14px 0;color:var(--tb-ink-2)}
 .account__aside{margin:4px 0 0;font-weight:400;font-size:14px}
-.account__link{padding:0;border:0;background:none;color:var(--tb-primary);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.account__link{padding:0;border:0;background:none;color:var(--tb-link);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .account .optin{display:flex;align-items:flex-start;gap:8px;font-weight:400;font-size:14px}
 .account .optin input{margin-top:4px}
 .account .policy{font-size:14px}
-.account__status ::v-deep .account__note{margin:16px 0 0;padding:12px 14px;border:1px solid var(--tb-line);border-left:3px solid var(--tb-primary);background:#fff;color:var(--tb-ink)}
+.account__status ::v-deep .account__note{margin:16px 0 0;padding:12px 14px;border:1px solid var(--tb-line);border-left:3px solid var(--tb-primary);background:var(--tb-surface);color:var(--tb-ink)}
 .account__status ::v-deep .account__note.is-error{border-left-color:var(--tb-seal)}
 .account__status ::v-deep strong{color:var(--tb-seal-text)}
-.account__status ::v-deep .account__link{display:block;margin-top:8px;padding:0;border:0;background:none;color:var(--tb-primary);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.account__status ::v-deep .account__link{display:block;margin-top:8px;padding:0;border:0;background:none;color:var(--tb-link);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .account__alt{margin-top:28px;padding-top:20px;border-top:1px solid var(--tb-line)}
 .account__alt p{margin:0 0 12px;color:var(--tb-ink-2);font-size:15px}
 .account__alt strong{color:var(--tb-ink)}
-.account__alt-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:2px solid var(--tb-primary);color:var(--tb-primary);font-weight:700;text-decoration:none}
+.account__alt-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--tb-control-height);border:2px solid var(--tb-link);color:var(--tb-link);font-weight:700;text-decoration:none}
 .account__alt-btn:hover{background:var(--tb-primary);color:#fff}
 .account__strength{color:var(--tb-ink)}
 .account .optin span{font-weight:400}

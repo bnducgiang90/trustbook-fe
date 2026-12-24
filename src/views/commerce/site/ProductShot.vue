@@ -38,7 +38,7 @@ export default {
 
 <style scoped>
 .tb-shot { margin: 0; }
-.tb-shot__frame { background: #fff; color: var(--tb-ink); border-radius: var(--tb-radius); overflow: hidden; }
+.tb-shot__frame { background: var(--tb-surface); color: var(--tb-ink); border-radius: var(--tb-radius); overflow: hidden; }
 .tb-shot__head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--tb-line); font-size: 14px; }
 .tb-shot__head span { color: var(--tb-ink-2); }
 .tb-shot__body { padding: 18px; }
@@ -50,7 +50,7 @@ export default {
 table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
 td { padding: 9px 10px; border-bottom: 1px solid var(--tb-line); }
 .tb-shot__amount { text-align: right; font-weight: 700; }
-tr.is-focus td { background: #EEF2FB; color: var(--tb-primary-ink); font-weight: 700; border-bottom: 0; }
+tr.is-focus td { background: var(--tb-tint); color: var(--tb-link); font-weight: 700; border-bottom: 0; }
 .tb-shot__source { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0 16px; padding: 10px 12px; border: 1px solid var(--tb-line); border-radius: 4px; font-size: 13.5px; }
 .tb-shot__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tb-shot__label { color: var(--tb-ink-2); }

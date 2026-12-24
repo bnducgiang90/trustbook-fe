@@ -25,7 +25,7 @@ export default { name: 'StartSteps', inject: { s: 'svc' }}
 </script>
 
 <style scoped>
-.svc-steps { background: #fff; border: 1px solid var(--tb-line); padding: 20px; margin: 0 0 18px; }
+.svc-steps { background: var(--tb-surface); border: 1px solid var(--tb-line); padding: 20px; margin: 0 0 18px; }
 .svc-steps h2 { margin: 0; font-size: 20px; }
 .svc-steps ol { list-style: none; margin: 14px 0; padding: 0; border-top: 1px solid var(--tb-line); }
 .svc-steps li { display: flex; gap: 14px; padding: 12px 0 12px 12px; border-bottom: 1px solid var(--tb-line); border-left: 3px solid transparent; color: var(--tb-muted); }
