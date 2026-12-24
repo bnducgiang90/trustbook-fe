@@ -364,11 +364,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="hang_taisan" label="Hãng tài sản" width="120" />
-          <el-table-column prop="nam_sanxuat" label="Năm sản xuất" width="120" align="center">
-            <template slot-scope="scope">
-              {{ formatNumber(scope.row.nam_sanxuat) }}
-            </template>
-          </el-table-column>
+          <el-table-column prop="nam_sanxuat" label="Năm sản xuất" width="120" align="center" />
           <el-table-column prop="soluong_dauky" label="Số lượng đầu kỳ" width="130" align="right">
             <template slot-scope="scope">
               {{ formatNumber(scope.row.soluong_dauky) }}
