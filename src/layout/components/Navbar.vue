@@ -133,11 +133,11 @@ export default {
 .breadcrumb-container { flex: 1; overflow: hidden; }
 .unit, .identity { color: var(--tb-brand); white-space: nowrap; }
 .unit.unit--none { padding: 5px 10px; color: var(--tb-ink); font-weight: 600; }
-.unit { display: inline-flex; align-items: center; gap: 6px; padding: 3px; border: 1px solid var(--tb-line); background: var(--tb-surface); border-radius: var(--tb-radius); font-size: 13px; }
+.unit { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tb-control-height); padding: 3px; border: 1px solid var(--tb-line); background: var(--tb-surface); border-radius: var(--tb-radius); font-size: 13px; }
 .unit:hover { border-color: var(--tb-brand); }
 .unit .tb-mst { color: white; background: var(--tb-action); }
-.work-year { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); background: var(--tb-surface); color: var(--tb-ink); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
-.work-year select { font: inherit; font-weight: 600; color: inherit; background: var(--tb-surface); border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
+.work-year { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tb-ink); white-space: nowrap; }
+.work-year select { font: inherit; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
 .short-year-label { display: none; }
 .identity { border: 0; background: transparent; cursor: pointer; padding: 6px; font: inherit; font-size: 14px; }
 .identity--person { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px; color: var(--tb-ink); }
@@ -155,8 +155,11 @@ export default {
   .breadcrumb-container { display: none; }
   .hamburger-container { padding: 0 6px; }
   .identity { padding: 5px 3px; }
-  .unit { margin-left: auto; padding: 2px; }
-  .work-year { padding: 4px 2px; gap: 2px; }
+  .unit { margin-left: auto; min-width: 0; padding: 2px; }
+  .unit .tb-mst { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .work-year { gap: 3px; }
+  .work-year select { padding-inline: 6px 24px; background-position: right 4px center; }
+  .work-year .short-year-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .nav-help { display: none; }
 }
 </style>
