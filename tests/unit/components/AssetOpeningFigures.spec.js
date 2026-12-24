@@ -9,6 +9,7 @@ import request from '@/utils/request'
 import AssetForm from '@/views/danhmucchung/dm-taisan/components/AssetForm.vue'
 import AssetList from '@/views/danhmucchung/dm-taisan/index.vue'
 import WarehouseGroups from '@/views/danhmucchung/dm-khohang/NhomHangList.vue'
+import MaterialList from '@/views/danhmucchung/dm-vattu-hanghoa/index.vue'
 import { columnLabel } from '@/views/portal/catalog'
 
 const localVue = createLocalVue()
@@ -32,6 +33,32 @@ beforeEach(() => {
 })
 
 const options = () => ({ localVue, sync: false, mocks: { $message: toast }, stubs: { 'account-select': true, 'router-link': RouterLinkStub }})
+const cells = wrapper => wrapper.findAll('.el-table__body td .cell').wrappers.map(cell => cell.text())
+
+test.each([
+  ['vật tư', MaterialList, { ma_vattu: '0001234', nam: 2026, luong_dau_ky: 12345 }],
+  ['tài sản', AssetList, card({ ma_taisan: '0001234', nam_sanxuat: '2026', soluong_dauky: 12345 })]
+])('danh mục %s hiển thị nguyên năm và mã, vẫn phân nhóm số lượng', async(_, component, row) => {
+  request.post.mockResolvedValue({ data: { items: [row], total: 1 }})
+  const wrapper = mount(component, options())
+  await flush()
+  expect(cells(wrapper)).toEqual(expect.arrayContaining(['2026', '0001234', '12.345']))
+  expect(cells(wrapper)).not.toContain('2.026')
+  wrapper.destroy()
+})
+
+test('ngăn tài sản trong danh mục kho hiển thị nguyên năm sản xuất', async() => {
+  request.post.mockImplementation((url, body) => Promise.resolve({ data: body.table_code === 'tbldmtaisan'
+    ? { items: [card({ nam_sanxuat: 2026 })], total: 1 }
+    : { items: [], total: 0 }}))
+  const wrapper = mount(WarehouseGroups, { ...options(), propsData: { warehouse: {}}})
+  wrapper.vm.openTaiSanDrawer({ mst: '9900000001', sohieutk: '2112', ma_kho: 'K1', ma_nhom: 'MM' })
+  await flush()
+  expect(cells(wrapper)).toContain('2026')
+  expect(cells(wrapper)).not.toContain('2.026')
+  wrapper.destroy()
+})
+
 const box = (wrapper, prop) => wrapper.find('label[for="' + prop + '"]').element.parentElement.querySelector('input')
 const boxes = wrapper => FIGURES.map(prop => [prop, box(wrapper, prop).disabled, box(wrapper, prop).value])
 const disabled = wrapper => FIGURES.filter(prop => box(wrapper, prop).disabled)

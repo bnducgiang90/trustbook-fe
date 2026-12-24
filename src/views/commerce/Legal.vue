@@ -34,7 +34,7 @@ export default {
 <style scoped>
 .tb-legal { max-width: 860px; padding-top: 40px; padding-bottom: 88px; }
 .tb-crumb { font-size: 14px; color: var(--tb-ink-2); }
-.tb-legal__draft { margin: 16px 0 0; padding: 10px 14px; background: #fff; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); color: var(--tb-ink); font-size: 14px; }
+.tb-legal__draft { margin: 16px 0 0; padding: 10px 14px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-radius: var(--tb-radius); color: var(--tb-ink); font-size: 14px; }
 .tb-legal__lede { color: var(--tb-seal-text); font-weight: 700; }
 h1 { margin: 20px 0 0; font-size: clamp(30px, 4vw, 44px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .tb-legal__meta { margin: 8px 0 0; color: var(--tb-ink-2); }

@@ -10,8 +10,7 @@
       ref="form"
       :model="formData"
       :rules="rules"
-      label-width="180px"
-      label-position="left"
+      label-position="top"
     >
       <el-row :gutter="20">
         <el-col :span="12">
@@ -436,4 +435,4 @@ export default {
 .dialog-footer {
   text-align: right;
 }
-</style> 
+</style>

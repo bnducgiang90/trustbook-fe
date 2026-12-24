@@ -24,7 +24,7 @@ export default {
 <style scoped>
 .tb-flow { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .tb-flow__item { flex: 1 1 170px; display: flex; align-items: center; gap: 10px; }
-.tb-flow__card { flex: 1; height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 16px; background: #fff; border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); }
+.tb-flow__card { flex: 1; height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 16px; background: var(--tb-surface); border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); }
 .tb-flow__no { font-size: 13px; font-weight: 700; color: var(--tb-seal-text); }
 .tb-flow__card strong { font-size: 17px; }
 .tb-flow__desc { font-size: 14px; color: var(--tb-ink-2); }

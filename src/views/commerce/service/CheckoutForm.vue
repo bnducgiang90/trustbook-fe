@@ -208,19 +208,19 @@ export default {
 
 <style scoped>
 .svc-checkout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; margin: 8px 0 24px; }
-.svc-checkout h2 { margin: 0 0 12px; font-size: 22px; color: var(--tb-brand); }
-fieldset { margin: 0 0 16px; padding: 16px 18px; border: 1px solid var(--tb-line); background: #fff; min-width: 0; }
+.svc-checkout h2 { margin: 0 0 12px; font-size: 22px; color: var(--tb-link); }
+fieldset { margin: 0 0 16px; padding: 16px 18px; border: 1px solid var(--tb-line); background: var(--tb-surface); min-width: 0; }
 legend { padding: 0 6px; font-weight: 700; font-size: 16px; }
 .svc-step { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 6px; border-radius: 50%; background: var(--tb-brand); color: #fff; font-size: 13px; }
-.svc-field { display: grid; gap: 5px; margin: 8px 0; font-weight: 600; font-size: 14px; }
-.svc-field input, .svc-field select { min-height: 42px; padding: 8px 10px; border: 1px solid #A9B1C2; border-radius: var(--tb-radius); font: inherit; font-weight: 400; font-size: 15px; }
+.svc-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 8px 0; min-width: 0; font-weight: 600; font-size: 14px; }
+.svc-field input, .svc-field select { font-weight: 400; }
 .svc-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .svc-row .svc-field { flex: 1 1 220px; }
 /* A button beside a field sits on the field's line: same bottom margin and height as the input. */
-.svc-row > .svc-btn { margin: 8px 0; min-height: 42px; }
+.svc-row > .svc-btn { margin: 8px 0; }
 .svc-row--two .svc-field { flex: 1 1 240px; }
 .svc-seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--tb-brand); border-radius: var(--tb-radius); overflow: hidden; margin-top: 8px; }
-.svc-seg label { display: grid; justify-items: center; align-content: center; min-height: 52px; cursor: pointer; font-weight: 700; color: var(--tb-brand); background: #fff; }
+.svc-seg label { display: grid; justify-items: center; align-content: center; min-height: 52px; cursor: pointer; font-weight: 700; color: var(--tb-link); background: var(--tb-surface); }
 .svc-seg label + label { border-left: 1px solid var(--tb-line); }
 .svc-seg label.is-on { background: var(--tb-brand); color: #fff; }
 .svc-seg small { font-weight: 500; font-size: 12px; }
@@ -245,12 +245,12 @@ legend { padding: 0 6px; font-weight: 700; font-size: 16px; }
 .svc-dl dd { margin: 0; }
 .svc-terms { box-sizing: border-box; width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border: 0; padding: clamp(20px, 5vw, 80px); }
 .svc-terms__text { white-space: pre-line; }
-.svc-btn { min-height: 44px; padding: 8px 18px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.svc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tb-control-height); padding: 9px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; line-height: 20px; cursor: pointer; }
 .svc-btn:hover:not(:disabled) { background: var(--tb-action-hover); }
 .svc-btn:disabled { opacity: .55; cursor: default; }
-.svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
-.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
-.svc-btn--wide { width: 100%; }
+.svc-btn--ghost { background: var(--tb-surface); color: var(--tb-link); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-link); border-color: var(--tb-brand); }
+.svc-btn--wide { align-self: start; width: 100%; }
 .svc-checkout__side { position: sticky; top: 16px; }
 @media (max-width: 860px) {
   .svc-checkout { grid-template-columns: 1fr; }

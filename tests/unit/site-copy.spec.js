@@ -35,7 +35,7 @@ const FORBIDDEN_HEX = ['#6366F1', '#7C3AED', '#8B5CF6', '#5B3FC4', '#2563EB', '#
   '#FFF1E8', '#F7C9B0', '#F1F2F4']
 
 // The portal app also uses the tb- prefix in global CSS (src/styles/portal.scss etc.).
-// A shared class name leaks portal layout into the public site, so names must not overlap.
+// The root theme marker is shared. Component selectors must remain scoped to their own layouts.
 test('class của trang công khai không trùng class toàn cục của portal', () => {
   const classes = text => new Set((text.match(/\.tb-[A-Za-z0-9_-]+/g) || []))
   const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -46,7 +46,7 @@ test('class của trang công khai không trùng class toàn cục của portal'
   const portal = new Set([...walk(path.join(root, 'src/styles')), ...walk(path.join(root, 'src/views'))]
     .flatMap(file => [...classes(fs.readFileSync(file, 'utf8'))]))
   const site = new Set(files.flatMap(file => [...classes(read(file))]))
-  expect([...site].filter(name => portal.has(name))).toEqual([])
+  expect([...site].filter(name => name !== '.tb-dark' && portal.has(name))).toEqual([])
 })
 
 describe.each(files)('%s', file => {

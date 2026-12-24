@@ -78,22 +78,22 @@ export default {
 </script>
 
 <style scoped>
-.tb-header { background: #fff; border-bottom: 1px solid var(--tb-line); position: relative; z-index: 10; }
+.tb-header { background: var(--tb-surface); border-bottom: 1px solid var(--tb-line); position: relative; z-index: 10; }
 .tb-header__bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; }
 .tb-header__logo { text-decoration: none; }
 .tb-header__nav { display: flex; align-items: center; gap: 22px; }
 .tb-header__link { color: var(--tb-ink); text-decoration: none; font-weight: 600; padding: 10px 2px 8px; background: none; border: 0; border-bottom: 2px solid transparent; font: inherit; font-weight: 600; cursor: pointer; }
 /* Every menu item shows the same seal-orange rule when it is the current page, hovered or focused. */
-.tb-header__link:hover, .tb-header__link:focus-visible, .tb-header__link.is-current { color: var(--tb-primary); border-bottom-color: var(--tb-seal); }
+.tb-header__link:hover, .tb-header__link:focus-visible, .tb-header__link.is-current { color: var(--tb-link); border-bottom-color: var(--tb-seal); }
 .tb-header__link:focus-visible { outline: none; }
 .tb-header__trigger { display: inline-flex; align-items: center; gap: 4px; }
 .tb-header__group { position: relative; }
-.tb-header__menu { position: absolute; top: calc(100% + 8px); left: -16px; width: 340px; margin: 0; padding: 8px; list-style: none; background: #fff; border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); }
+.tb-header__menu { position: absolute; top: calc(100% + 8px); left: -16px; width: 340px; margin: 0; padding: 8px; list-style: none; background: var(--tb-surface); border: 1px solid var(--tb-line); border-top: 4px solid var(--tb-primary); border-radius: var(--tb-radius); }
 .tb-header__menu-link { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 4px; color: var(--tb-ink); text-decoration: none; }
-.tb-header__menu-link:hover { background: var(--tb-bg-2); color: var(--tb-primary); }
+.tb-header__menu-link:hover { background: var(--tb-bg-2); color: var(--tb-link); }
 .tb-header__menu-link span { font-size: 14px; color: var(--tb-ink-2); }
 .tb-header__cta { padding: 8px 18px; }
-.tb-header__toggle { display: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; background: #fff; color: var(--tb-ink); border: 1px solid var(--tb-line-strong); border-radius: var(--tb-radius); font: inherit; font-weight: 600; cursor: pointer; }
+.tb-header__toggle { display: none; align-items: center; gap: 6px; min-height: var(--tb-control-height); padding: 0 12px; background: var(--tb-surface); color: var(--tb-ink); border: 1px solid var(--tb-line-strong); border-radius: var(--tb-radius); font: inherit; font-weight: 600; cursor: pointer; }
 
 @media (max-width: 959px) {
   .tb-header__toggle { display: inline-flex; }

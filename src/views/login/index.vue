@@ -294,7 +294,7 @@ export default {
     grid-template-columns: 0.88fr 1.12fr;
     border: 1px solid var(--tb-line);
     border-radius: var(--tb-radius);
-    background: #fff;
+    background: var(--tb-surface);
     overflow: hidden;
   }
   // Brand panel: ruled ink-blue paper, the promise, and the double "chốt sổ" rule (brand guide, sections 1 and 8).
@@ -309,7 +309,7 @@ export default {
   .login-promise h2 { margin: 0 0 12px; font-size: 28px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; color: #fff; text-wrap: balance; }
   .login-promise p { margin: 0; font-size: 15px; line-height: 1.6; color: #D6DEF5; max-width: 30ch; }
   .login-form { min-width: 0; padding: 44px clamp(24px, 4vw, 48px) 28px; }
-  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; color: var(--tb-brand); }
+  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; color: var(--tb-link); }
   .login-lede { margin: 0 0 22px; color: var(--tb-muted); font-size: 14px; line-height: 1.5; }
   .login-forgot { margin: -12px 0 16px; text-align: right; font-size: 14px; }
   .login-forgot a, .login-help a { color: var(--tb-link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
@@ -317,17 +317,15 @@ export default {
   .login-context legend { padding: 0 8px 0 0; color: var(--tb-muted); font-size: 13px; font-weight: 600; }
   .el-form-item { margin-bottom: 21px; min-width: 0; }
   .el-form-item__label { padding: 0 0 6px; color: var(--tb-ink); font-weight: 600; line-height: 20px; }
-  .el-input__inner { height: 44px; border-color: #C3C9D6; color: var(--tb-ink); border-radius: var(--tb-radius); }
-  .el-input__inner::placeholder { color: #6B7385; }
+  .el-input__inner::placeholder { color: var(--tb-muted); }
   #login-mst { font-family: var(--tb-mono); }
   #login-mst::placeholder { font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif; }
   .el-form-item:not(.is-error) .el-input__inner:focus,
   .el-form-item:not(.is-error) .el-input.is-focus .el-input__inner { border-color: var(--tb-focus); }
-  .el-input__icon { line-height: 44px; }
   .el-select { width: 100%; }
   .el-input--suffix input[name=password] { padding-right: 43px; }
-  .password-toggle { height: 42px; width: 34px; background: transparent; border: 0; color: var(--tb-muted); cursor: pointer; }
-  .login-submit { width: 100%; min-height: 44px; font-weight: 700; font-size: 15px; border-radius: var(--tb-radius); }
+  .password-toggle { height: var(--tb-control-height); width: 34px; background: transparent; border: 0; color: var(--tb-muted); cursor: pointer; }
+  .login-submit { width: 100%; font-weight: 700; font-size: 15px; border-radius: var(--tb-radius); }
   .login-submit:not(:disabled) { background: var(--tb-action); border-color: var(--tb-action); }
   .login-submit:not(:disabled):hover,
   .login-submit:not(:disabled):focus-visible { background: var(--tb-action-hover); border-color: var(--tb-action-hover); }

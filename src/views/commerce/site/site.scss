@@ -26,11 +26,11 @@
   color: var(--tb-ink);
 
   *, *::before, *::after { box-sizing: border-box; }
-  a { color: var(--tb-primary); }
-  a:hover { color: var(--tb-primary-ink); }
+  a { color: var(--tb-link); }
+  a:hover { color: var(--tb-link); }
   a:focus-visible, button:focus-visible, summary:focus-visible,
   input:focus-visible, select:focus-visible, textarea:focus-visible {
-    outline: 2px solid var(--tb-primary);
+    outline: 2px solid var(--tb-focus);
     outline-offset: 2px;
   }
   .tb-mono { font-family: var(--tb-mono); }
@@ -41,24 +41,37 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 44px;
-    padding: 10px 20px;
+    min-height: var(--tb-control-height);
+    padding: 8px 16px;
     border-radius: var(--tb-radius);
     border: 2px solid transparent;
     font: inherit;
     font-weight: 700;
+    line-height: 20px;
     text-decoration: none;
     cursor: pointer;
   }
   .tb-btn--primary { background: var(--tb-primary); color: #fff; }
   .tb-btn--primary:hover { background: var(--tb-primary-ink); color: #fff; }
-  .tb-btn--seal { background: var(--tb-seal); color: var(--tb-ink); font-weight: 800; }
-  .tb-btn--seal:hover { background: var(--tb-seal-hover); color: var(--tb-ink); }
-  .tb-btn--ghost { background: #fff; color: var(--tb-ink); border-color: var(--tb-line-strong); }
-  .tb-btn--ghost:hover { border-color: var(--tb-primary); color: var(--tb-primary); }
+  .tb-btn--seal { background: var(--tb-seal); color: #101828; font-weight: 800; }
+  .tb-btn--seal:hover { background: var(--tb-seal-hover); color: #101828; }
+  .tb-btn--ghost { background: var(--tb-surface); color: var(--tb-ink); border-color: var(--tb-line-strong); }
+  .tb-btn--ghost:hover { border-color: var(--tb-link); color: var(--tb-link); }
   .tb-btn--on-dark { background: transparent; color: #fff; border-color: #fff; }
   .tb-btn--on-dark:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
   .tb-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+@media screen {
+  .tb-dark :is(.tb-site, .tb-consult) {
+    --tb-ink: #E8ECF7;
+    --tb-ink-2: var(--tb-muted);
+    --tb-bg: var(--tb-canvas);
+    --tb-bg-2: var(--tb-tint);
+    --tb-line: #3A4A7E;
+    --tb-line-strong: var(--tb-field-line);
+    --tb-seal-text: #FF9B73;
+  }
 }
 
 .tb-site {

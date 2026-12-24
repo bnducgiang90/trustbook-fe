@@ -93,7 +93,7 @@
                 </select>
               </label>
               <div v-else-if="isLookup(f[2])" :key="f[0]" class="lookup-field">
-                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :data-header="f[0]" :maxlength="{ soTaiKhoan: 50, nganHang: 150 }[f[0]]" :aria-label="f[1]" :title="'F2 để tra cứu ' + f[1]" @input="headerInput(f[0])" @keydown="lookupKey($event, data.header, f[0], f[2])"><small v-if="f[0]==='tenNguoiGiaoDich'">{{ data.header.maNguoiGiaoDich }}</small></label>
+                <label>{{ f[1] }}<input v-model="data.header[f[0]]" :data-header="f[0]" :maxlength="{ soTaiKhoan: 50, nganHang: 150 }[f[0]]" :aria-label="f[1]" :title="'F2 để tra cứu ' + f[1]" @input="headerInput(f[0])" @keydown="lookupKey($event, data.header, f[0], f[2])"></label>
                 <button
                   type="button"
                   :aria-label="'Tra cứu ' + f[1]"
@@ -102,6 +102,7 @@
                 >
                   <i class="el-icon-search" aria-hidden="true" />
                 </button>
+                <small v-if="f[0] === 'tenNguoiGiaoDich' && data.header.maNguoiGiaoDich" class="lookup-code">{{ data.header.maNguoiGiaoDich }}</small>
               </div>
               <label v-else-if="f[0]==='email'" :key="f[0]">Email<input v-model="data.header.email" data-header="email" maxlength="254" inputmode="email" @blur="trimEmail"></label>
               <label v-else :key="f[0]">{{ f[1] }}<input v-model="data.header[f[0]]"></label>
@@ -184,7 +185,7 @@
           </dl>
         </details>
         <div class="mobile-lines">
-          <button type="button" @click="$refs.date.focus()">Trở về đầu phiếu</button>
+          <button type="button" class="tb-secondary" @click="$refs.date.focus()">Trở về đầu phiếu</button>
           <label>Dòng đang sửa
             <select v-model.number="mobileIndex">
               <option v-for="(row, i) in lines" :key="row.key" :value="i">Dòng {{ i + 1 }}</option>
@@ -2576,8 +2577,9 @@ export default {
 .voucher .entry-panel .tb-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-  align-items: end;
+  align-items: start;
 }
+.voucher .entry-panel .tb-form label { line-height: 20px; }
 .voucher .tb-form input,
 .voucher .tb-form select,
 .lookup-field label {
@@ -2605,15 +2607,15 @@ export default {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: var(--tb-control-height);
+  margin-top: 26px;
 }
 .voucher .entry-panel form > .issue { margin: 0 20px 12px; }
 .voucher input[type='checkbox'] {
   width: auto;
 }
-.lookup-field button {
-  flex: none;
-}
+.lookup-field button { width: var(--tb-control-height); height: var(--tb-control-height); padding: 0; }
+.lookup-code { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .bank-ask {
   grid-column: 1 / -1;
   display: flex;
@@ -2627,8 +2629,7 @@ export default {
 .voucher .deduction label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .voucher .stock-cell small { display: block; }
 .alloc-editor { display: grid; gap: 10px; }
-.alloc-row { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1fr auto; gap: 8px; align-items: center; }
-.alloc-row input, .alloc-row select { min-height: 36px; padding: 4px 8px; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); min-width: 0; }
+.alloc-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) auto; gap: 8px; align-items: center; }
 .tb-dark .voucher .save-bar {
   background: var(--tb-tint);
 }
@@ -2645,8 +2646,7 @@ export default {
 }
 .section-tabs,
 .save-bar,
-.cell,
-.lookup-field {
+.cell {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2659,11 +2659,11 @@ export default {
   background: var(--tb-action);
   color: white;
 }
-.lookup-field label {
-  flex: 1;
-}
 .lookup-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
+  gap: 6px;
 }
 .grid-scroll {
   overflow: auto;
@@ -2737,6 +2737,23 @@ export default {
 }
 .mobile-lines {
   display: none;
+}
+@media (min-width: 681px) {
+  .voucher { padding-top: 20px; }
+  .voucher .tb-heading { margin-bottom: 16px; }
+  .voucher-heading-text { gap: 4px; }
+  .voucher .entry-panel .tb-form { gap: 8px 14px; padding-block: 10px; }
+  .voucher .entry-panel .tb-form label { gap: 4px; }
+  .voucher .identity { margin-block: 4px 8px; }
+  .voucher .transaction-info summary { padding-block: 8px; }
+  .voucher .transaction-info .tb-form { padding-block: 2px 10px; }
+  .voucher .check-field { margin-top: 24px; }
+  .voucher .section-tabs { margin-top: 10px; }
+  .voucher .grid-head { padding-top: 10px; }
+  .voucher .keys { padding-block: 4px; }
+  .voucher .grid-scroll .tb-grid :is(th, td) { padding-block: 5px; }
+  .voucher .grid-scroll .tb-grid input:not([type='checkbox']) { min-height: 34px; padding-block: 5px; }
+  .voucher .save-bar { padding-block: 8px; }
 }
 @media (max-width: 680px) {
   .mobile-lines {

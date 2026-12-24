@@ -50,6 +50,7 @@ export default {
 
 <style scoped>
 .tb-brand { display: inline-flex; align-items: center; gap: 10px; color: #1B2E6E; }
+.tb-dark .tb-site .tb-brand:not(.tb-brand--reverse) { color: var(--tb-link); }
 .tb-brand--reverse { color: #FFFFFF; }
 .tb-brand svg { flex: none; display: block; }
 .tb-brand__word { font-weight: 700; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }

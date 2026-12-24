@@ -493,27 +493,31 @@ export default {
 </script>
 
 <style scoped>
-.ops { padding: 24px; color: #101828; }
-.ops-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
-.ops-head h1 { margin: 0; font-size: 22px; color: #1B2E6E; }
-.ops-head p { margin: 4px 0 0; color: #3D4659; }
+.ops { padding: 24px; color: var(--tb-ink); }
+.ops-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.ops-head h1 { margin: 0; font-size: 22px; color: var(--tb-link); }
+.ops-head p { margin: 4px 0 0; color: var(--tb-muted); }
 .ops-queues { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
-.queue { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; background: #fff; border: 1px solid #D5DAE5; border-top: 3px solid #1B2E6E; border-radius: 4px; cursor: pointer; font: inherit; color: inherit; }
-.queue.active { background: #F3F5FA; }
+.queue { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; background: var(--tb-surface); border: 1px solid #D5DAE5; border-top: 3px solid #1B2E6E; border-radius: 4px; cursor: pointer; font: inherit; color: inherit; }
+.queue.active { background: var(--tb-tint); }
 .queue.late { border-top-color: #EF5A24; }
-.queue strong { font-size: 26px; color: #1B2E6E; }
+.queue strong { font-size: 26px; color: var(--tb-link); }
 .queue-name { font-weight: 600; }
 .queue-late, .late { color: #C9461C; font-weight: 600; }
-.queue-target, .queue-age, .muted { color: #3D4659; font-size: 12px; }
+.queue-target, .queue-age, .muted { color: var(--tb-muted); font-size: 12px; }
 .mono { font-family: 'IBM Plex Mono', monospace; }
 .num { font-variant-numeric: tabular-nums; }
 .case p { margin: 0 0 6px; }
 .refund p { margin: 0 0 6px; }
 .refund-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .toolbar { margin-bottom: 8px; }
-.ops-head-actions { display: flex; gap: 8px; align-items: center; }
-.tab-help { margin: 0 0 10px; color: #3D4659; font-size: 13px; }
+.ops-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tab-help { margin: 0 0 10px; color: var(--tb-muted); font-size: 13px; }
 .reason { margin: 6px 0 0; line-height: 1.5; }
-.quote-line { display: grid; grid-template-columns: 1fr 150px 120px; gap: 6px; margin-bottom: 6px; }
+.quote-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px) minmax(0, 120px); gap: 8px; margin-bottom: 8px; }
+@media (max-width: 520px) {
+  .ops { padding: 16px; }
+  .quote-line { grid-template-columns: minmax(0, 1fr); }
+}
 /* Tab row: global brand tabs in styles/portal.scss. */
 </style>

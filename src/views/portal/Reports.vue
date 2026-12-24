@@ -19,8 +19,8 @@
     </el-dialog>
     <section v-if="mismatches.length" class="tb-panel" role="alert">
       <h3>Bản đã lưu có chênh lệch công thức</h3>
-      <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th>Giá trị đã lưu</th><th>Kết quả tính lại</th></tr></thead>
-        <tbody><tr v-for="row in mismatches" :key="row.code"><td>{{ row.code }}</td><td>{{ row.label }}</td><td>{{ row.value }}</td><td>{{ row.expected }}</td></tr></tbody>
+      <table class="tb-grid"><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th class="numeric">Giá trị đã lưu</th><th class="numeric">Kết quả tính lại</th></tr></thead>
+        <tbody><tr v-for="row in mismatches" :key="row.code"><td class="tb-nowrap">{{ row.code }}</td><td>{{ row.label }}</td><td class="numeric">{{ row.value }}</td><td class="numeric">{{ row.expected }}</td></tr></tbody>
       </table>
       <button class="tb-primary" :disabled="busy" @click="recalculate">Áp dụng kết quả tính lại</button>
     </section>
@@ -43,7 +43,7 @@
         <label><span><input v-model="reverse" type="checkbox"> Đảo dấu</span></label>
         <button class="tb-primary" :disabled="busy">Áp dụng cho chỉ tiêu</button></form>
     </el-dialog>
-    <section class="tb-panel"><div class="tb-section"><h2>{{ tax ? 'Tra cứu hồ sơ kê khai của tôi' : 'Bản đã lưu của tôi' }}</h2><button @click="reload">Tải lại</button></div>
+    <section class="tb-panel"><div class="tb-section"><h2>{{ tax ? 'Tra cứu hồ sơ kê khai của tôi' : 'Bản đã lưu của tôi' }}</h2><button class="tb-secondary" @click="reload">Tải lại</button></div>
       <div v-if="tax" class="tb-filters"><label>Biểu mẫu<select v-model="filterForm"><option value="">Tất cả</option><option v-for="f in options" :key="f.key" :value="f.key">{{ f.code }}</option></select></label>
         <label>Ngày trong kỳ<input v-model="filterDate" type="date"></label><label>Tiến độ<select v-model="filterState"><option value="">Tất cả</option><option value="draft">Đang lập</option><option value="checked">Đã rà soát</option><option value="ready">Sẵn sàng bàn giao</option></select></label></div>
       <p v-if="!filingResults.length" class="tb-notice">Chưa có bản làm việc đã lưu.</p>

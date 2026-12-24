@@ -10,13 +10,13 @@
       <div class="tb-filters"><label class="review-search">Tìm chứng từ<input v-model="search" type="search" maxlength="180" placeholder="Diễn giải hoặc số chứng từ"></label></div>
       <div class="review-scroll">
         <table class="tb-grid review-list">
-          <thead><tr><th>Ngày</th><th>Chứng từ</th><th>Số chứng từ</th><th>STT ghi sổ</th><th class="numeric">Số tiền</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th>Ngày</th><th>Chứng từ</th><th>Số chứng từ</th><th class="numeric">STT ghi sổ</th><th class="numeric">Số tiền</th><th>Trạng thái</th></tr></thead>
           <tbody>
             <tr v-for="row in visibleRows" :key="row.id" :class="{ 'is-open': row.id === selected }" @click="open(row)">
               <td class="review-nowrap">{{ shortDate(row.day) }}</td>
               <td class="review-name"><button type="button" class="tb-link" :aria-current="row.id === selected ? 'true' : null">{{ row.title }}</button></td>
-              <td>{{ row.voucher_number || 'Chưa cấp' }}</td>
-              <td>{{ row.stt_gs != null ? row.stt_gs : 'Chưa cấp' }}</td>
+              <td class="tb-nowrap">{{ row.voucher_number || 'Chưa cấp' }}</td>
+              <td class="numeric">{{ row.stt_gs != null ? row.stt_gs : 'Chưa cấp' }}</td>
               <td class="numeric">{{ row.total || '-' }}<template v-if="row.total && row.currency !== 'VND'"> {{ row.currency }}</template></td>
               <td class="review-nowrap"><status-text :text="labels[row.state]" /><status-text v-if="awaitingInvoice(row)" tag="small" class="review-line" text="Chờ phát hành" /></td>
             </tr>
@@ -83,7 +83,7 @@
           <div class="tb-actions"><button type="submit" class="tb-primary" :disabled="busy">Lưu hóa đơn</button><button type="button" class="tb-secondary" :disabled="busy" @click="invoice=null">Thôi</button></div>
         </form>
       </div>
-      <h3>Lịch sử</h3><ol><li v-for="(event,i) in detail.history" :key="i">{{ eventLabel(event) }} · {{ new Date(event.reopenedAt || event.at).toLocaleString('vi-VN') }} · {{ event.reopenedBy || event.actor }} {{ event.reason }}<small v-if="event.action === 'invoice'" class="review-line">{{ invoiceChange(event) }}</small><small v-if="event.action === 'reopen' && hasPriorReopen(event)" class="review-line" data-testid="reopen-prior-info">Bản trước: v{{ priorVersionOf(event) }}<template v-if="priorApprovedByOf(event)"> · duyệt {{ priorApprovedByOf(event) }}</template><template v-if="priorSignedByOf(event)"> · ký {{ priorSignedByOf(event) }}</template></small></li></ol>
+      <h3>Lịch sử</h3><ol><li v-for="(event,i) in detail.history" :key="i">{{ eventLabel(event) }} · {{ new Date(event.reopenedAt || event.at).toLocaleString('vi-VN') }} · {{ eventName(event) }} {{ event.reason }}<small v-if="event.action === 'invoice'" class="review-line">{{ invoiceChange(event) }}</small><small v-if="event.action === 'reopen' && hasPriorReopen(event)" class="review-line" data-testid="reopen-prior-info">Bản trước: v{{ priorVersionOf(event) }}<template v-if="priorApprovedByOf(event)"> · duyệt {{ historyName(priorApprovedByOf(event)) }}</template><template v-if="priorSignedByOf(event)"> · ký {{ historyName(priorSignedByOf(event)) }}</template></small></li></ol>
       <div v-if="problems.length" class="tb-notice" role="alert" data-testid="review-problems">
         <p v-for="(problem,i) in problems" :key="i">{{ problem }}</p>
         <strong>{{ remedy }}</strong>
@@ -136,6 +136,7 @@ import { fold } from './voucher-fields'
 
 // Accounts 131 and 331 hold a partner code.
 const partnerSide = account => ({ 131: 'customer', 331: 'supplier' })[String(account || '').slice(0, 3)] || ''
+const personName = value => typeof value === 'string' ? value.trim() : ''
 export default {
   name: 'VoucherReviews',
   components: { StatusText },
@@ -168,8 +169,7 @@ export default {
         ['Ngày chứng từ', this.shortDate(detail.day)],
         ['Số chứng từ', detail.voucher_number || (waiting ? 'Chờ ký cấp hai' : 'Cấp khi duyệt')],
         ['STT ghi sổ', detail.stt_gs != null ? detail.stt_gs : 'Cấp khi ghi sổ'])
-      const sent = (detail.history || []).slice().reverse().find(e => e.action === 'submit' || e.action === 'resubmit')
-      if (sent && sent.actor) list.push(['Người gửi', sent.actor])
+      list.push(['Người gửi', personName(detail.submitted_by_name) || 'Không rõ'])
       return list
     },
     // Stock warnings of the latest submit, approval or posting. The history keeps them, so the approver
@@ -315,6 +315,13 @@ export default {
     eventLabel(event) {
       return event.action === 'invoice' && event.old && event.old.soHoaDon ? 'Sửa hóa đơn' : this.labels[event.action]
     },
+    eventName(event) {
+      return (event.action === 'reopen' && personName(event.reopenedByName)) || personName(event.actorName) || 'Không rõ'
+    },
+    historyName(id) {
+      const match = this.detail.history.find(event => event.actor === id && personName(event.actorName))
+      return match ? personName(match.actorName) : 'Không rõ'
+    },
     priorVersionOf(event) {
       return event.priorVersion != null ? event.priorVersion : event.previous_version
     },
@@ -436,7 +443,8 @@ export default {
 <style scoped>
 .review-line { display: block; }
 .review-object, .review-note { color: var(--tb-muted); overflow-wrap: anywhere; }
-.review-tabs { padding: 10px 12px 0; }
+.review-tabs { margin: 0; padding: 8px 20px 4px; border: 0; border-radius: 0; }
+.review-tabs + .tb-filters { padding-top: 8px; }
 .review-tabs b { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .review-search { flex: 1 1 220px; max-width: 420px; }
 /* The tables scroll sideways on a phone, so words, dates and amounts are not broken apart. */

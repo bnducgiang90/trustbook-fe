@@ -134,6 +134,15 @@ export default {
 .prn__foot { margin-top: 24px; font-size: 13px; color: #3D4659; }
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .mono { font-family: 'IBM Plex Mono', Consolas, monospace; }
+@media screen and (max-width: 520px) {
+  .prn { padding: 16px; }
+  .prn__page { padding: 16px; }
+  .prn__head { flex-wrap: wrap; }
+  .prn__company { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+  .prn__dl { grid-template-columns: minmax(0, 1fr); }
+  .prn__dl dd { margin-bottom: 6px; overflow-wrap: anywhere; }
+  .prn__seal { position: static; margin-top: 12px; }
+}
 @media print {
   .prn__tools, .prn__error, .prn__tip { display: none; }
   .prn { padding: 0; max-width: none; }

@@ -82,9 +82,9 @@
             <tbody>
               <tr v-for="(i, idx) in impacts" :key="idx">
                 <td>{{ i.year }}</td>
-                <td>{{ i.warehouse }}</td>
-                <td>{{ i.itemCode }}</td>
-                <td>{{ i.account }}</td>
+                <td class="tb-nowrap">{{ i.warehouse }}</td>
+                <td class="tb-nowrap">{{ i.itemCode }}</td>
+                <td class="tb-nowrap">{{ i.account }}</td>
                 <td class="numeric">{{ qty(i.oldQty) }} / {{ money(i.oldAmount) }}</td>
                 <td class="numeric">{{ qty(i.newQty) }} / {{ money(i.newAmount) }}</td>
                 <td><status-text :text="impactLabel(i)" /></td>
@@ -125,9 +125,9 @@
           </thead>
           <tbody>
             <tr v-for="(row, idx) in rows" :key="row.id || idx">
-              <td>{{ row.warehouse }}</td>
-              <td>{{ row.itemCode || row.itemId }} {{ row.itemName || '' }}</td>
-              <td>{{ row.account }}</td>
+              <td class="tb-nowrap">{{ row.warehouse }}</td>
+              <td><span class="tb-nowrap">{{ row.itemCode || row.itemId }}</span> {{ row.itemName || '' }}</td>
+              <td class="tb-nowrap">{{ row.account }}</td>
               <td class="numeric">{{ qty(row.openingQty) }} / {{ money(row.openingAmount) }}</td>
               <td class="numeric">{{ qty(row.inQty) }} / {{ money(row.inAmount) }}</td>
               <td class="numeric">{{ qty(row.outQty) }} / {{ money(row.outAmount) }}</td>
@@ -160,12 +160,12 @@
           </thead>
           <tbody>
             <tr v-for="(m, idx) in movements" :key="m.movementId || m.id || idx">
-              <td>{{ m.date || '-' }}</td>
-              <td>{{ m.voucherNumber || m.voucherId || '-' }}<template v-if="m.lineId || m.line"> #{{ m.lineId || m.line }}</template></td>
+              <td class="tb-nowrap">{{ m.date || '-' }}</td>
+              <td class="tb-nowrap">{{ m.voucherNumber || m.voucherId || '-' }}<template v-if="m.lineId || m.line"> #{{ m.lineId || m.line }}</template></td>
               <td>{{ m.direction || m.type || '-' }}</td>
-              <td>{{ m.warehouse }}</td>
-              <td>{{ m.itemCode || m.itemId }}</td>
-              <td>{{ m.account }}</td>
+              <td class="tb-nowrap">{{ m.warehouse }}</td>
+              <td class="tb-nowrap">{{ m.itemCode || m.itemId }}</td>
+              <td class="tb-nowrap">{{ m.account }}</td>
               <td class="numeric">{{ qty(m.qty) }}</td>
               <td class="numeric">{{ m.unitCost == null ? 'Chưa xác định' : money(m.unitCost) }}</td>
               <td class="numeric">{{ (m.amount != null ? m.amount : m.computedAmount) == null ? '-' : money(m.amount != null ? m.amount : m.computedAmount) }}</td>
@@ -192,10 +192,10 @@
           </thead>
           <tbody>
             <tr v-for="(p, idx) in postings" :key="p.id || idx">
-              <td>{{ p.date || '-' }}</td>
-              <td>{{ p.voucherNumber || p.voucherId || (p.warehouse ? p.warehouse + ' / ' + (p.itemCode || p.itemId) : '-') }}</td>
-              <td>{{ p.debit || p.debitAccount || '-' }}</td>
-              <td>{{ p.credit || p.creditAccount || '-' }}</td>
+              <td class="tb-nowrap">{{ p.date || '-' }}</td>
+              <td class="tb-nowrap">{{ p.voucherNumber || p.voucherId || (p.warehouse ? p.warehouse + ' / ' + (p.itemCode || p.itemId) : '-') }}</td>
+              <td class="tb-nowrap">{{ p.debit || p.debitAccount || '-' }}</td>
+              <td class="tb-nowrap">{{ p.credit || p.creditAccount || '-' }}</td>
               <td class="numeric">{{ money(p.amount) }}</td>
               <td class="numeric">{{ money(p.postedAmount) }}</td>
               <td class="numeric">{{ money(p.deltaAmount != null ? p.deltaAmount : p.diffAmount) }}</td>
@@ -354,6 +354,7 @@ export default {
     money(v) { return displayValue('amount', v) },
     qty(v) { return displayValue('quantity', v) },
     rowStatusLabel(row) {
+      if (row.status === null && row.costStatus === null) return 'Chưa tính được'
       return costStatusLabel(row.status || row.costStatus || 'official', Boolean(row.provisional))
     },
     formatTime(iso) {

@@ -46,7 +46,7 @@
         <el-table v-loading="loading" border :data="rows" :empty-text="loading ? 'Đang tải…' : '-'">
           <el-table-column label="Số và nội dung" min-width="220">
             <template slot-scope="{ row }">
-              <router-link class="tb-link documents-number" :to="openRoute(row)">{{ row.number || 'Chưa cấp số' }}</router-link>
+              <router-link class="tb-link documents-number tb-nowrap" :to="openRoute(row)">{{ row.number || 'Chưa cấp số' }}</router-link>
               <span class="documents-line">{{ row.title }}</span>
               <small v-if="row.book_number" class="documents-line documents-muted">STT ghi sổ {{ row.book_number }}</small>
             </template>
@@ -57,7 +57,7 @@
               <small class="documents-line documents-muted">{{ row.partner || '-' }}</small>
             </template>
           </el-table-column>
-          <el-table-column label="Ngày" width="112"><template slot-scope="{ row }">{{ day(row.date) }}</template></el-table-column>
+          <el-table-column label="Ngày" width="112"><template slot-scope="{ row }"><span class="tb-nowrap">{{ day(row.date) }}</span></template></el-table-column>
           <el-table-column label="Số tiền (VND)" align="right" min-width="130"><template slot-scope="{ row }">{{ money(row.amount) }}</template></el-table-column>
           <el-table-column label="Duyệt" width="112"><template slot-scope="{ row }"><status-text :text="approvals[row.approval] || '-'" /></template></el-table-column>
           <el-table-column label="Ghi sổ" min-width="130">

@@ -88,15 +88,15 @@ export default {
 <style scoped>
 .svc-claim { display: grid; gap: 12px; }
 .svc-claim label { display: grid; gap: 5px; font-weight: 600; }
-.svc-claim input { min-height: 42px; padding: 8px 10px; border: 1px solid #A9B1C2; border-radius: var(--tb-radius); font: inherit; font-weight: 400; }
-.svc-claim input[type=file] { min-height: 0; padding: 6px; }
+.svc-claim input { font-weight: 400; }
+.svc-claim input[type=file] { max-width: 100%; padding: 6px; }
 .svc-claim small { font-weight: 400; color: var(--tb-muted); }
 .svc-claim__hint { margin: 0; font-size: 13.5px; color: var(--tb-muted); }
 .svc-claim__error { margin: 0; padding: 10px 12px; border: 1px solid var(--tb-line); }
 .svc-claim__error strong { color: var(--tb-seal-text); }
-.svc-claim__actions { display: flex; justify-content: flex-end; gap: 10px; }
-.svc-btn { min-height: 44px; padding: 8px 18px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.svc-claim__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.svc-btn { min-height: var(--tb-control-height); padding: 8px 18px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .svc-btn:disabled { opacity: .55; }
-.svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
-.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
+.svc-btn--ghost { background: var(--tb-surface); color: var(--tb-link); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-link); border-color: var(--tb-brand); }
 </style>

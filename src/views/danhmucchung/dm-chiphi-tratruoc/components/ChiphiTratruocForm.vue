@@ -13,8 +13,7 @@
       ref="form"
       :model="formData"
       :rules="rules"
-      label-width="140px"
-      label-position="left"
+      label-position="top"
     >
       <el-row :gutter="20">
         <el-col :span="12">
@@ -660,4 +659,4 @@ export default {
 .el-form-item {
   margin-bottom: 18px;
 }
-</style> 
+</style>

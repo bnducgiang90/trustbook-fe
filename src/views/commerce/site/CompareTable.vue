@@ -82,7 +82,7 @@ export default {
 </script>
 
 <style scoped>
-.tb-compare__box { background: #fff; border: 1px solid var(--tb-line); border-radius: var(--tb-radius); overflow-x: auto; }
+.tb-compare__box { background: var(--tb-surface); border: 1px solid var(--tb-line); border-radius: var(--tb-radius); overflow-x: auto; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; }
 th, td { text-align: left; vertical-align: top; padding: 12px 16px; border-bottom: 1px solid var(--tb-line); font-size: 14px; line-height: 1.5; }
 thead th { position: sticky; top: 0; z-index: 1; background: var(--tb-primary); color: #fff; font-size: 15px; min-width: 160px; border-bottom: 0; }
@@ -97,7 +97,7 @@ tbody th[scope="row"] { font-weight: 500; }
 .tb-mark.no { color: var(--tb-ink-2); }
 .tb-mark.pending { color: var(--tb-seal-text, #C9461C); font-weight: 500; }
 .tb-compare__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 2px solid var(--tb-primary); border-radius: var(--tb-radius); overflow: hidden; }
-.tb-compare__tabs button { min-height: 44px; border: 0; border-right: 1px solid var(--tb-line); background: #fff; color: var(--tb-ink); font: inherit; font-weight: 700; cursor: pointer; }
+.tb-compare__tabs button { min-height: 44px; border: 0; border-right: 1px solid var(--tb-line); background: var(--tb-surface); color: var(--tb-ink); font: inherit; font-weight: 700; cursor: pointer; }
 .tb-compare__tabs button:last-child { border-right: 0; }
 .tb-compare__tabs button.is-on { background: var(--tb-primary); color: #fff; }
 .tb-compare__panel section { margin-top: 18px; }

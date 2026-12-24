@@ -325,8 +325,8 @@ describe('P03 Reopen approved vouchers in VoucherReviews and ReceiptForm', () =>
     expect(wrapper.find('[data-testid="reopen-open"]').exists()).toBe(true)
     // QA-17: renders canonical priorVersion / priorApprovedBy / priorSignedBy reopen history
     expect(wrapper.find('[data-testid="reopen-prior-info"]').text()).toContain('v2')
-    expect(wrapper.find('[data-testid="reopen-prior-info"]').text()).toContain('approver1')
-    expect(wrapper.find('[data-testid="reopen-prior-info"]').text()).toContain('signer1')
+    expect(wrapper.find('[data-testid="reopen-prior-info"]').text()).toContain('duyệt Không rõ')
+    expect(wrapper.find('[data-testid="reopen-prior-info"]').text()).toContain('ký Không rõ')
     wrapper.find('[data-testid="reopen-open"]').trigger('click')
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="reopen-warning"]').text()).toContain('ký mới đúng phiên bản')

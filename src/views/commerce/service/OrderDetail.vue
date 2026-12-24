@@ -117,7 +117,7 @@ export default {
 <style scoped>
 .svc-detail { padding: 4px 0; }
 .svc-detail__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.svc-detail__head h3 { margin: 0; font-size: 19px; color: var(--tb-brand); }
+.svc-detail__head h3 { margin: 0; font-size: 19px; color: var(--tb-link); }
 .svc-detail__head p { margin: 4px 0 0; }
 .svc-detail__note { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--tb-line); }
 .svc-detail__dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 16px 0; }
@@ -128,9 +128,9 @@ export default {
 .svc-detail__list li { padding: 7px 0; border-bottom: 1px solid var(--tb-line); }
 .svc-detail__muted { display: block; font-size: 13px; color: var(--tb-muted); }
 .svc-detail__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.svc-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
-.svc-btn--ghost { background: #fff; color: var(--tb-brand); border-color: #A9B1C2; }
-.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-brand); border-color: var(--tb-brand); }
+.svc-btn { display: inline-flex; align-items: center; min-height: var(--tb-control-height); padding: 8px 16px; background: var(--tb-action); border: 1px solid var(--tb-action); border-radius: var(--tb-radius); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.svc-btn--ghost { background: var(--tb-surface); color: var(--tb-link); border-color: #A9B1C2; }
+.svc-btn--ghost:hover:not(:disabled) { background: var(--tb-tint); color: var(--tb-link); border-color: var(--tb-brand); }
 .svc-link { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--tb-link); font: inherit; text-decoration: underline; cursor: pointer; }
 .mono { font-family: var(--tb-mono); }
 .num { font-variant-numeric: tabular-nums; }

@@ -14,8 +14,7 @@
       ref="form"
       :model="formData"
       :rules="rules"
-      label-width="140px"
-      label-position="left"
+      label-position="top"
     >
       <el-row :gutter="20">
         <el-col :span="12">
@@ -412,4 +411,4 @@ export default {
   line-height: 1.4;
   color: var(--tb-seal-text);
 }
-</style> 
+</style>

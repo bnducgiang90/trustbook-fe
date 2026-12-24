@@ -46,16 +46,6 @@
     cursor: default;
     opacity: 0.5;
   }
-  input,
-  select {
-    border-radius: 6px;
-    padding: 9px 10px;
-    background: var(--tb-surface);
-    border: 1px solid var(--tb-line);
-    min-height: 38px;
-    color: var(--ink);
-    max-width: 100%;
-  }
   input:disabled,
   select:disabled {
     opacity: 1;
@@ -171,8 +161,9 @@
   }
   .primary,
   .secondary {
-    padding: 10px 16px;
-    border-radius: 6px;
+    min-height: var(--tb-control-height);
+    padding: 8px 16px;
+    border-radius: var(--tb-radius);
     border: 1px solid var(--tb-link);
     font-weight: 600;
   }
@@ -189,6 +180,7 @@
     padding: 6px 0;
     font-weight: 650;
   }
+  .back { min-height: var(--tb-control-height); }
   .source:hover,
   .back:hover {
     text-decoration: underline;
