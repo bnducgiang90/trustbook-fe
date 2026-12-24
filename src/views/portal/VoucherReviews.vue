@@ -436,7 +436,9 @@ export default {
 <style scoped>
 .review-line { display: block; }
 .review-object, .review-note { color: var(--tb-muted); overflow-wrap: anywhere; }
-.review-tabs { padding: 10px 12px 0; }
+.review-tabs { margin: 0; padding: 8px 20px 4px; border: 0; border-radius: 0; background: var(--tb-tint); }
+.review-tabs + .tb-filters { padding-top: 8px; }
+.tb-dark .review-tabs { background: var(--tb-head); }
 .review-tabs b { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .review-search { flex: 1 1 220px; max-width: 420px; }
 /* The tables scroll sideways on a phone, so words, dates and amounts are not broken apart. */
