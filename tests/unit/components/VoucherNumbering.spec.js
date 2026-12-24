@@ -25,12 +25,15 @@ async function openReview(row, mocks = {}) {
   await flush()
 }
 
+// The labelled facts above the ledger of the open voucher.
+const fact = label => wrapper.findAll('.review-info > div').wrappers.find(d => d.find('dt').text() === label).find('dd').text()
+
 test('duyệt không có $message vẫn tải lại số chính thức', async() => {
   await openReview(review)
   expect(wrapper.find('thead').text()).toContain('Số chứng từ')
   expect(wrapper.find('thead').text()).toContain('STT ghi sổ')
   expect(wrapper.findAll('tbody').at(0).text().match(/Chưa cấp/g)).toHaveLength(2)
-  expect(wrapper.text()).toContain('Chưa cấp (cấp khi duyệt)')
+  expect(fact('Số chứng từ')).toBe('Cấp khi duyệt')
   const result = { voucher_number: 'PC26-1', state: 'approved' }
   request.post.mockResolvedValueOnce(result)
   request.get.mockResolvedValueOnce([{ ...review, ...result }])
@@ -39,15 +42,15 @@ test('duyệt không có $message vẫn tải lại số chính thức', async()
   // The numbers on the voucher menu are read again after a decision.
   expect(store.dispatch).toHaveBeenCalledWith('vouchers/loadCounts')
   expect(wrapper.find('tbody').text()).toContain('PC26-1')
-  expect(wrapper.text()).toContain('Số chứng từ: PC26-1')
-  expect(wrapper.text()).toContain('Chưa cấp (cấp khi ghi sổ)')
+  expect(fact('Số chứng từ')).toBe('PC26-1')
+  expect(fact('STT ghi sổ')).toBe('Cấp khi ghi sổ')
 })
 
 test('chờ ký cấp hai, thông báo số và STT, liên kết vẫn dùng header_id', async() => {
   const success = jest.fn()
   const row = { ...review, state: 'approved', signing_required: true, may_sign: true }
   await openReview(row, { $message: { success }})
-  expect(wrapper.text()).toContain('Số chứng từ: Chờ ký cấp hai')
+  expect(fact('Số chứng từ')).toBe('Chờ ký cấp hai')
   const signed = { ...row, signed_by: 'u', voucher_number: 'PC26-2', version: 2 }
   const posted = { ...signed, state: 'posted', header_id: 'TBV8', stt_gs: 37 }
   request.post.mockResolvedValueOnce(signed).mockResolvedValueOnce(posted)
@@ -57,7 +60,7 @@ test('chờ ký cấp hai, thông báo số và STT, liên kết vẫn dùng hea
   await wrapper.vm.decide('post')
   expect(success).toHaveBeenLastCalledWith(expect.stringContaining('STT ghi sổ: 37'))
   expect(wrapper.find('tbody').text()).toContain('37')
-  expect(wrapper.text()).toContain('STT ghi sổ: 37')
+  expect(fact('STT ghi sổ')).toBe('37')
   expect(wrapper.findAll(RouterLinkStub).at(1).props('to').query.ref).toBe('TBV8')
 })
 
